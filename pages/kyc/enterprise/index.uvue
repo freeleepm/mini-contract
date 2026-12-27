@@ -56,6 +56,7 @@
 				},
 				// 认证状态：unverified(未认证), reviewing(审核中), verified(已认证), rejected(被拒绝)
 				certStatus: 'unverified',
+				formStep: 1,
 			// 提交状态
 			isSubmitting: false,
 			// 进度条动画
@@ -76,45 +77,51 @@
 			if (options) {
 				console.log('企业认证页面接收到参数:', JSON.stringify(options));
 				
-				// 优先使用id参数，确保ID被正确处理
-				if (options.id) {
-					// 尝试将ID转换为数字并存储
+				// 优先使用id参数（兼容 enterpriseId），未传时从 currentEnterprise 缓存兜底
+				const rawId = options.id || options.enterpriseId;
+				if (rawId) {
 					try {
-						const numericId = parseInt(options.id);
+						const numericId = parseInt(rawId);
 						if (!isNaN(numericId)) {
 							this.enterpriseInfo.id = numericId;
-						} else {
-							console.warn(`企业ID "${options.id}" 无法转换为有效数字`);
-							this.enterpriseInfo.id = 0; // 或者进行错误处理
 						}
 					} catch (e) {
 						console.error('处理企业ID时出错:', e);
-						this.enterpriseInfo.id = 0;
 					}
-				} else {
-					console.error('未接收到有效的企业ID参数');
+				}
+				if (!this.enterpriseInfo.id) {
+					this.restoreEnterpriseIdFromStorage();
+				}
+
+				// 检查并填充其他预设数据（兼容 URL 编码）
+				if (options.name) {
+					try {
+						this.enterpriseInfo.name = decodeURIComponent(options.name);
+					} catch (e) {
+						this.enterpriseInfo.name = options.name;
 					}
-					
-				// 检查并填充其他预设数据
-					if (options.name) this.enterpriseInfo.name = options.name;
-					if (options.logo) this.enterpriseInfo.logo = options.logo || '/static/icons/blue-icon.png';
-					
-					// 确保正确处理统一社会信用代码/营业执照号参数
-					if (options.creditCode) {
-						console.log('接收到统一社会信用代码:', options.creditCode);
-						this.certificationInfo.licenseNumber = options.creditCode;
+				}
+				if (options.logo) this.enterpriseInfo.logo = options.logo || '/static/icons/blue-icon.png';
+				if (options.creditCode) {
+					this.certificationInfo.licenseNumber = options.creditCode;
+				}
+				if (options.legalPerson) {
+					try {
+						this.certificationInfo.legalPerson = decodeURIComponent(options.legalPerson);
+					} catch (e) {
+						this.certificationInfo.legalPerson = options.legalPerson;
 					}
-					
-					if (options.legalPerson) this.certificationInfo.legalPerson = options.legalPerson;
+				}
 			} else {
-				console.error('未接收到任何页面参数，无法进行企业认证');
-				// 可以考虑提示用户并返回上一页
-				uni.showToast({
-					title: '缺少企业信息，无法认证',
-					icon: 'none',
-					duration: 2000
-				});
-				setTimeout(() => uni.navigateBack(), 2000);
+				this.restoreEnterpriseIdFromStorage();
+				if (!this.enterpriseInfo.id) {
+					uni.showToast({
+						title: '缺少企业信息，无法认证',
+						icon: 'none',
+						duration: 2000
+					});
+					setTimeout(() => uni.navigateBack(), 2000);
+				}
 			}
 			
 			// 获取屏幕信息
@@ -161,8 +168,95 @@
 				});
 			},
 			
+		// 从本地缓存兜底恢复企业ID与基础信息
+		restoreEnterpriseIdFromStorage() {
+			try {
+				const cached = uni.getStorageSync('currentEnterprise');
+				if (!cached) return;
+				const parsed = typeof cached === 'string' ? JSON.parse(cached) : cached;
+				if (parsed && parsed.id) {
+					this.enterpriseInfo.id = Number(parsed.id) || 0;
+					if (!this.enterpriseInfo.name && parsed.name) {
+						this.enterpriseInfo.name = parsed.name;
+					}
+					if (!this.certificationInfo.licenseNumber && parsed.creditCode) {
+						this.certificationInfo.licenseNumber = parsed.creditCode;
+					}
+					if (!this.certificationInfo.legalPerson && parsed.legalName) {
+						this.certificationInfo.legalPerson = parsed.legalName;
+					}
+					if (!this.certificationInfo.businessLicense && parsed.businessLicenseUrl) {
+						this.certificationInfo.businessLicense = parsed.businessLicenseUrl;
+					}
+				}
+			} catch (e) {
+				console.warn('从缓存恢复企业信息失败:', e);
+			}
+		},
+
+		// 按企业ID保存本地认证草稿（防止身份证等未在详情VO返回的字段重复上传）
+		saveKycDraft() {
+			if (!this.enterpriseInfo.id) return;
+			try {
+				const key = `kyc_enterprise_draft_${this.enterpriseInfo.id}`;
+				uni.setStorageSync(key, JSON.stringify({
+					licenseNumber: this.certificationInfo.licenseNumber,
+					legalPerson: this.certificationInfo.legalPerson,
+					legalPersonIdCard: this.certificationInfo.legalPersonIdCard,
+					contactName: this.certificationInfo.contactName,
+					contactPhone: this.certificationInfo.contactPhone,
+					businessLicense: this.certificationInfo.businessLicense,
+					idCardFront: this.certificationInfo.idCardFront,
+					idCardBack: this.certificationInfo.idCardBack
+				}));
+			} catch (e) {
+				console.warn('保存企业认证草稿失败:', e);
+			}
+		},
+
+		// 读取本地认证草稿，仅补全接口未返回的空字段
+		restoreKycDraft() {
+			if (!this.enterpriseInfo.id) return;
+			try {
+				const key = `kyc_enterprise_draft_${this.enterpriseInfo.id}`;
+				const raw = uni.getStorageSync(key);
+				if (!raw) return;
+				const draft = typeof raw === 'string' ? JSON.parse(raw) : raw;
+				if (!draft) return;
+				if (!this.certificationInfo.licenseNumber && draft.licenseNumber) {
+					this.certificationInfo.licenseNumber = draft.licenseNumber;
+				}
+				if (!this.certificationInfo.legalPerson && draft.legalPerson) {
+					this.certificationInfo.legalPerson = draft.legalPerson;
+				}
+				if (!this.certificationInfo.legalPersonIdCard && draft.legalPersonIdCard) {
+					this.certificationInfo.legalPersonIdCard = draft.legalPersonIdCard;
+				}
+				if (!this.certificationInfo.contactName && draft.contactName) {
+					this.certificationInfo.contactName = draft.contactName;
+				}
+				if (!this.certificationInfo.contactPhone && draft.contactPhone) {
+					this.certificationInfo.contactPhone = draft.contactPhone;
+				}
+				if (!this.certificationInfo.businessLicense && draft.businessLicense) {
+					this.certificationInfo.businessLicense = draft.businessLicense;
+				}
+				if (!this.certificationInfo.idCardFront && draft.idCardFront) {
+					this.certificationInfo.idCardFront = draft.idCardFront;
+				}
+				if (!this.certificationInfo.idCardBack && draft.idCardBack) {
+					this.certificationInfo.idCardBack = draft.idCardBack;
+				}
+			} catch (e) {
+				console.warn('读取企业认证草稿失败:', e);
+			}
+		},
+
 		// 加载企业信息
 		async loadEnterpriseInfo() {
+			if (!this.enterpriseInfo.id) {
+				this.restoreEnterpriseIdFromStorage();
+			}
 			if (!this.enterpriseInfo.id) {
 				console.error('企业ID无效，无法加载企业信息');
 				uni.showToast({
@@ -172,32 +266,54 @@
 				return;
 			}
 
-		try {
-			// request函数已经直接返回data，不需要再访问.data属性
-			const enterpriseData = await getEnterpriseDetail(this.enterpriseInfo.id);
-			console.log('API获取企业详情成功:', JSON.stringify(enterpriseData));
-			
-			if (!enterpriseData) {
-				throw new Error('企业数据不存在');
-			}
+			try {
+				// request函数已经直接返回data，不需要再访问.data属性
+				const enterpriseData = await getEnterpriseDetail(this.enterpriseInfo.id) as any;
+				console.log('API获取企业详情成功:', JSON.stringify(enterpriseData));
+				
+				if (!enterpriseData) {
+					throw new Error('企业数据不存在');
+				}
 
-			this.enterpriseInfo = {
-				...this.enterpriseInfo,
-				name: enterpriseData.name,
-				logo: enterpriseData.logo || '/static/icons/blue-icon.png',
-			};
+				this.enterpriseInfo = {
+					...this.enterpriseInfo,
+					name: enterpriseData.name || this.enterpriseInfo.name,
+					logo: enterpriseData.logo || '/static/icons/blue-icon.png',
+				};
 
-			// 使用从API获取的数据填充认证信息表单
-			this.certificationInfo.licenseNumber = enterpriseData.creditCode || '';
-			this.certificationInfo.legalPerson = enterpriseData.legalName || '';
-			this.certificationInfo.businessLicense = enterpriseData.businessLicenseUrl || '';
-			
-			if (enterpriseData.status !== undefined) {
-				this.updateCertStatus(enterpriseData.status);
-			}
+				// 完整回填后端返回的全部字段（兼容多版本字段名）
+				const creditCode = enterpriseData.creditCode || '';
+				const legalName = enterpriseData.legalName || enterpriseData.legalPerson || '';
+				const legalIdCard = enterpriseData.legalIdCard || enterpriseData.legalPersonIdCard || '';
+				const licenseUrl = enterpriseData.businessLicenseUrl || enterpriseData.licenseUrl || '';
+				const idFrontUrl = enterpriseData.legalIdCardFrontUrl || enterpriseData.idCardFrontUrl || enterpriseData.idCardFront || '';
+				const idBackUrl = enterpriseData.legalIdCardBackUrl || enterpriseData.idCardBackUrl || enterpriseData.idCardBack || '';
+				const contactName = enterpriseData.contactName || '';
+				const contactMobile = enterpriseData.contactMobile || enterpriseData.contactPhone || '';
 
+				if (creditCode) this.certificationInfo.licenseNumber = creditCode;
+				if (legalName) this.certificationInfo.legalPerson = legalName;
+				if (legalIdCard) this.certificationInfo.legalPersonIdCard = legalIdCard;
+				if (licenseUrl) this.certificationInfo.businessLicense = licenseUrl;
+				if (idFrontUrl) this.certificationInfo.idCardFront = idFrontUrl;
+				if (idBackUrl) this.certificationInfo.idCardBack = idBackUrl;
+				if (contactName) this.certificationInfo.contactName = contactName;
+				if (contactMobile) this.certificationInfo.contactPhone = contactMobile;
+
+				// 补全接口未返回的本地草稿字段（例如身份证正反面/法人身份证号）
+				this.restoreKycDraft();
+
+				// 如果联系人手机号仍为空，从当前登录用户信息兜底
+				if (!this.certificationInfo.contactPhone) {
+					this.setDefaultContactInfo();
+				}
+
+				if (enterpriseData.status !== undefined) {
+					this.updateCertStatus(enterpriseData.status);
+				}
 			} catch (error) {
 				console.error('加载企业信息失败:', JSON.stringify(error));
+				this.restoreKycDraft();
 				uni.showToast({
 					title: '加载企业信息失败',
 					icon: 'none'
@@ -616,6 +732,7 @@
 						this.certificationInfo.idCardBack = url;
 						this.validation.idCardBack.valid = true;
 						this.validation.idCardBack.message = '';
+						this.saveKycDraft();
 						uni.showToast({ title: '上传成功', icon: 'success' });
 					}
 				} catch (error) {
@@ -644,15 +761,18 @@
 							this.certificationInfo.legalPersonIdCard = ocrResult.idCard;
 							this.validateLegalPersonIdCard();
 						}
+						this.saveKycDraft();
 						uni.showToast({ title: '上传成功，信息已识别', icon: 'success' });
 						return;
 					}
+					this.saveKycDraft();
 					uni.showToast({
 						title: (ocrResult && ocrResult.errorMessage) || '上传成功，请手动填写身份证信息',
 						icon: 'none'
 					});
 				} catch (error) {
 					console.error('企业认证身份证OCR失败:', error);
+					this.saveKycDraft();
 					uni.showToast({ title: '上传成功，请手动填写身份证信息', icon: 'none' });
 				}
 			},
@@ -773,6 +893,16 @@
 			},
 			
 			// 联系客服
+			goToStep1() {
+				this.saveKycDraft();
+				this.formStep = 1;
+			},
+
+			goToStep2() {
+				this.saveKycDraft();
+				this.formStep = 2;
+			},
+
 			contactService() {
 				uni.showModal({
 					title: '联系客服',
@@ -848,1313 +978,786 @@
 </script>
 
 <template>
-        <!-- 认证步骤指示器 -->
-        <view class="steps-container">
-          <view class="steps-wrapper">
-            <view class="step-item" :class="{ 'active': true, 'completed': certStatus !== 'unverified' }">
-              <view class="step-circle">
-                <text class="step-number" v-if="certStatus === 'unverified'">1</text>
-                <text class="fa fa-check step-icon" v-else></text>
-              </view>
-              <view class="step-content">
-                <text class="step-title">填写资料</text>
-                <text class="step-desc">完善企业信息</text>
-              </view>
-            </view>
-            
-            <view class="step-line" :class="{ 'active': certStatus !== 'unverified' }"></view>
-            
-            <view class="step-item" :class="{ 'active': certStatus === 'reviewing' || certStatus === 'verified', 'completed': certStatus === 'verified' }">
-              <view class="step-circle">
-                <text class="step-number" v-if="certStatus !== 'verified'">2</text>
-                <text class="fa fa-check step-icon" v-else></text>
-              </view>
-              <view class="step-content">
-                <text class="step-title">审核认证</text>
-                <text class="step-desc">1-3个工作日</text>
-              </view>
-            </view>
-				
-            <view class="step-line" :class="{ 'active': certStatus === 'verified' }"></view>
-            
-            <view class="step-item" :class="{ 'active': certStatus === 'verified', 'completed': certStatus === 'verified' }">
-              <view class="step-circle">
-                <text class="fa fa-check step-icon" v-if="certStatus === 'verified'"></text>
-                <text class="step-number" v-else>3</text>
-              </view>
-              <view class="step-content">
-                <text class="step-title">认证完成</text>
-                <text class="step-desc">开始使用</text>
-              </view>
-            </view>
-          </view>
-        </view>
-				
-        <!-- 认证好处展示 -->
-        <view class="benefits-section" v-if="certStatus === 'unverified'">
-          <view class="section-title">
-            <text class="title-text">认证后可享受</text>
-          </view>
-          <view class="benefits-grid">
-            <view class="benefit-item">
-              <view class="benefit-icon verified">
-                <text class="fa fa-certificate"></text>
-              </view>
-              <text class="benefit-text">官方认证标识</text>
-            </view>
-            <view class="benefit-item">
-              <view class="benefit-icon team">
-                <text class="fa fa-users"></text>
-              </view>
-              <text class="benefit-text">团队协作管理</text>
-            </view>
-            <view class="benefit-item">
-              <view class="benefit-icon seal">
-                <text class="fa fa-stamp"></text>
-              </view>
-              <text class="benefit-text">电子印章功能</text>
-            </view>
-            <view class="benefit-item">
-              <view class="benefit-icon support">
-                <text class="fa fa-headset"></text>
-              </view>
-              <text class="benefit-text">优先技术支持</text>
-            </view>
-          </view>
-        </view>
-        
-        <!-- 审核中状态卡片 -->
-        <view class="status-card reviewing" v-if="certStatus === 'reviewing'">
-          <view class="status-header">
-            <view class="status-icon-wrapper">
-              <text class="fa fa-clock-o status-main-icon"></text>
-            </view>
-            <view class="status-info">
-              <text class="status-title">认证审核中</text>
-              <text class="status-subtitle">预计1-3个工作日完成</text>
-            </view>
-          </view>
-          
-          <view class="progress-section">
-            <view class="progress-bar">
-              <view class="progress-fill" :style="{ width: progressValue + '%' }"></view>
-            </view>
-            <text class="progress-text">{{progressValue}}%</text>
-          </view>
-          
-          <view class="status-description">
-            <text class="fa fa-info-circle desc-icon"></text>
-            <text class="desc-text">您的企业认证资料已提交成功，我们的审核团队正在仔细核实相关信息，审核结果将通过系统消息通知您</text>
-          </view>
-          
-          <view class="action-buttons">
-            <view class="btn-secondary" @click="contactService">
-              <text class="fa fa-phone btn-icon"></text>
-              <text class="btn-text">联系客服</text>
-            </view>
-          </view>
-        </view>
-        
-        <!-- 认证成功状态卡片 -->
-        <view class="status-card verified" v-if="certStatus === 'verified'">
-          <view class="status-header">
-            <view class="status-icon-wrapper success">
-              <text class="fa fa-check-circle status-main-icon"></text>
-            </view>
-            <view class="status-info">
-              <text class="status-title">认证已通过</text>
-              <text class="status-subtitle">恭喜您获得企业认证</text>
-            </view>
-          </view>
-          
-          <view class="verified-features">
-            <text class="features-title">现在您可以：</text>
-            <view class="feature-list">
-              <view class="feature-item">
-                <text class="fa fa-check feature-icon"></text>
-                <text class="feature-text">使用企业电子印章</text>
-              </view>
-              <view class="feature-item">
-                <text class="fa fa-check feature-icon"></text>
-                <text class="feature-text">管理企业成员权限</text>
-              </view>
-              <view class="feature-item">
-                <text class="fa fa-check feature-icon"></text>
-                <text class="feature-text">享受优先技术支持</text>
-              </view>
-            </view>
-          </view>
-        </view>
-        
-        <!-- 认证表单 -->
-        <view class="form-section" v-if="certStatus === 'unverified' || certStatus === 'rejected'">
-          <view class="section-title">
-            <text class="title-text">认证信息</text>
-          </view>
-          
-          <!-- 基本信息 -->
-          <view class="form-item">
-            <text class="input-label">企业名称 <text class="required">*</text></text>
-            <view class="input-wrapper">
-              <input 
-                class="form-input" 
-                v-model="enterpriseInfo.name"
-                placeholder="请输入企业全称"
-                placeholder-class="input-placeholder"
-              />
-            </view>
-          </view>
-          
-          <view class="form-item">
-            <text class="input-label">统一社会信用代码 <text class="required">*</text></text>
-            <view class="input-wrapper" :class="{ 'error': !validation.licenseNumber.valid }">
-              <input 
-                class="form-input" 
-                v-model="certificationInfo.licenseNumber"
-                placeholder="请输入统一社会信用代码"
-                placeholder-class="input-placeholder"
-                @blur="validateLicenseNumber"
-              />
-            </view>
-            <text v-if="!validation.licenseNumber.valid" class="error-message">
-              <text class="fa fa-exclamation-circle error-icon"></text>
-              {{validation.licenseNumber.message}}
-            </text>
-          </view>
-          
-          <view class="form-item">
-            <text class="input-label">法人姓名 <text class="required">*</text></text>
-            <view class="input-wrapper" :class="{ 'error': !validation.legalPerson.valid }">
-              <input 
-                class="form-input" 
-                v-model="certificationInfo.legalPerson"
-                placeholder="请输入法人姓名"
-                placeholder-class="input-placeholder"
-                @blur="validateLegalPerson"
-              />
-            </view>
-            <text v-if="!validation.legalPerson.valid" class="error-message">
-              <text class="fa fa-exclamation-circle error-icon"></text>
-              {{validation.legalPerson.message}}
-            </text>
-          </view>
-          
-          <view class="form-item">
-            <text class="input-label">法人身份证号 <text class="required">*</text></text>
-            <view class="input-wrapper" :class="{ 'error': !validation.legalPersonIdCard.valid }">
-              <input 
-                class="form-input" 
-                v-model="certificationInfo.legalPersonIdCard"
-                placeholder="请输入法人身份证号码"
-                placeholder-class="input-placeholder"
-                @blur="validateLegalPersonIdCard"
-              />
-            </view>
-            <text v-if="!validation.legalPersonIdCard.valid" class="error-message">
-              <text class="fa fa-exclamation-circle error-icon"></text>
-              {{validation.legalPersonIdCard.message}}
-            </text>
-          </view>
-          
-          <view class="form-item">
-            <text class="input-label">联系人姓名 <text class="required">*</text></text>
-            <view class="input-wrapper" :class="{ 'error': !validation.contactName.valid }">
-              <input 
-                class="form-input" 
-                v-model="certificationInfo.contactName"
-                placeholder="请输入联系人姓名"
-                placeholder-class="input-placeholder"
-                @blur="validateContactName"
-              />
-            </view>
-            <text v-if="!validation.contactName.valid" class="error-message">
-              <text class="fa fa-exclamation-circle error-icon"></text>
-              {{validation.contactName.message}}
-            </text>
-          </view>
-          
-          <view class="form-item">
-            <text class="input-label">联系电话 <text class="required">*</text></text>
-            <view class="input-wrapper" :class="{ 'error': !validation.contactPhone.valid }">
-              <input 
-                class="form-input" 
-                v-model="certificationInfo.contactPhone"
-                placeholder="请输入手机号码"
-                placeholder-class="input-placeholder"
-                type="number"
-                @blur="validateContactPhone"
-              />
-            </view>
-            <text v-if="!validation.contactPhone.valid" class="error-message">
-              <text class="fa fa-exclamation-circle error-icon"></text>
-              {{validation.contactPhone.message}}
-            </text>
-          </view>
-        </view>
-        
-        <!-- 证件资料上传卡片 -->
-        <view class="upload-section" v-if="certStatus === 'unverified' || certStatus === 'rejected'">
-          <view class="section-title">
-            <text class="title-text">证件资料上传</text>
-          </view>
-          
-          <!-- 营业执照上传 -->
-          <view class="upload-item">
-            <text class="upload-label">营业执照 <text class="required">*</text></text>
-            <view class="upload-card" @click="handleUpload('license')" :class="{ 'has-image': certificationInfo.businessLicense }">
-              <image v-if="certificationInfo.businessLicense" 
-                     class="upload-preview" 
-                     :src="certificationInfo.businessLicense" 
-                     mode="aspectFill"
-                     @click.stop="previewImage(certificationInfo.businessLicense)">
-              </image>
-              <view v-else class="upload-placeholder">
-                <text class="fa fa-camera upload-icon"></text>
-                <text class="upload-text">点击上传营业执照</text>
-                <text class="upload-hint">支持JPG、PNG格式</text>
-              </view>
-              <view v-if="certificationInfo.businessLicense" class="upload-mask">
-                <text class="fa fa-search-plus mask-icon"></text>
-              </view>
-            </view>
-          </view>
-          
-          <!-- 身份证上传区域 -->
-          <view class="id-upload-section">
-            <view class="id-upload-row">
-              <!-- 身份证正面 -->
-              <view class="id-upload-item">
-                <text class="upload-label">身份证正面 <text class="required">*</text></text>
-                <view class="upload-card small" @click="handleUpload('idCardFront')" :class="{ 'has-image': certificationInfo.idCardFront }">
-                  <image v-if="certificationInfo.idCardFront" 
-                         class="upload-preview" 
-                         :src="certificationInfo.idCardFront" 
-                         mode="aspectFill"
-                         @click.stop="previewImage(certificationInfo.idCardFront)">
-                  </image>
-                  <view v-else class="upload-placeholder small">
-                    <text class="fa fa-camera upload-icon"></text>
-                    <text class="upload-text">正面</text>
-                  </view>
-                  <view v-if="certificationInfo.idCardFront" class="upload-mask">
-                    <text class="fa fa-search-plus mask-icon"></text>
-                  </view>
-                </view>
-              </view>
-              
-              <!-- 身份证反面 -->
-              <view class="id-upload-item">
-                <text class="upload-label">身份证反面 <text class="required">*</text></text>
-                <view class="upload-card small" @click="handleUpload('idCardBack')" :class="{ 'has-image': certificationInfo.idCardBack }">
-                  <image v-if="certificationInfo.idCardBack" 
-                         class="upload-preview" 
-                         :src="certificationInfo.idCardBack" 
-                         mode="aspectFill"
-                         @click.stop="previewImage(certificationInfo.idCardBack)">
-                  </image>
-                  <view v-else class="upload-placeholder small">
-                    <text class="fa fa-camera upload-icon"></text>
-                    <text class="upload-text">反面</text>
-                  </view>
-                  <view v-if="certificationInfo.idCardBack" class="upload-mask">
-                    <text class="fa fa-search-plus mask-icon"></text>
-                  </view>
-                </view>
-              </view>
-            </view>
-          </view>
-        </view>
-        
-        <!-- 安全提示 -->
-        <view class="security-notice">
-          <view class="notice-header">
-            <text class="fa fa-shield-alt notice-icon"></text>
-            <text class="notice-title">信息安全保障</text>
-          </view>
-          <view class="notice-content">
-            <view class="notice-item">
-              <text class="fa fa-check notice-check"></text>
-              <text class="notice-text">所有信息均采用SSL加密传输</text>
-            </view>
-            <view class="notice-item">
-              <text class="fa fa-check notice-check"></text>
-              <text class="notice-text">严格遵循《网络安全法》保护用户隐私</text>
-            </view>
-            <view class="notice-item">
-              <text class="fa fa-check notice-check"></text>
-              <text class="notice-text">仅用于企业认证，不会用于其他用途</text>
-            </view>
-          </view>
-        </view>
-        
-        <!-- 认证失败状态卡片 -->
-        <view class="status-card rejected" v-if="certStatus === 'rejected'">
-          <view class="status-header">
-            <view class="status-icon-wrapper error">
-              <text class="fa fa-times-circle status-main-icon"></text>
-            </view>
-            <view class="status-info">
-              <text class="status-title">认证被拒绝</text>
-              <text class="status-subtitle">请修正信息后重新提交</text>
-            </view>
-          </view>
-          
-          <view class="rejection-reason">
-            <text class="fa fa-exclamation-triangle reason-icon"></text>
-            <text class="reason-text">认证信息有误或不完整，请检查后重新提交</text>
-          </view>
-          
-          <view class="action-buttons">
-            <view class="btn-secondary" @click="contactService">
-              <text class="fa fa-phone btn-icon"></text>
-              <text class="btn-text">联系客服</text>
-            </view>
-          </view>
-        </view>
-        
-    <!-- 底部安全区域占位 -->
-    <view class="safe-area-bottom" v-if="certStatus === 'unverified' || certStatus === 'rejected'"></view>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金企业认证中枢卡（内嵌 3 阶段进度轨道） -->
+		<view class="kyc-hero">
+			<view class="hero-top">
+				<view class="hero-eyebrow">
+					<text class="fa fa-shield-halved hero-eyebrow-ico"></text>
+					<text class="hero-eyebrow-text">官方实名认证 · CA 签章保障</text>
+				</view>
+				<view v-if="certStatus === 'verified'" class="hero-pill hero-pill--ok">
+					<text class="hero-pill-text hero-pill-text--ok">已通过</text>
+				</view>
+				<view v-else-if="certStatus === 'reviewing'" class="hero-pill hero-pill--warn">
+					<text class="hero-pill-text hero-pill-text--warn">审核中</text>
+				</view>
+				<view v-else-if="certStatus === 'rejected'" class="hero-pill hero-pill--danger">
+					<text class="hero-pill-text hero-pill-text--danger">需修改</text>
+				</view>
+				<view v-else class="hero-pill">
+					<text class="hero-pill-text">待认证</text>
+				</view>
+			</view>
 
-    <!-- 底部提交按钮 -->
-    <view class="bottom-action" v-if="certStatus === 'unverified' || certStatus === 'rejected'">
-      <view class="submit-button" @click="submitCertification" :class="{ 'disabled': isSubmitting }">
-        <text class="fa fa-shield-alt submit-icon" v-if="!isSubmitting"></text>
-        <text class="fa fa-spinner fa-spin submit-icon" v-if="isSubmitting"></text>
-        <text class="submit-text">{{ isSubmitting ? '提交中...' : (certStatus === 'rejected' ? '重新提交认证' : '提交企业认证') }}</text>
-      </view>
-    </view>
+			<text class="hero-ent-name">{{ enterpriseInfo.name || '企业实名认证' }}</text>
+
+			<!-- 3 阶段横向黑金步骤轨道（待认证/驳回时第 1、2 步可点击切换） -->
+			<view class="hero-stepper">
+				<view class="stepper-line"></view>
+				<view
+					class="stepper-line-active"
+					:style="{ width: certStatus === 'verified' ? '66%' : (certStatus === 'reviewing' ? '66%' : (formStep === 2 ? '33%' : '0%')) }"
+				></view>
+
+				<view class="step-col" @click="(certStatus === 'unverified' || certStatus === 'rejected') && goToStep1()">
+					<view
+						class="step-dot"
+						:class="(certStatus === 'unverified' || certStatus === 'rejected') && formStep === 1 ? 'step-dot--curr' : 'step-dot--done'"
+					>
+						<text v-if="certStatus === 'reviewing' || certStatus === 'verified' || formStep > 1" class="fa fa-check step-dot-ico"></text>
+						<view v-else class="step-dot-core"></view>
+					</view>
+					<text class="step-label step-label--on">上传证件</text>
+				</view>
+
+				<view class="step-col" @click="(certStatus === 'unverified' || certStatus === 'rejected') && goToStep2()">
+					<view
+						class="step-dot"
+						:class="(certStatus === 'reviewing' || certStatus === 'verified') ? 'step-dot--done' : (formStep === 2 ? 'step-dot--curr' : 'step-dot--todo')"
+					>
+						<text v-if="certStatus === 'reviewing' || certStatus === 'verified'" class="fa fa-check step-dot-ico"></text>
+						<view v-else-if="formStep === 2" class="step-dot-core"></view>
+					</view>
+					<text class="step-label" :class="{ 'step-label--on': formStep === 2 || certStatus === 'reviewing' || certStatus === 'verified' }">核对信息</text>
+				</view>
+
+				<view class="step-col">
+					<view
+						class="step-dot"
+						:class="certStatus === 'verified' ? 'step-dot--done' : (certStatus === 'reviewing' ? 'step-dot--curr' : 'step-dot--todo')"
+					>
+						<text v-if="certStatus === 'verified'" class="fa fa-check step-dot-ico"></text>
+						<view v-else-if="certStatus === 'reviewing'" class="step-dot-core"></view>
+					</view>
+					<text class="step-label" :class="{ 'step-label--on': certStatus === 'reviewing' || certStatus === 'verified' }">审核生效</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 被驳回警示条（置顶可见，不再沉在底部） -->
+		<view v-if="certStatus === 'rejected'" class="reject-banner">
+			<view class="reject-left">
+				<text class="fa fa-circle-exclamation reject-ico"></text>
+				<text class="reject-text">上次认证资料未通过审核，请核对证件与主体信息后重新提交</text>
+			</view>
+			<text class="reject-service" @click="contactService">联系客服</text>
+		</view>
+
+		<!-- ========== 态 1：审核中单屏状态卡 ========== -->
+		<view v-if="certStatus === 'reviewing'" class="status-panel">
+			<view class="status-ring status-ring--warn">
+				<text class="fa fa-clock status-ring-ico status-ring-ico--warn"></text>
+			</view>
+			<text class="status-title">企业认证审核中</text>
+			<text class="status-desc">预计 1-3 个工作日完成人工与工商核验，结果将自动同步至您的账号</text>
+
+			<view class="progress-track">
+				<view class="progress-fill" :style="{ width: progressValue + '%' }"></view>
+			</view>
+			<text class="progress-tip">系统核验进度 {{ progressValue }}%</text>
+
+			<view class="btn-outline v2-pressable" @click="contactService">
+				<text class="fa fa-headset btn-outline-ico"></text>
+				<text class="btn-outline-text">联系专属客服</text>
+			</view>
+		</view>
+
+		<!-- ========== 态 2：认证通过数字证书卡 ========== -->
+		<view v-else-if="certStatus === 'verified'" class="status-panel">
+			<view class="status-ring status-ring--ok">
+				<text class="fa fa-check status-ring-ico status-ring-ico--ok"></text>
+			</view>
+			<text class="status-title">企业实名认证已通过</text>
+			<text class="status-desc">该企业已具备合法电子签章主体资格，可正常使用以下全部能力</text>
+
+			<view class="cert-perks">
+				<view class="perk-row">
+					<text class="fa fa-check perk-ico"></text>
+					<text class="perk-text">专属企业电子公章与合同章管理</text>
+				</view>
+				<view class="perk-row">
+					<text class="fa fa-check perk-ico"></text>
+					<text class="perk-text">团队成员邀请、角色分配与用章授权</text>
+				</view>
+				<view class="perk-row perk-row--last">
+					<text class="fa fa-check perk-ico"></text>
+					<text class="perk-text">权威 CA 数字证书与全流程司法存证</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- ========== 态 3：两步式向导（Step 1 上传证件智能识别） ========== -->
+		<view v-else-if="formStep === 1">
+			<text class="group-label">第一步 · 拍摄或上传证件（自动识别法人信息）</text>
+
+			<!-- 营业执照上传卡 -->
+			<view class="card">
+				<view class="card-head-row">
+					<text class="card-title">营业执照正本</text>
+					<text class="card-sub">清晰完整无反光</text>
+				</view>
+				<view class="upload-box" @click="handleUpload('license')">
+					<view v-if="certificationInfo.businessLicense" class="upload-preview-wrap">
+						<image
+							class="upload-preview-img"
+							:src="certificationInfo.businessLicense"
+							mode="aspectFit"
+							@click.stop="previewImage(certificationInfo.businessLicense)"
+						></image>
+						<view class="reupload-chip" @click.stop="handleUpload('license')">
+							<text class="fa fa-camera reupload-ico"></text>
+							<text class="reupload-text">更换</text>
+						</view>
+					</view>
+					<view v-else class="upload-empty">
+						<view class="upload-plus-circle">
+							<text class="fa fa-camera upload-plus-ico"></text>
+						</view>
+						<text class="upload-empty-title">点击上传营业执照</text>
+						<text class="upload-empty-sub">支持 JPG / PNG 格式</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 法人身份证正反面并排上传卡 -->
+			<view class="card">
+				<view class="card-head-row">
+					<text class="card-title">法定代表人身份证</text>
+					<text class="card-sub">上传正面自动 OCR 识别</text>
+				</view>
+				<view class="id-grid">
+					<view class="id-slot" @click="handleUpload('idCardFront')">
+						<view v-if="certificationInfo.idCardFront" class="id-preview-wrap">
+							<image
+								class="id-preview-img"
+								:src="certificationInfo.idCardFront"
+								mode="aspectFill"
+								@click.stop="previewImage(certificationInfo.idCardFront)"
+							></image>
+							<view class="reupload-chip reupload-chip--sm" @click.stop="handleUpload('idCardFront')">
+								<text class="reupload-text">重拍</text>
+							</view>
+						</view>
+						<view v-else class="id-empty">
+							<text class="fa fa-id-card id-empty-ico"></text>
+							<text class="id-empty-title">人像面（正面）</text>
+						</view>
+					</view>
+
+					<view class="id-slot" @click="handleUpload('idCardBack')">
+						<view v-if="certificationInfo.idCardBack" class="id-preview-wrap">
+							<image
+								class="id-preview-img"
+								:src="certificationInfo.idCardBack"
+								mode="aspectFill"
+								@click.stop="previewImage(certificationInfo.idCardBack)"
+							></image>
+							<view class="reupload-chip reupload-chip--sm" @click.stop="handleUpload('idCardBack')">
+								<text class="reupload-text">重拍</text>
+							</view>
+						</view>
+						<view v-else class="id-empty">
+							<text class="fa fa-id-card id-empty-ico"></text>
+							<text class="id-empty-title">国徽面（反面）</text>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<!-- 下一步按钮 -->
+			<view class="btn-primary v2-pressable" @click="goToStep2">
+				<text class="btn-primary-text">下一步：核对企业信息</text>
+				<text class="fa fa-arrow-right btn-primary-ico"></text>
+			</view>
+
+			<text class="footnote">所有证件均采用 SSL 加密传输，仅用于权威企业实名认证</text>
+		</view>
+
+		<!-- ========== 态 4：两步式向导（Step 2 核对信息并提交） ========== -->
+		<view v-else>
+			<text class="group-label">第二步 · 核对工商主体信息</text>
+			<view class="form-card">
+				<view class="field-block">
+					<view class="inline-field">
+						<text class="inline-label">企业全称</text>
+						<input
+							class="inline-input"
+							v-model="enterpriseInfo.name"
+							placeholder="与营业执照一致"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+						/>
+					</view>
+				</view>
+
+				<view class="field-block field-block--last">
+					<view class="inline-field">
+						<text class="inline-label">信用代码</text>
+						<input
+							class="inline-input"
+							v-model="certificationInfo.licenseNumber"
+							placeholder="18 位统一社会信用代码"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+							maxlength="18"
+							@blur="validateLicenseNumber"
+						/>
+					</view>
+					<text v-if="!validation.licenseNumber.valid" class="err-tip">{{ validation.licenseNumber.message }}</text>
+				</view>
+			</view>
+
+			<text class="group-label">法定代表人与联系人</text>
+			<view class="form-card">
+				<view class="field-block">
+					<view class="inline-field">
+						<text class="inline-label">法人姓名</text>
+						<input
+							class="inline-input"
+							v-model="certificationInfo.legalPerson"
+							placeholder="法人真实姓名"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+							@blur="validateLegalPerson"
+						/>
+					</view>
+					<text v-if="!validation.legalPerson.valid" class="err-tip">{{ validation.legalPerson.message }}</text>
+				</view>
+
+				<view class="field-block">
+					<view class="inline-field">
+						<text class="inline-label">法人身份证</text>
+						<input
+							class="inline-input"
+							v-model="certificationInfo.legalPersonIdCard"
+							placeholder="18 位身份证号"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+							maxlength="18"
+							@blur="validateLegalPersonIdCard"
+						/>
+					</view>
+					<text v-if="!validation.legalPersonIdCard.valid" class="err-tip">{{ validation.legalPersonIdCard.message }}</text>
+				</view>
+
+				<view class="field-block">
+					<view class="inline-field">
+						<text class="inline-label">联系人</text>
+						<input
+							class="inline-input"
+							v-model="certificationInfo.contactName"
+							placeholder="填写联系人姓名"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+							@blur="validateContactName"
+						/>
+					</view>
+					<text v-if="!validation.contactName.valid" class="err-tip">{{ validation.contactName.message }}</text>
+				</view>
+
+				<view class="field-block field-block--last">
+					<view class="inline-field">
+						<text class="inline-label">联系电话</text>
+						<input
+							class="inline-input"
+							v-model="certificationInfo.contactPhone"
+							placeholder="填写 11 位手机号"
+							placeholder-style="color: #B4B7C0; font-weight: 400;"
+							type="number"
+							maxlength="11"
+							@blur="validateContactPhone"
+						/>
+					</view>
+					<text v-if="!validation.contactPhone.valid" class="err-tip">{{ validation.contactPhone.message }}</text>
+				</view>
+			</view>
+
+			<!-- 上一步 + 提交认证双按钮 -->
+			<view class="step2-actions">
+				<view class="btn-back v2-pressable" @click="goToStep1">
+					<text class="btn-back-text">上一步</text>
+				</view>
+				<view
+					class="btn-submit v2-pressable"
+					:class="{ 'btn-submit--disabled': isSubmitting }"
+					@click="submitCertification"
+				>
+					<text class="btn-submit-text">{{ isSubmitting ? '提交中...' : (certStatus === 'rejected' ? '重新提交认证' : '提交企业认证') }}</text>
+				</view>
+			</view>
+
+			<text class="footnote">所有信息严格遵循《网络安全法》加密保护，仅用于企业实名认证</text>
+		</view>
+	</view>
 </template>
-		
-		<style>
-/* 引入FontAwesome样式 */
-@import '/static/styles/fontawesome.css';
-
-/* ===== 基础样式 ===== */
-page {
-  background-color: #F7F9FC;
-}
-
-
-
-/* ===== 步骤指示器 ===== */
-.steps-container {
-  background: #FFFFFF;
-  margin: 30rpx 30rpx 30rpx;
-  border-radius: 24rpx;
-  padding: 60rpx 20rpx 40rpx;
-  box-shadow: 0 20rpx 60rpx rgba(102, 126, 234, 0.15);
-  border: 1rpx solid rgba(102, 126, 234, 0.1);
-  position: relative;
-}
-
-.steps-wrapper {
-        flex-direction: row;
-        justify-content: space-between;
-  align-items: flex-start;
-  width: 100%;
-    }
-    
-    .step-item {
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  max-width: 33.33%;
-    }
-    
-    .step-circle {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 40rpx;
-  background: #F5F7FA;
-  border: 3rpx solid #E5E8EF;
-        justify-content: center;
-  align-items: center;
-        margin-bottom: 20rpx;
-  transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-  display: flex;
-}
-
-.step-item.active .step-circle {
-  background-color: #1890FF;
-  border-color: transparent;
-  box-shadow: 0 4rpx 12rpx rgba(24, 144, 255, 0.3);
-  transform: scale(1.05);
-}
-
-.step-item.completed .step-circle {
-  background-color: #00C28A;
-  border-color: transparent;
-  box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.3);
-    }
-    
-    .step-number {
-  font-size: 32rpx;
-        font-weight: 600;
-  color: #9CA3AF;
-  display: block;
-    }
-    
-    .step-icon {
-  font-size: 36rpx;
-        color: #FFFFFF;
-  display: block;
-}
-
-.step-item.active .step-number {
-  color: #FFFFFF;
-}
-
-.step-item.completed .step-number {
-  display: none;
-}
-
-.step-content {
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  width: 100%;
-}
-
-.step-title {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 6rpx;
-  text-align: center;
-  line-height: 32rpx;
-}
-
-.step-item.active .step-title {
-  color: #667eea;
-}
-
-.step-item.completed .step-title {
-        color: #00C28A;
-}
-
-.step-desc {
-        font-size: 20rpx;
-  color: #9CA3AF;
-  line-height: 26rpx;
-  text-align: center;
-}
-
-.step-item.active .step-desc {
-  color: #667eea;
-}
-
-.step-item.completed .step-desc {
-        color: #00C28A;
-    }
-    
-.step-line {
-  flex: 1;
-  height: 4rpx;
-  background: #E5E8EF;
-  border-radius: 2rpx;
-  transition: all 0.3s ease;
-  align-self: center;
-  margin-top: 40rpx;
-  margin: 40rpx 10rpx 0 10rpx;
-  min-width: 60rpx;
-}
-
-.step-line.active {
-  background-color: #00C28A;
-  box-shadow: 0 2rpx 8rpx rgba(0, 194, 138, 0.3);
-}
-
-/* ===== 认证好处展示 ===== */
-.benefits-section {
-  margin: 0 30rpx 30rpx;
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 40rpx 30rpx;
-  box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.08);
-}
-
-.section-title {
-        flex-direction: row;
-        align-items: center;
-  margin-bottom: 30rpx;
-  justify-content: center;
-}
-
-.title-icon {
-  font-size: 32rpx;
-  color: #667eea;
-  margin-right: 12rpx;
-}
-
-.title-text {
-  font-size: 32rpx;
-        font-weight: 600;
-  color: #374151;
-}
-
-.title-subtitle {
-  font-size: 26rpx;
-  color: #9CA3AF;
-  margin-left: 8rpx;
-}
-
-.benefits-grid {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.benefit-item {
-  width: 48%;
-  background: #F8FAFC;
-  border-radius: 16rpx;
-  padding: 24rpx 16rpx;
-  margin-bottom: 20rpx;
-  align-items: center;
-  border: 2rpx solid transparent;
-  transition: all 0.3s ease;
-  flex-direction: column;
-}
-
-.benefit-item:active {
-  transform: translateY(-2rpx);
-  background: #F1F5F9;
-}
-
-.benefit-icon {
-  width: 60rpx;
-  height: 60rpx;
-        border-radius: 30rpx;
-  justify-content: center;
-        align-items: center;
-  margin-bottom: 12rpx;
-    }
-    
-.benefit-icon.verified {
-  background-color: rgba(0, 194, 138, 0.1);
-    }
-    
-.benefit-icon.team {
-  background-color: rgba(24, 144, 255, 0.1);
-    }
-    
-.benefit-icon.seal {
-  background-color: rgba(245, 108, 108, 0.1);
-    }
-    
-.benefit-icon.support {
-  background-color: rgba(250, 173, 20, 0.1);
-    }
-    
-.benefit-icon .fa {
-  font-size: 28rpx;
-        color: #00C28A;
-    }
-    
-.benefit-icon.team .fa {
-  color: #1890FF;
-    }
-    
-.benefit-icon.seal .fa {
-        color: #F56C6C;
-    }
-    
-.benefit-icon.support .fa {
-  color: #FAAD14;
-}
-
-.benefit-text {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: #374151;
-  text-align: center;
-  line-height: 36rpx;
-}
-
-/* ===== 状态卡片 ===== */
-.status-card {
-  margin: 0 30rpx 30rpx;
-  background: #FFFFFF;
-  border-radius: 24rpx;
-  padding: 40rpx 30rpx;
-  box-shadow: 0 12rpx 40rpx rgba(0, 0, 0, 0.08);
-        position: relative;
-  overflow: hidden;
-    }
-
-.status-card::before {
-  content: '';
-        position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 8rpx;
-  border-top-left-radius: 24rpx;
-  border-top-right-radius: 24rpx;
-}
-
-.status-card.reviewing::before {
-  background-color: #1890FF;
-}
-
-.status-card.verified::before {
-  background-color: #00C28A;
-}
-
-.status-card.rejected::before {
-  background-color: #F56C6C;
-}
-
-.status-header {
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 30rpx;
-  padding-top: 12rpx;
-}
-
-.status-icon-wrapper {
-  width: 100rpx;
-  height: 100rpx;
-  border-radius: 50rpx;
-  justify-content: center;
-  align-items: center;
-  margin-right: 24rpx;
-}
-
-.status-card.reviewing .status-icon-wrapper {
-  background-color: rgba(24, 144, 255, 0.1);
-  border: 3rpx solid rgba(24, 144, 255, 0.2);
-}
-
-.status-card.verified .status-icon-wrapper.success {
-  background-color: rgba(0, 194, 138, 0.1);
-  border: 3rpx solid rgba(0, 194, 138, 0.2);
-}
-
-.status-card.rejected .status-icon-wrapper.error {
-  background-color: rgba(245, 108, 108, 0.1);
-  border: 3rpx solid rgba(245, 108, 108, 0.2);
-}
-
-.status-main-icon {
-  font-size: 50rpx;
-}
-
-.status-card.reviewing .status-main-icon {
-  color: #1890FF;
-}
-
-.status-card.verified .status-main-icon {
-  color: #00C28A;
-}
-
-.status-card.rejected .status-main-icon {
-  color: #F56C6C;
-}
-
-.status-info {
-  flex: 1;
-}
-
-.status-title {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #374151;
-  margin-bottom: 8rpx;
-}
-
-.status-subtitle {
-        font-size: 28rpx;
-  color: #9CA3AF;
-  line-height: 40rpx;
-}
-
-.progress-section {
-  flex-direction: row;
-        align-items: center;
-  margin-bottom: 30rpx;
-}
-
-.progress-bar {
-  flex: 1;
-  height: 12rpx;
-  background: #F3F4F6;
-  border-radius: 6rpx;
-  overflow: hidden;
-  margin-right: 20rpx;
-}
-
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-  border-radius: 6rpx;
-  transition: width 0.3s ease;
-}
-
-.progress-text {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #667eea;
-  min-width: 80rpx;
-  text-align: right;
-}
-
-.status-description {
-        flex-direction: row;
-  align-items: flex-start;
-  background: #F8FAFC;
-        border-radius: 16rpx;
-        padding: 24rpx;
-  margin-bottom: 30rpx;
-  border-left: 6rpx solid #667eea;
-}
-
-.desc-icon {
-        font-size: 28rpx;
-  color: #667eea;
-  margin-right: 16rpx;
-        margin-top: 4rpx;
-    }
-    
-.desc-text {
-        flex: 1;
-  font-size: 28rpx;
-  color: #6B7280;
-  line-height: 40rpx;
-    }
-    
-.verified-features {
-  background: #F0FDF4;
-        border-radius: 16rpx;
-        padding: 24rpx;
-  border-left: 6rpx solid #00C28A;
-}
-
-.features-title {
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 20rpx;
-}
-
-.feature-list {
-  flex-direction: column;
-}
-
-.feature-item {
-        flex-direction: row;
-        align-items: center;
-  margin-bottom: 12rpx;
-}
-
-.feature-item:last-child {
-  margin-bottom: 0;
-}
-
-.feature-icon {
-  font-size: 24rpx;
-  color: #00C28A;
-        margin-right: 16rpx;
-  width: 32rpx;
-  text-align: center;
-}
-
-.feature-text {
-  font-size: 26rpx;
-  color: #374151;
-  line-height: 36rpx;
-}
-
-.rejection-reason {
-        flex-direction: row;
-  align-items: flex-start;
-  background: #FEF2F2;
-  border-radius: 16rpx;
-  padding: 24rpx;
-  margin-bottom: 30rpx;
-  border-left: 6rpx solid #EF4444;
-}
-
-.reason-icon {
-  font-size: 28rpx;
-  color: #EF4444;
-  margin-right: 16rpx;
-  margin-top: 4rpx;
-}
-
-.reason-text {
-  flex: 1;
-  font-size: 28rpx;
-  color: #6B7280;
-  line-height: 40rpx;
-}
-
-.action-buttons {
-  flex-direction: row;
-  justify-content: center;
-}
-
-.btn-secondary {
-  flex-direction: row;
-  align-items: center;
-  background: #F8FAFC;
-  border: 2rpx solid #E5E7EB;
-  border-radius: 12rpx;
-  padding: 16rpx 24rpx;
-  transition: all 0.3s ease;
-}
-
-.btn-secondary:active {
-  background: #F3F4F6;
-  border-color: #D1D5DB;
-  transform: scale(0.98);
-}
-
-.btn-icon {
-  font-size: 28rpx;
-  color: #6B7280;
-  margin-right: 12rpx;
-}
-
-.btn-text {
-  font-size: 28rpx;
-  color: #374151;
-  font-weight: 500;
-}
-
-/* ===== 表单样式 ===== */
-.form-section {
-  margin: 0 30rpx 30rpx;
-  background: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 30rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-/* ===== 上传区域样式 ===== */
-.upload-section {
-  margin: 0 30rpx 30rpx;
-  background: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 30rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-}
-
-.form-group {
-  margin-bottom: 40rpx;
-}
-
-.form-group:last-child {
-  margin-bottom: 0;
-}
-
-.group-title {
-        flex-direction: row;
-        align-items: center;
-  margin-bottom: 30rpx;
-  padding-bottom: 20rpx;
-  border-bottom: 2rpx solid #F3F4F6;
-}
-
-.group-icon {
-  font-size: 32rpx;
-  color: #667eea;
-  margin-right: 16rpx;
-}
-
-.group-text {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #374151;
-}
-
-.form-item {
-  margin-bottom: 32rpx;
-}
-
-.form-item:last-child {
-  margin-bottom: 0;
-}
-
-.input-wrapper {
-        flex-direction: row;
-  align-items: center;
-  background: #F8FAFC;
-  border: 2rpx solid #E5E7EB;
-  border-radius: 16rpx;
-  padding: 0 24rpx;
-  height: 100rpx;
-  margin-bottom: 12rpx;
-  transition: all 0.3s ease;
-}
-
-.input-wrapper:focus-within {
-  border-color: #667eea;
-  background: #FFFFFF;
-  box-shadow: 0 0 0 6rpx rgba(102, 126, 234, 0.1);
-}
-
-.input-wrapper.error {
-  border-color: #EF4444;
-  background: #FEF2F2;
-}
-
-.input-prefix {
-        width: 60rpx;
-  height: 60rpx;
-  border-radius: 12rpx;
-  background: rgba(102, 126, 234, 0.1);
-  justify-content: center;
-        align-items: center;
-  margin-right: 20rpx;
-}
-
-.input-icon {
-  font-size: 28rpx;
-  color: #667eea;
-}
-
-.input-wrapper.error .input-prefix {
-  background: rgba(239, 68, 68, 0.1);
-}
-
-.input-wrapper.error .input-icon {
-  color: #EF4444;
-}
-
-.form-input {
-  flex: 1;
-  height: 100rpx;
-  font-size: 30rpx;
-  color: #374151;
-  background: transparent;
-  border: none;
-}
-
-.input-placeholder {
-  color: #9CA3AF;
-}
-
-.input-label {
-  font-size: 26rpx;
-  color: #6B7280;
-  margin-bottom: 8rpx;
-  display: block;
-}
-
-.required {
-  color: #F56C6C;
-  margin-left: 4rpx;
-  vertical-align: middle;
-  line-height: 1;
-}
-
-.error-message {
-        flex-direction: row;
-        align-items: center;
-  margin-top: 8rpx;
-}
-
-.error-icon {
-  font-size: 24rpx;
-  color: #EF4444;
-  margin-right: 8rpx;
-}
-
-.error-message text:last-child {
-  font-size: 24rpx;
-  color: #EF4444;
-  line-height: 32rpx;
-}
-
-/* ===== 上传区域样式 ===== */
-.upload-item {
-  margin-bottom: 32rpx;
-}
-
-.upload-item:last-child {
-  margin-bottom: 0;
-}
-
-.upload-label {
-  font-size: 26rpx;
-  color: #6B7280;
-  margin-bottom: 16rpx;
-}
-
-.upload-card {
-  width: 100%;
-  height: 240rpx;
-  border: 3rpx dashed #D1D5DB;
-  border-radius: 16rpx;
-  background: #F9FAFB;
-        position: relative;
-  overflow: hidden;
-        transition: all 0.3s ease;
-    }
-    
-.upload-card:active {
-  transform: scale(0.98);
-  border-color: #667eea;
-  background: #F8FAFC;
-}
-
-.upload-card.has-image {
-  border: 3rpx solid #00C28A;
-  background: #FFFFFF;
-}
-
-.upload-card.small {
-  height: 180rpx;
-}
-
-.upload-preview {
-        width: 100%;
-        height: 100%;
-  border-radius: 16rpx;
-    }
-    
-.upload-placeholder {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        flex-direction: column;
-        justify-content: center;
-  align-items: center;
-}
-
-.upload-placeholder.small {
-  padding: 20rpx;
-}
-
-.upload-icon {
-  font-size: 48rpx;
-  color: #9CA3AF;
-  margin-bottom: 16rpx;
-}
-
-.upload-placeholder.small .upload-icon {
-        font-size: 36rpx;
-  margin-bottom: 12rpx;
-}
-
-.upload-text {
-        font-size: 28rpx;
-  color: #6B7280;
-  font-weight: 500;
-  margin-bottom: 8rpx;
-}
-
-.upload-placeholder.small .upload-text {
-  font-size: 24rpx;
-  margin-bottom: 0;
-}
-
-.upload-hint {
-        font-size: 24rpx;
-  color: #9CA3AF;
-  text-align: center;
-}
-
-.upload-mask {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-        justify-content: center;
-  align-items: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.upload-card:active .upload-mask {
-  opacity: 1;
-}
-
-.mask-icon {
-  font-size: 48rpx;
-  color: #FFFFFF;
-}
-
-.id-upload-section {
-  margin-top: 20rpx;
-}
-
-.id-upload-row {
-  flex-direction: row;
-  justify-content: space-between;
-}
-
-.id-upload-item {
-  width: 48%;
-}
-
-/* ===== 安全提示 ===== */
-.security-notice {
-  margin: 0 30rpx 30rpx;
-  background: linear-gradient(135deg, #F0FDF4 0%, #ECFDF5 100%);
-  border-radius: 24rpx;
-  padding: 32rpx;
-  border: 2rpx solid rgba(0, 194, 138, 0.1);
-}
-
-.notice-header {
-        flex-direction: row;
-        align-items: center;
-  margin-bottom: 24rpx;
-}
-
-.notice-icon {
-  font-size: 32rpx;
-  color: #00C28A;
-        margin-right: 16rpx;
-    }
-    
-.notice-title {
-  font-size: 30rpx;
-        font-weight: 600;
-  color: #374151;
-}
-
-.notice-content {
-        flex-direction: column;
-}
-
-.notice-item {
-  flex-direction: row;
-  align-items: flex-start;
-  margin-bottom: 16rpx;
-}
-
-.notice-item:last-child {
-  margin-bottom: 0;
-}
-
-.notice-check {
-  font-size: 24rpx;
-  color: #00C28A;
-  margin-right: 16rpx;
-  margin-top: 2rpx;
-  width: 32rpx;
-  text-align: center;
-}
-
-.notice-text {
-  flex: 1;
-  font-size: 26rpx;
-  color: #374151;
-  line-height: 36rpx;
-}
-
-/* ===== 底部操作区域 ===== */
-.safe-area-bottom {
-  height: 140rpx;
-}
-
-    .bottom-action {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-  background: #FFFFFF;
-  padding: 24rpx 30rpx;
-  padding-bottom: constant(safe-area-inset-bottom);
-  padding-bottom: env(safe-area-inset-bottom);
-  box-shadow: 0 -8rpx 32rpx rgba(0, 0, 0, 0.1);
-  z-index: 100;
-}
-
-.submit-button {
-  flex-direction: row;
-        align-items: center;
-        justify-content: center;
-  background-color: #00C28A;
-  height: 88rpx;
-  border-radius: 8rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.2);
-  transition: all 0.2s ease;
-}
-
-.submit-button:active {
-  opacity: 0.9;
-}
-
-.submit-button.disabled {
-  background: #D1D5DB;
-  box-shadow: none;
-}
-
-.submit-icon {
-  font-size: 32rpx;
-        color: #FFFFFF;
-  margin-right: 12rpx;
-}
-
-.submit-text {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-}
-
-.submit-button.disabled .submit-text {
-  color: #9CA3AF;
-}
-
-/* ===== FontAwesome图标基础样式 ===== */
-    .fa {
-        font-family: 'Font Awesome 6 Free';
-        font-style: normal;
-  font-weight: 900;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-  display: inline-block;
-  line-height: 1;
-}
-
-/* 页面中使用的图标定义 */
-.fa-shield-alt::before { content: "\f3ed"; }
-.fa-check::before { content: "\f00c"; }
-.fa-times::before { content: "\f00d"; }
-.fa-building::before { content: "\f1ad"; }
-.fa-user::before { content: "\f007"; }
-.fa-user-o::before { content: "\f2c0"; }
-.fa-id-card::before { content: "\f2c2"; }
-.fa-phone::before { content: "\f095"; }
-.fa-file-alt::before { content: "\f15c"; }
-.fa-camera::before { content: "\f030"; }
-.fa-exclamation-circle::before { content: "\f06a"; }
-.fa-exclamation-triangle::before { content: "\f071"; }
-.fa-lock::before { content: "\f023"; }
-.fa-spinner::before { content: "\f110"; }
-.fa-clock::before { content: "\f017"; }
-.fa-clock-o::before { content: "\f017"; }
-.fa-certificate::before { content: "\f0a3"; }
-.fa-times-circle::before { content: "\f057"; }
-.fa-check-circle::before { content: "\f058"; }
-.fa-eye::before { content: "\f06e"; }
-.fa-thumbs-up::before { content: "\f164"; }
-.fa-rocket::before { content: "\f135"; }
-.fa-shield-check::before { content: "\f2f7"; }
-.fa-stamp::before { content: "\f5bf"; }
-.fa-headset::before { content: "\f590"; }
-
-.fa-spin {
-  animation: fa-spin 2s infinite linear;
-}
-
-@keyframes fa-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(359deg);
-  }
-    }
+
+<style>
+	@import url("../../../static/styles/fontawesome.css");
+
+	.fa {
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-style: normal;
+	}
+
+	.page-root {
+		flex: 1;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx calc(60rpx + env(safe-area-inset-bottom));
+	}
+
+	/* ========== 顶部曜石墨黑金认证中枢卡 ========== */
+	.kyc-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 28rpx 28rpx 26rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.hero-top {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 14rpx;
+	}
+
+	.hero-eyebrow {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.hero-eyebrow-ico {
+		font-size: 19rpx;
+		color: #D8B878;
+		margin-right: 8rpx;
+	}
+
+	.hero-eyebrow-text {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: #D8B878;
+		letter-spacing: 1rpx;
+	}
+
+	.hero-pill {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		background-color: rgba(255, 255, 255, 0.10);
+	}
+
+	.hero-pill--ok { background-color: rgba(46, 125, 107, 0.25); }
+	.hero-pill--warn { background-color: rgba(240, 180, 91, 0.2); }
+	.hero-pill--danger { background-color: rgba(220, 90, 90, 0.24); }
+
+	.hero-pill-text { font-size: 19rpx; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+	.hero-pill-text--ok { color: #6FD6BE; }
+	.hero-pill-text--warn { color: #F0B45B; }
+	.hero-pill-text--danger { color: #F28B82; }
+
+	.hero-ent-name {
+		font-size: 33rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 46rpx;
+		margin-bottom: 24rpx;
+	}
+
+	/* 3 阶段黑金进度条 */
+	.hero-stepper {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		position: relative;
+		padding-top: 4rpx;
+	}
+
+	.stepper-line {
+		position: absolute;
+		top: 20rpx;
+		left: 16.6%;
+		right: 16.6%;
+		height: 3rpx;
+		background-color: rgba(255, 255, 255, 0.14);
+	}
+
+	.stepper-line-active {
+		position: absolute;
+		top: 20rpx;
+		left: 16.6%;
+		height: 3rpx;
+		background-color: #D8B878;
+	}
+
+	.step-col {
+		flex: 1;
+		align-items: center;
+		z-index: 2;
+	}
+
+	.step-dot {
+		width: 34rpx;
+		height: 34rpx;
+		border-radius: 17rpx;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 10rpx;
+	}
+
+	.step-dot--done { background-color: #D8B878; }
+	.step-dot--curr {
+		background-color: #141821;
+		border-width: 3rpx;
+		border-style: solid;
+		border-color: #D8B878;
+	}
+	.step-dot--todo {
+		background-color: #252B39;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: rgba(255, 255, 255, 0.22);
+	}
+
+	.step-dot-ico { font-size: 16rpx; color: #141821; }
+	.step-dot-core { width: 12rpx; height: 12rpx; border-radius: 6rpx; background-color: #D8B878; }
+
+	.step-label { font-size: 21rpx; color: rgba(255, 255, 255, 0.44); }
+	.step-label--on { color: #D8B878; font-weight: 600; }
+
+	/* 被驳回横幅 */
+	.reject-banner {
+		background-color: #FBF0F0;
+		border-radius: 22rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: rgba(184, 59, 59, 0.2);
+		padding: 20rpx 22rpx;
+		margin-bottom: 24rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.reject-left {
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		margin-right: 16rpx;
+	}
+
+	.reject-ico { font-size: 26rpx; color: #B83B3B; margin-right: 12rpx; flex-shrink: 0; }
+	.reject-text { font-size: 22rpx; color: #B83B3B; line-height: 32rpx; flex: 1; }
+	.reject-service { font-size: 22rpx; font-weight: 700; color: #141821; flex-shrink: 0; }
+
+	/* 审核中 / 已通过状态卡 */
+	.status-panel {
+		background-color: #FFFFFF;
+		border-radius: 28rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 52rpx 32rpx 44rpx;
+		align-items: center;
+	}
+
+	.status-ring {
+		width: 112rpx;
+		height: 112rpx;
+		border-radius: 56rpx;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 26rpx;
+	}
+
+	.status-ring--warn { background-color: #FBF4EB; }
+	.status-ring--ok { background-color: #EEF6F4; }
+
+	.status-ring-ico { font-size: 46rpx; }
+	.status-ring-ico--warn { color: #B8742A; }
+	.status-ring-ico--ok { color: #2E7D6B; }
+
+	.status-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 12rpx;
+	}
+
+	.status-desc {
+		font-size: 24rpx;
+		color: #8A8E99;
+		text-align: center;
+		line-height: 38rpx;
+		margin-bottom: 32rpx;
+	}
+
+	.progress-track {
+		width: 100%;
+		height: 12rpx;
+		border-radius: 6rpx;
+		background-color: #F0EFEA;
+		overflow: hidden;
+		margin-bottom: 14rpx;
+	}
+
+	.progress-fill {
+		height: 12rpx;
+		border-radius: 6rpx;
+		background-color: #D8B878;
+	}
+
+	.progress-tip {
+		font-size: 22rpx;
+		color: #9A7836;
+		font-weight: 600;
+		margin-bottom: 36rpx;
+	}
+
+	.btn-outline {
+		height: 84rpx;
+		padding: 0 48rpx;
+		border-radius: 999rpx;
+		background-color: #F4F3EF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.btn-outline-ico { font-size: 24rpx; color: #141821; margin-right: 10rpx; }
+	.btn-outline-text { font-size: 26rpx; font-weight: 600; color: #141821; }
+
+	.cert-perks {
+		width: 100%;
+		background-color: #F8F7F3;
+		border-radius: 22rpx;
+		padding: 22rpx 24rpx;
+	}
+
+	.perk-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 16rpx;
+	}
+
+	.perk-row--last { margin-bottom: 0; }
+	.perk-ico { font-size: 22rpx; color: #2E7D6B; margin-right: 14rpx; }
+	.perk-text { font-size: 25rpx; font-weight: 500; color: #141821; }
+
+	/* ========== Step 1 & Step 2 卡片样式 ========== */
+	.group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		margin-left: 8rpx;
+		margin-bottom: 14rpx;
+	}
+
+	.card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 26rpx 24rpx;
+		margin-bottom: 22rpx;
+	}
+
+	.card-head-row {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: 18rpx;
+	}
+
+	.card-title { font-size: 28rpx; font-weight: 700; color: #141821; }
+	.card-sub { font-size: 21rpx; color: #8A8E99; }
+
+	.upload-box {
+		background-color: #F8F7F3;
+		border-radius: 20rpx;
+		border-width: 1.5rpx;
+		border-style: dashed;
+		border-color: #D5D2C8;
+		overflow: hidden;
+	}
+
+	.upload-empty {
+		padding: 44rpx 24rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.upload-plus-circle {
+		width: 80rpx;
+		height: 80rpx;
+		border-radius: 40rpx;
+		background-color: #141821;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 18rpx;
+	}
+
+	.upload-plus-ico { font-size: 30rpx; color: #D8B878; }
+	.upload-empty-title { font-size: 26rpx; font-weight: 700; color: #141821; margin-bottom: 6rpx; }
+	.upload-empty-sub { font-size: 21rpx; color: #8A8E99; }
+
+	.upload-preview-wrap {
+		position: relative;
+		height: 290rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.upload-preview-img { width: 100%; height: 290rpx; }
+
+	.reupload-chip {
+		position: absolute;
+		right: 16rpx;
+		bottom: 16rpx;
+		flex-direction: row;
+		align-items: center;
+		background-color: rgba(20, 24, 33, 0.85);
+		padding: 8rpx 20rpx;
+		border-radius: 999rpx;
+	}
+
+	.reupload-chip--sm { padding: 6rpx 16rpx; right: 10rpx; bottom: 10rpx; }
+	.reupload-ico { font-size: 18rpx; color: #D8B878; margin-right: 6rpx; }
+	.reupload-text { font-size: 21rpx; font-weight: 600; color: #FFFFFF; }
+
+	/* 身份证双列 */
+	.id-grid {
+		flex-direction: row;
+		gap: 16rpx;
+	}
+
+	.id-slot {
+		flex: 1;
+		height: 196rpx;
+		background-color: #F8F7F3;
+		border-radius: 20rpx;
+		border-width: 1.5rpx;
+		border-style: dashed;
+		border-color: #D5D2C8;
+		overflow: hidden;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.id-empty { align-items: center; justify-content: center; }
+	.id-empty-ico { font-size: 36rpx; color: #9A7836; margin-bottom: 12rpx; }
+	.id-empty-title { font-size: 23rpx; font-weight: 600; color: #5A5F6B; }
+
+	.id-preview-wrap { position: relative; width: 100%; height: 196rpx; }
+	.id-preview-img { width: 100%; height: 196rpx; }
+
+	/* Step 2 同行表单卡 */
+	.form-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 4rpx 26rpx;
+		margin-bottom: 24rpx;
+	}
+
+	.field-block {
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.field-block--last { border-bottom-width: 0; }
+
+	.inline-field {
+		flex-direction: row;
+		align-items: center;
+		height: 94rpx;
+	}
+
+	.inline-label {
+		width: 164rpx;
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #141821;
+		flex-shrink: 0;
+	}
+
+	.inline-input {
+		flex: 1;
+		height: 94rpx;
+		font-size: 27rpx;
+		font-weight: 500;
+		color: #141821;
+	}
+
+	.err-tip {
+		font-size: 21rpx;
+		color: #B83B3B;
+		padding-bottom: 14rpx;
+	}
+
+	/* 底部操作按钮 */
+	.btn-primary {
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #141821;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-top: 8rpx;
+		margin-bottom: 20rpx;
+	}
+
+	.btn-primary-text { font-size: 28rpx; font-weight: 700; color: #D8B878; margin-right: 10rpx; }
+	.btn-primary-ico { font-size: 22rpx; color: #D8B878; }
+
+	.step2-actions {
+		flex-direction: row;
+		gap: 16rpx;
+		margin-top: 8rpx;
+		margin-bottom: 20rpx;
+	}
+
+	.btn-back {
+		flex: 1;
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.btn-back-text { font-size: 27rpx; font-weight: 600; color: #5A5F6B; }
+
+	.btn-submit {
+		flex: 2;
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #141821;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.btn-submit--disabled { background-color: #D5D2C8; }
+	.btn-submit-text { font-size: 28rpx; font-weight: 700; color: #D8B878; }
+
+	.footnote {
+		font-size: 21rpx;
+		color: #A0A4AE;
+		text-align: center;
+		line-height: 32rpx;
+	}
 </style>

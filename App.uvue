@@ -99,7 +99,9 @@
 <style>
 	/* #ifndef APP-PLUS-NVUE */
 	/* 引入FontAwesome图标字体 - 本地版本，解决网络依赖问题 */
-		@import url("./static/styles/fontawesome.css");
+	@import url("./static/styles/fontawesome.css");
+	/* 引入何方签 V2 Design System 全局样式 */
+	@import url("./static/styles/design-system-v2.css");
 	/* #endif */
 
 	/* 自定义全局样式 */
@@ -116,56 +118,54 @@
 		display: none !important;
 	}
 	/* 解决H5的tabbar野蛮的全局加了after伪类占位导致的空白 end*/
-	
-	/* 图标样式通过独立的CSS文件管理 */
-	
-	/* 全局样式 - 主题色调整为绿色 */
-	:root {
-		--primary-color: #00C28A; /* 主题绿色 */
-		--primary-light: #4AD8A8; /* 浅绿色 */
-		--primary-dark: #00A070; /* 深绿色 */
-		--primary-bg: #F0FBF7; /* 背景浅绿 */
-		--text-color: #333333; /* 主文本色 */
-		--text-color-secondary: #666666; /* 次要文本色 */
-		--text-color-light: #999999; /* 浅色文本 */
-		--border-color: #EEEEEE; /* 边框色 */
-		--bg-color: #FFFFFF; /* 背景色 */
-		--bg-color-gray: #F5F7FA; /* 灰色背景 */
+
+	/* 隐藏全站所有滚动条（消除微信开发者工具/小程序灰色粗滚动条） */
+	::-webkit-scrollbar {
+		display: none;
+		width: 0 !important;
+		height: 0 !important;
+		-webkit-appearance: none;
+		background: transparent;
+		color: transparent;
 	}
 	
-	/* 全局样式变量 */
+	/* 全局页面画布 - V2 暖瓷白 */
 	page {
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 		font-size: 28rpx;
-		color: #333333;
+		color: #141821;
 		line-height: 1.5;
 	}
 	
-	/* 通用卡片样式 */
+	/* 通用卡片样式 - V2 纯白悬浮卡片 */
 	.card {
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		box-shadow: 0 2rpx 10rpx 0 rgba(0, 0, 0, 0.05);
-		margin-bottom: 20rpx;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-bottom: 24rpx;
 	}
 	
-	/* 通用按钮样式 */
+	/* 通用按钮样式 - V2 曜石墨纯色主按钮 */
 	.primary-button {
-		background-color: #00C28A;
+		background-color: #141821;
 		color: #FFFFFF;
 		font-size: 28rpx;
-		border-radius: 100rpx;
-		padding: 16rpx 32rpx;
+		font-weight: 600;
+		border-radius: 999rpx;
+		padding: 18rpx 36rpx;
 		align-items: center;
 		justify-content: center;
 	}
 	
 	.secondary-button {
-		background-color: #007BFF;
-		color: #FFFFFF;
+		background-color: #F7F2E6;
+		color: #9A7836;
 		font-size: 28rpx;
-		border-radius: 100rpx;
-		padding: 16rpx 32rpx;
+		font-weight: 600;
+		border-radius: 999rpx;
+		padding: 18rpx 36rpx;
 		align-items: center;
 		justify-content: center;
 	}
@@ -173,32 +173,32 @@
 	/* 文本样式 */
 	.heading {
 		font-size: 36rpx;
-		font-weight: bold;
-		color: #333333;
+		font-weight: 700;
+		color: #141821;
 		margin-bottom: 20rpx;
 	}
 	
 	.subheading {
 		font-size: 30rpx;
-		font-weight: bold;
-		color: #333333;
+		font-weight: 600;
+		color: #141821;
 		margin-bottom: 16rpx;
 	}
 	
 	.text-primary {
-		color: #00C28A;
+		color: #9A7836;
 	}
 	
 	.text-secondary {
-		color: #666666;
+		color: #5A5F6B;
 	}
 	
 	.text-error {
-		color: #F5222D;
+		color: #B83B3B;
 	}
 	
 	.text-grey {
-		color: #999999;
+		color: #8A8E99;
 	}
 	
 	.text-small {
@@ -210,7 +210,7 @@
 	}
 	
 	.text-bold {
-		font-weight: bold;
+		font-weight: 700;
 	}
 	
 	/* 布局辅助类 */
@@ -241,52 +241,77 @@
 	
 	/* 间距类 */
 	.margin-sm {
-		margin: 10rpx;
+		margin: 12rpx;
 	}
 	
 	.margin {
-		margin: 20rpx;
+		margin: 24rpx;
 	}
 	
 	.margin-lg {
-		margin: 30rpx;
+		margin: 32rpx;
 	}
 	
 	.padding-sm {
-		padding: 10rpx;
+		padding: 12rpx;
 	}
 	
 	.padding {
-		padding: 20rpx;
+		padding: 24rpx;
 	}
 	
 	.padding-lg {
-		padding: 30rpx;
+		padding: 32rpx;
 	}
 
 	/* 全局样式 */
 	.page-container {
-		padding: 30rpx;
+		padding: 32rpx;
 	}
 
 	.btn-primary {
-		background-color: var(--primary-color);
+		background-color: #0F2942;
 		color: #ffffff;
-		border-radius: 10rpx;
-		height: 90rpx;
-		line-height: 90rpx;
+		border-radius: 18rpx;
+		height: 88rpx;
+		line-height: 88rpx;
 		text-align: center;
-		font-size: 32rpx;
+		font-size: 30rpx;
+		font-weight: 600;
 	}
 
 	.btn-outline {
 		background-color: #ffffff;
-		color: var(--primary-color);
-		border: 1px solid var(--primary-color);
-		border-radius: 10rpx;
-		height: 90rpx;
-		line-height: 90rpx;
+		color: #1E56A0;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #1E56A0;
+		border-radius: 18rpx;
+		height: 88rpx;
+		line-height: 88rpx;
 		text-align: center;
-		font-size: 32rpx;
+		font-size: 30rpx;
+		font-weight: 600;
 	}
+
+	/* #ifdef H5 */
+	/* 根治 H5 端 uni-input / uni-textarea 与浏览器默认白底、自动填充白块问题 */
+	uni-input,
+	.uni-input-wrapper,
+	.uni-input-input,
+	uni-textarea,
+	.uni-textarea-wrapper,
+	.uni-textarea-textarea {
+		background-color: transparent !important;
+		border: none;
+		outline: none;
+	}
+
+	.uni-input-input:-webkit-autofill,
+	.uni-input-input:-webkit-autofill:hover,
+	.uni-input-input:-webkit-autofill:focus {
+		-webkit-box-shadow: 0 0 0 1000px transparent inset !important;
+		transition: background-color 5000s ease-in-out 0s;
+	}
+	/* #endif */
 </style>

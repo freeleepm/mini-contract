@@ -434,173 +434,152 @@
 
 <template>
 	<view class="login-container">
-		<!-- 顶部背景与Logo区域 -->
-		<view class="login-header">
-			<view class="header-content">
-				<image class="logo" src="/static/logo.png" mode="aspectFit"></image>
-				<text class="app-slogan">安全·高效·便捷的电子合同平台</text>
+		<view class="login-main">
+			<!-- 顶部居中双环黑金品牌印徽（纯净宣纸极简风） -->
+			<view class="emblem-area">
+				<view class="emblem-ring">
+					<view class="emblem-core">
+						<text class="emblem-char">{{ appName.substring(0, 1) }}</text>
+					</view>
+				</view>
+				<text class="emblem-title">{{ appName }}</text>
+				<text class="emblem-sub">极速签约 · 司法存证</text>
 			</view>
-		</view>
-		
-		<!-- 登录表单卡片 -->
-		<view class="login-form-container">
+
+			<!-- 纯白悬浮登录卡片（与首页暖瓷画布+纯白卡片材质完全统一） -->
 			<view class="login-card">
-				<view class="card-header">
-					<text class="card-title">账号登录</text>
-					<text class="card-subtitle">{{appName}}</text>
-				</view>
-				
-		<!-- 错误信息提示 -->
-		<view class="error-message" v-if="errorMessage">
-			<text class="fa fa-exclamation-circle error-icon"></text>
-			<text class="error-text">{{ errorMessage }}</text>
-		</view>
-				
-			<!-- 手机号输入框 -->
-			<view class="input-group">
-				<view class="input-prefix">
-					<text class="fa fa-mobile input-icon"></text>
-				</view>
-				<input 
-					class="input-field" 
-					type="number" 
-					placeholder="请输入手机号" 
-					placeholder-class="input-placeholder"
-					maxlength="11"
-					v-model="phone"
-				/>
-				<view class="input-suffix" v-if="phone" @click="phone = ''">
-					<text class="fa fa-times-circle input-icon clear-icon"></text>
-				</view>
-			</view>
-			
-			<!-- 密码输入框 -->
-			<view class="input-group">
-				<view class="input-prefix">
-					<text class="fa fa-lock input-icon"></text>
-				</view>
-				<input 
-					class="input-field" 
-					type="text"
-					:password="!showPassword"
-					placeholder="请输入密码" 
-					placeholder-class="input-placeholder"
-					v-model="password"
-				/>
-				<view class="input-suffix" v-if="password" @click="password = ''">
-					<text class="fa fa-times-circle input-icon clear-icon"></text>
-				</view>
-				<view class="input-suffix" @click="togglePasswordVisibility">
-					<text class="fa input-icon" :class="showPassword ? 'fa-eye' : 'fa-eye-slash'"></text>
-				</view>
-			</view>
-				
-				<!-- 记住密码和忘记密码 -->
-				<view class="form-options">
-					<view class="remember-password" @click="toggleRememberPassword">
-			<view class="checkbox" :class="{ checked: rememberPassword }">
-				<text v-if="rememberPassword" class="fa fa-check check-icon"></text>
-			</view>
-						<text class="option-text">记住密码</text>
-					</view>
-					<text class="forget-password" @click="goToForgetPassword">验证码登录</text>
-				</view>
-				
-				<!-- 用户协议：必须由用户主动勾选 -->
-				<view class="agreement">
-					<view class="agreement-checkbox-wrapper" @tap="toggleAgreement">
-						<view class="agreement-checkbox" :class="{ checked: agreementAccepted }">
-							<text v-if="agreementAccepted" class="fa fa-check agreement-check-icon"></text>
-						</view>
-					</view>
-					<view class="agreement-content">
-						<text class="agreement-text" @tap="toggleAgreement">我已阅读并同意</text>
-						<view @tap.stop="goToUserAgreement" class="agreement-link-wrapper">
-							<text class="agreement-link">《用户协议》</text>
-						</view>
-						<text class="agreement-text">和</text>
-						<view @tap.stop="goToPrivacyPolicy" class="agreement-link-wrapper">
-							<text class="agreement-link">《隐私政策》</text>
-						</view>
-					</view>
+				<!-- 错误信息提示 -->
+				<view class="error-message" v-if="errorMessage">
+					<text class="fa fa-exclamation-circle error-icon"></text>
+					<text class="error-text">{{ errorMessage }}</text>
 				</view>
 
-				<!-- 登录按钮 -->
-				<button 
-					class="primary-button" 
-					:disabled="isLoginDisabled" 
-					:loading="isLoading"
-					@click="handleLogin"
-				>
-					<text class="button-text">{{ isLoading ? '登录中...' : '登 录' }}</text>
-				</button>
-				
-				<!-- 其他登录方式 -->
-				<view class="other-login-methods" v-if="showOtherLoginMethods">
-					<view class="divider">
-						<view class="divider-line"></view>
-						<text class="divider-text">其他登录方式</text>
-						<view class="divider-line"></view>
-					</view>
-					
-					<view class="social-login">
-						<!-- 社交登录按钮行 -->
-						<view class="social-buttons-row">
-							<!-- 微信登录按钮 -->
-							<!-- #ifdef MP-WEIXIN -->
-							<!-- 小程序环境：使用手机号快捷登录 -->
-							<button 
-								v-if="agreementAccepted"
-								class="social-button wechat-button mini-program-auth-button"
-								open-type="getPhoneNumber"
-								@getphonenumber="handlePhoneLogin"
-							>
-								<text class="social-label">授权登录</text>
-							</button>
-							<button
-								v-else
-								class="social-button wechat-button mini-program-auth-button disabled"
-								@tap="promptAgreement"
-							>
-								<text class="social-label">授权登录</text>
-							</button>
-							<!-- #endif -->
-							<!-- #ifndef MP-WEIXIN -->
-							<!-- 非小程序环境：使用普通微信登录 -->
-							<view 
-								class="social-button wechat-button"
-								:class="{ disabled: !agreementAccepted }"
-								@click="handleWechatLogin"
-								v-if="showWechatLogin"
-							>
-								<text class="fa-brands fa-weixin social-icon"></text>
-								<text class="social-label">微信</text>
-							</view>
-							<!-- #endif -->
-							
-							<!-- 支付宝登录按钮 -->
-							<view class="social-button alipay-button" @click="handleAlipayLogin" v-if="showAlipayLogin">
-								<text class="fa-brands fa-alipay social-icon"></text>
-								<text class="social-label">支付宝</text>
+				<!-- 极简底部细线表单 -->
+				<view class="line-form">
+					<view class="u-field">
+						<text class="u-label">手机号</text>
+						<view class="u-input-row">
+							<input 
+								class="u-input" 
+								type="number" 
+								placeholder="请输入11位手机号" 
+								placeholder-class="u-placeholder"
+								maxlength="11"
+								v-model="phone"
+							/>
+							<view class="input-suffix" v-if="phone" @click="phone = ''">
+								<text class="fa fa-times-circle input-icon clear-icon"></text>
 							</view>
 						</view>
 					</view>
+
+					<view class="u-field">
+						<text class="u-label">登录密码</text>
+						<view class="u-input-row">
+							<input 
+								class="u-input" 
+								type="text"
+								:password="!showPassword"
+								placeholder="请输入登录密码" 
+								placeholder-class="u-placeholder"
+								v-model="password"
+							/>
+							<view class="input-suffix" v-if="password" @click="password = ''">
+								<text class="fa fa-times-circle input-icon clear-icon"></text>
+							</view>
+							<view class="input-suffix" @click="togglePasswordVisibility">
+								<text class="fa input-icon" :class="showPassword ? 'fa-eye' : 'fa-eye-slash'"></text>
+							</view>
+						</view>
+					</view>
+
+					<!-- 辅助选项行 -->
+					<view class="form-options">
+						<view class="remember-password" @click="toggleRememberPassword">
+							<view class="checkbox" :class="{ checked: rememberPassword }">
+								<text v-if="rememberPassword" class="fa fa-check check-icon"></text>
+							</view>
+							<text class="option-text">记住密码</text>
+						</view>
+						<text class="code-login-link" @click="goToForgetPassword">验证码登录 / 注册</text>
+					</view>
+
+					<!-- 曜石墨黑金主按钮（零渐变） -->
+					<button 
+						class="primary-button" 
+						:disabled="isLoginDisabled" 
+						:loading="isLoading"
+						@click="handleLogin"
+					>
+						<text class="button-text">{{ isLoading ? '登录中...' : '立即登录' }}</text>
+					</button>
+
+					<!-- 快捷登录（紧凑紧跟主按钮下方） -->
+					<view class="quick-social-wrap" v-if="showOtherLoginMethods">
+						<!-- #ifdef MP-WEIXIN -->
+						<button 
+							v-if="agreementAccepted"
+							class="social-button mini-program-auth-button"
+							open-type="getPhoneNumber"
+							@getphonenumber="handlePhoneLogin"
+						>
+							<text class="fa-brands fa-weixin wx-icon"></text>
+							<text class="social-label">微信手机号一键登录</text>
+						</button>
+						<button
+							v-else
+							class="social-button mini-program-auth-button disabled"
+							@tap="promptAgreement"
+						>
+							<text class="fa-brands fa-weixin wx-icon"></text>
+							<text class="social-label">微信手机号一键登录</text>
+						</button>
+						<!-- #endif -->
+						<!-- #ifndef MP-WEIXIN -->
+						<view 
+							class="social-button"
+							:class="{ disabled: !agreementAccepted }"
+							@click="handleWechatLogin"
+							v-if="showWechatLogin"
+						>
+							<text class="fa-brands fa-weixin wx-icon"></text>
+							<text class="social-label">微信授权登录</text>
+						</view>
+						<!-- #endif -->
+					</view>
 				</view>
-				
+			</view>
+
+			<!-- 用户协议：置于卡片下方，干净透气 -->
+			<view class="agreement">
+				<view class="agreement-checkbox-wrapper" @tap="toggleAgreement">
+					<view class="agreement-checkbox" :class="{ checked: agreementAccepted }">
+						<text v-if="agreementAccepted" class="fa fa-check agreement-check-icon"></text>
+					</view>
+				</view>
+				<view class="agreement-content">
+					<text class="agreement-text" @tap="toggleAgreement">我已阅读并同意</text>
+					<view @tap.stop="goToUserAgreement" class="agreement-link-wrapper">
+						<text class="agreement-link">《用户协议》</text>
+					</view>
+					<text class="agreement-text">和</text>
+					<view @tap.stop="goToPrivacyPolicy" class="agreement-link-wrapper">
+						<text class="agreement-link">《隐私政策》</text>
+					</view>
+				</view>
 			</view>
 		</view>
-		
-		<!-- 底部版权信息 -->
+
+		<!-- 底部版权 -->
 		<view class="footer">
-			<text class="copyright">{{copyrightText}}</text>
+			<text class="copyright">{{ copyrightText }}</text>
 		</view>
 	</view>
 </template>
 
 <style>
-	/* FontAwesome基础样式 */
 	@import url("../../static/styles/fontawesome.css");
-	
+
 	.fa {
 		font-family: 'Font Awesome 6 Free';
 		font-weight: 900;
@@ -608,465 +587,364 @@
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 	}
-	
+
 	.fa-brands {
 		font-family: 'Font Awesome 6 Brands';
 		font-weight: 400;
 	}
-	
-	/* 页面容器 */
+
+	/* 与首页统一的暖瓷画布（零渐变） */
 	.login-container {
 		flex: 1;
-		background-color: #F7F9FC;
-		padding-top: 40rpx;
+		background-color: #F4F3EF;
+		justify-content: space-between;
+		padding: 32rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
 	}
-	
-	/* 顶部背景区域 */
-	.login-header {
-		height: 240rpx;
-		position: relative;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
-		margin: 0 40rpx;
-		border-radius: 20rpx 20rpx 0 0;
-		box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.2);
+
+	.login-main {
+		padding-top: 32rpx;
 	}
-	
-	.header-content {
-		position: absolute;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
+
+	/* ========== 居中双环黑金品牌印徽 ========== */
+	.emblem-area {
+		align-items: center;
+		margin-bottom: 44rpx;
+	}
+
+	.emblem-ring {
+		width: 132rpx;
+		height: 132rpx;
+		border-radius: 40rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #DFD3B8;
+		background-color: #EFE8D8;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 24rpx;
+	}
+
+	.emblem-core {
+		width: 96rpx;
+		height: 96rpx;
+		border-radius: 28rpx;
+		background-color: #141821;
 		align-items: center;
 		justify-content: center;
 	}
-	
-	.logo {
-		width: 100rpx;
-		height: 100rpx;
-		margin-bottom: 16rpx;
-		border-radius: 16rpx;
+
+	.emblem-char {
+		font-size: 44rpx;
+		font-weight: 700;
+		color: #D8B878;
+		line-height: 1;
 	}
-	
-	.app-slogan {
-		font-size: 22rpx;
-		color: rgba(255, 255, 255, 0.95);
-		letter-spacing: 1rpx;
-	}
-	
-	/* 登录表单卡片容器 */
-	.login-form-container {
-		padding: 0 40rpx;
-		margin-top: 0;
-		position: relative;
-	}
-	
-	.login-card {
-		background-color: #FFFFFF;
-		border-radius: 0 0 20rpx 20rpx;
-		padding: 36rpx 40rpx 32rpx;
-		box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.08);
-	}
-	
-	.card-header {
-		margin-bottom: 28rpx;
-		align-items: center;
-	}
-	
-	.card-title {
-		font-size: 34rpx;
-		font-weight: 600;
-		color: #303133;
+
+	.emblem-title {
+		font-size: 42rpx;
+		font-weight: 700;
+		color: #141821;
+		letter-spacing: 2rpx;
 		margin-bottom: 8rpx;
 	}
-	
-	.card-subtitle {
-		font-size: 24rpx;
-		color: #909399;
+
+	.emblem-sub {
+		font-size: 23rpx;
+		color: #9A7836;
+		letter-spacing: 2rpx;
 	}
-	
-	/* 错误信息提示 */
+
+	/* ========== 纯白悬浮卡片（与首页卡片体系 100% 一致） ========== */
+	.login-card {
+		background-color: #FFFFFF;
+		border-radius: 30rpx;
+		padding: 36rpx 36rpx 32rpx;
+		margin-bottom: 24rpx;
+	}
+
+	/* 错误提示 */
 	.error-message {
-		background-color: #FEF0F0;
+		background-color: #FEF2F2;
 		padding: 16rpx 20rpx;
-		border-radius: 10rpx;
+		border-radius: 14rpx;
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 24rpx;
-		border-left-width: 6rpx;
-		border-left-color: #F56C6C;
+		margin-bottom: 28rpx;
 	}
-	
+
 	.error-message .error-icon {
-		font-size: 28rpx;
-		color: #F56C6C;
+		font-size: 26rpx;
+		color: #DC2626;
 		margin-right: 12rpx;
 	}
-	
+
 	.error-text {
 		flex: 1;
-		font-size: 26rpx;
-		color: #F56C6C;
-		line-height: 40rpx;
+		font-size: 25rpx;
+		color: #DC2626;
+		line-height: 36rpx;
 	}
-	
-	/* 输入框组 */
-	.input-group {
-		height: 96rpx;
-		border: 2rpx solid #E4E7ED;
-		border-radius: 12rpx;
+
+	/* ========== 极简底部细线表单 ========== */
+	.u-field {
+		border-bottom-width: 2rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E5E2D8;
+		padding: 16rpx 4rpx 14rpx;
+		margin-bottom: 28rpx;
+	}
+
+	.u-field:focus-within {
+		border-bottom-color: #141821;
+	}
+
+	.u-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		margin-bottom: 12rpx;
+	}
+
+	.u-input-row {
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 20rpx;
-		padding: 0 24rpx;
-		background-color: #FAFBFC;
-		transition: all 0.3s ease;
+		height: 64rpx;
 	}
-	
-	.input-group:focus-within {
-		border-color: #00C28A;
-		background-color: #FFFFFF;
-		box-shadow: 0 0 0 4rpx rgba(0, 194, 138, 0.1);
-	}
-	
-	.input-prefix {
-		width: 60rpx;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.input-prefix .input-icon {
-		font-size: 36rpx;
-		color: #00C28A;
-	}
-	
-	.input-field {
+
+	.u-input {
 		flex: 1;
-		height: 96rpx;
-		font-size: 30rpx;
-		color: #303133;
+		height: 64rpx;
+		font-size: 32rpx;
+		font-weight: 600;
+		color: #141821;
 	}
-	
-	.input-placeholder {
-		color: #C0C4CC;
-		font-size: 30rpx;
+
+	.u-placeholder {
+		color: #C0C2CA;
+		font-size: 29rpx;
+		font-weight: 400;
 	}
-	
+
 	.input-suffix {
-		width: 60rpx;
+		width: 52rpx;
+		height: 64rpx;
 		align-items: center;
 		justify-content: center;
 	}
-	
+
 	.input-suffix .input-icon {
-		font-size: 32rpx;
-		color: #909399;
+		font-size: 28rpx;
+		color: #8A8E99;
 	}
-	
+
 	.input-suffix .clear-icon {
-		color: #C0C4CC;
+		color: #C8CACF;
 	}
-	
-	.input-suffix:active {
-		opacity: 0.6;
-	}
-	
-	/* 记住密码和忘记密码 */
+
+	/* 辅助选项 */
 	.form-options {
 		flex-direction: row;
 		justify-content: space-between;
 		align-items: center;
-		margin: 8rpx 0 28rpx 0;
+		margin: 4rpx 0 44rpx;
 	}
-	
+
 	.remember-password {
 		flex-direction: row;
 		align-items: center;
 	}
-	
+
 	.checkbox {
-		width: 36rpx;
-		height: 36rpx;
+		width: 32rpx;
+		height: 32rpx;
 		border-radius: 8rpx;
-		border: 2rpx solid #DCDFE6;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #D2CFC6;
 		margin-right: 12rpx;
 		align-items: center;
 		justify-content: center;
 		background-color: #FFFFFF;
 	}
-	
+
 	.checkbox.checked {
-		background-color: #00C28A;
-		border-color: #00C28A;
+		background-color: #141821;
+		border-color: #141821;
 	}
-	
+
 	.checkbox .check-icon {
-		font-size: 20rpx;
-		color: #FFFFFF;
+		font-size: 16rpx;
+		color: #D8B878;
 	}
 
 	.option-text {
-		font-size: 28rpx;
-		color: #606266;
+		font-size: 25rpx;
+		color: #6B707B;
 	}
-	
-	.forget-password {
-		font-size: 28rpx;
-		color: #00C28A;
-		font-weight: 500;
+
+	.code-login-link {
+		font-size: 25rpx;
+		font-weight: 600;
+		color: #9A7836;
 	}
-	
-	.forget-password:active {
-		opacity: 0.7;
-	}
-	
-	/* 登录按钮 */
+
+	/* 曜石墨主按钮 */
 	.primary-button {
 		width: 100%;
 		height: 96rpx;
-		border-radius: 12rpx;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		border-radius: 999rpx;
+		background-color: #141821;
 		display: flex;
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
-		margin-bottom: 24rpx;
-		box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.3);
+		margin-bottom: 22rpx;
+		border-width: 0;
+	}
+
+	.primary-button::after,
+	.social-button::after {
 		border: none;
 	}
-	
+
 	.primary-button:active {
-		opacity: 0.9;
-		transform: scale(0.98);
+		opacity: 0.86;
 	}
-	
+
 	.primary-button[disabled] {
-		background: linear-gradient(135deg, #A0CFBE 0%, #8FB9A9 100%);
-		opacity: 0.7;
-		box-shadow: none;
+		background-color: #D6D4CE;
+		opacity: 1;
 	}
-	
+
 	.button-text {
-		font-size: 32rpx;
-		color: #FFFFFF;
-		font-weight: 600;
+		font-size: 31rpx;
+		color: #D8B878;
+		font-weight: 700;
 		letter-spacing: 2rpx;
 		line-height: 1;
 		text-align: center;
 	}
-	
-	/* 其他登录方式 */
-	.other-login-methods {
-		margin-bottom: 20rpx;
+
+	.primary-button[disabled] .button-text {
+		color: #FFFFFF;
 	}
-	
-	.divider {
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-		margin-bottom: 24rpx;
+
+	/* 快捷微信登录按钮（柔和暖瓷底） */
+	.quick-social-wrap {
+		margin-bottom: 4rpx;
 	}
-	
-	.divider-line {
-		flex: 1;
-		height: 1rpx;
-		background-color: #E4E7ED;
-	}
-	
-	.divider-text {
-		font-size: 24rpx;
-		color: #909399;
-		margin: 0 24rpx;
-	}
-	
-	.social-login {
-		flex-direction: column;
-		justify-content: center;
-		align-items: center;
-	}
-	
-	/* 社交登录按钮行 */
-	.social-buttons-row {
-		width: 100%;
-		flex-direction: row;
-		justify-content: center;
-		align-items: center;
-	}
-	
+
 	.social-button {
-		width: 160rpx;
-		height: 140rpx;
-		border-radius: 16rpx;
-		background-color: #FFFFFF;
+		width: 100%;
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #F2F0EA;
 		display: flex;
-		flex-direction: column;
+		flex-direction: row;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
-		margin: 0 20rpx;
-		border: 2rpx solid #EBEEF5;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+		border-width: 0;
 	}
-	
+
 	.social-button:active {
-		transform: scale(0.95);
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.1);
+		opacity: 0.78;
 	}
 
 	.social-button.disabled {
 		opacity: 0.55;
 	}
-	
-	.social-button .social-icon {
-		font-size: 56rpx;
-		margin-bottom: 12rpx;
-	}
-	
-	.wechat-button {
-		background: linear-gradient(135deg, rgba(7, 193, 96, 0.08) 0%, rgba(7, 193, 96, 0.05) 100%);
-		border-color: rgba(7, 193, 96, 0.2);
-	}
-	
-	.wechat-button .social-icon {
+
+	.wx-icon {
+		font-size: 32rpx;
 		color: #07C160;
+		margin-right: 12rpx;
 	}
 
-	/* 小程序手机号授权必须保留 open-type 按钮，同时使用明确的矩形授权入口。 */
 	.mini-program-auth-button {
 		width: 100%;
-		height: 88rpx;
+		height: 92rpx;
 		margin: 0;
-		border-radius: 12rpx;
+		border-radius: 999rpx;
 		flex-direction: row;
 	}
 
-	.mini-program-auth-button .social-label {
-		font-size: 30rpx;
-		font-weight: 600;
-	}
-	
-	.alipay-button {
-		background: linear-gradient(135deg, rgba(22, 119, 255, 0.08) 0%, rgba(22, 119, 255, 0.05) 100%);
-		border-color: rgba(22, 119, 255, 0.2);
-	}
-	
-	.alipay-button .social-icon {
-		color: #1677FF;
-	}
-	
 	.social-label {
-		font-size: 24rpx;
-		color: #606266;
-		font-weight: 500;
+		font-size: 27rpx;
+		font-weight: 600;
+		color: #141821;
 	}
-	
-	.wechat-button .social-label {
-		color: #07C160;
-	}
-	
-	.alipay-button .social-label {
-		color: #1677FF;
-	}
-	
-	/* 注册链接 */
-	.register-link {
+
+	/* 协议勾选行 */
+	.agreement {
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
-		margin-bottom: 20rpx;
-	}
-	
-	.register-text {
-		font-size: 28rpx;
-		color: #909399;
-	}
-	
-	.register-action {
-		font-size: 28rpx;
-		color: #00C28A;
-		margin-left: 8rpx;
-		font-weight: 500;
-	}
-	
-	.register-action:active {
-		opacity: 0.7;
-	}
-	
-	/* 用户协议 */
-	.agreement {
-		flex-direction: row;
-		justify-content: flex-start;
-		align-items: center;
-		padding: 8rpx 0 24rpx;
+		padding: 8rpx 0;
 	}
 
 	.agreement-checkbox-wrapper {
-		width: 48rpx;
-		height: 36rpx;
+		width: 44rpx;
+		height: 40rpx;
 		align-items: center;
 		justify-content: center;
 		margin-right: 4rpx;
 	}
 
 	.agreement-checkbox {
-		width: 36rpx;
-		height: 36rpx;
+		width: 32rpx;
+		height: 32rpx;
 		border-radius: 8rpx;
-		border: 2rpx solid #C0C4CC;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #D2CFC6;
 		background-color: #FFFFFF;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.agreement-checkbox.checked {
-		background-color: #00C28A;
-		border-color: #00C28A;
+		background-color: #141821;
+		border-color: #141821;
 	}
 
 	.agreement-check-icon {
-		font-size: 18rpx;
-		color: #FFFFFF;
+		font-size: 16rpx;
+		color: #D8B878;
 	}
 
 	.agreement-content {
-		flex: 1;
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
 	}
-	
+
 	.agreement-text {
-		font-size: 24rpx;
-		color: #909399;
-		line-height: 36rpx;
+		font-size: 23rpx;
+		color: #8A8E99;
+		line-height: 34rpx;
 	}
-	
+
 	.agreement-link-wrapper {
 		padding: 0 4rpx;
-		position: relative;
-		z-index: 10;
 	}
-	
-	.agreement-link-wrapper:active {
-		opacity: 0.7;
-	}
-	
+
 	.agreement-link {
-		font-size: 24rpx;
-		color: #00C28A;
-		line-height: 36rpx;
+		font-size: 23rpx;
+		color: #141821;
+		font-weight: 600;
+		line-height: 34rpx;
 	}
-	
-	/* 底部版权信息 */
+
+	/* 底部版权 */
 	.footer {
-		margin-top: 32rpx;
-		padding-bottom: 24rpx;
+		padding-top: 32rpx;
 		align-items: center;
 	}
-	
+
 	.copyright {
-		font-size: 24rpx;
-		color: #909399;
+		font-size: 21rpx;
+		color: #B4B6BE;
 	}
 </style>

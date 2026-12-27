@@ -26,6 +26,14 @@
 			}
 		},
 		onLoad(options: any) {
+			if (options && options.title) {
+				try {
+					const navTitle: string = decodeURIComponent(options.title ?? '') ?? '';
+					if (navTitle.length > 0) {
+						uni.setNavigationBarTitle({ title: navTitle });
+					}
+				} catch (e) {}
+			}
 			// 从路由参数中获取 H5 页面 URL
 			if (options && options.url) {
 				const decoded = decodeURIComponent(options.url ?? '');

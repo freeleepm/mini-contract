@@ -1,0 +1,114 @@
+<script lang="uts">
+/**
+ * V2 统一空状态组件
+ *
+ * @author 小华同学AI
+ */
+export default {
+	name: 'EmptyState',
+	props: {
+		icon: {
+			type: String,
+			default: 'fa-folder-open'
+		},
+		title: {
+			type: String,
+			default: '暂无数据'
+		},
+		description: {
+			type: String,
+			default: ''
+		},
+		actionText: {
+			type: String,
+			default: ''
+		}
+	},
+	emits: ['action'],
+	methods: {
+		handleAction(): void {
+			this.$emit('action');
+		}
+	}
+}
+</script>
+
+<template>
+	<view class="v2-empty-state">
+		<view class="v2-empty-icon-ring">
+			<view class="v2-empty-icon-circle">
+				<text class="fa v2-empty-icon" :class="icon"></text>
+			</view>
+		</view>
+		<text class="v2-empty-title">{{ title }}</text>
+		<text v-if="description" class="v2-empty-desc">{{ description }}</text>
+		<view v-if="actionText" class="v2-empty-btn" @click="handleAction">
+			<text class="v2-empty-btn-text">{{ actionText }}</text>
+		</view>
+	</view>
+</template>
+
+<style>
+	@import url("../static/styles/fontawesome.css");
+
+	.v2-empty-state {
+		align-items: center;
+		justify-content: center;
+		padding: 96rpx 48rpx;
+	}
+
+	.v2-empty-icon-ring {
+		width: 144rpx;
+		height: 144rpx;
+		border-radius: 72rpx;
+		background-color: rgba(20, 24, 33, 0.04);
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 28rpx;
+	}
+
+	.v2-empty-icon-circle {
+		width: 104rpx;
+		height: 104rpx;
+		border-radius: 52rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.v2-empty-icon {
+		font-size: 42rpx;
+		color: #9A7836;
+	}
+
+	.v2-empty-title {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 10rpx;
+		text-align: center;
+	}
+
+	.v2-empty-desc {
+		font-size: 24rpx;
+		color: #8A8E99;
+		text-align: center;
+		line-height: 36rpx;
+		margin-bottom: 32rpx;
+	}
+
+	.v2-empty-btn {
+		padding: 18rpx 46rpx;
+		border-radius: 999rpx;
+		background-color: #141821;
+	}
+
+	.v2-empty-btn-text {
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #FFFFFF;
+	}
+</style>

@@ -314,532 +314,444 @@
 </script>
 
 <template>
-	<view class="container">
-		<!-- 页面内容区域 -->
-		<scroll-view class="scroll-content" scroll-y="true" @scrolltolower="loadMore">
-			<!-- 加载中提示 -->
-			<view v-if="loading" class="loading-container">
-				<text class="loading-text">加载中...</text>
-			</view>
-			
-			<!-- 卡片列表 -->
-			<view class="enterprise-list">
-				<!-- 企业卡片 -->
-					<view 
-						v-for="item in enterprises" 
-						:key="item.id" 
-						class="enterprise-card"
-						:class="{'card-active': currentEnterpriseId === item.id}"
-						@click="goToEnterpriseDetail(item.id)"
-					>
-					<!-- 企业卡片内容 -->
-					<view class="card-header">
-						<!-- 企业名称区域 -->
-						<view class="enterprise-main">
-							<!-- 移除企业logo图标 -->
-							<view class="name-container">
-								<text class="enterprise-name">{{item.name}}</text>
-								<view v-if="item.certStatus === 'approved'" class="status-badge verified">
-									<text class="fa fa-circle-check"></text>
-									<text class="badge-text">已认证</text>
-								</view>
-								<view v-else-if="item.certStatus === 'reviewing'" class="status-badge reviewing">
-									<text class="fa fa-clock"></text>
-									<text class="badge-text">审核中</text>
-								</view>
-								<view v-else-if="item.certStatus === 'rejected'" class="status-badge rejected">
-									<text class="fa fa-circle-exclamation"></text>
-									<text class="badge-text">认证失败</text>
-								</view>
-								<view v-else class="status-badge unverified">
-									<text class="fa fa-circle-exclamation"></text>
-									<text class="badge-text">未认证</text>
-								</view>
-							</view>
-						</view>
-						
-						<!-- 当前选中角标，改为角标样式 -->
-						<view v-if="currentEnterpriseId === item.id" class="current-badge">
-							<text class="current-badge-text">当前</text>
-						</view>
-					</view>
-					
-					<!-- 详细信息区 -->
-					<view class="card-details">
-						<view class="details-section">
-							<view class="details-content">
-								<!-- 角色和成员信息 -->
-								<view class="detail-item">
-									<view class="detail-icon-wrap">
-										<text class="detail-icon fa fa-user"></text>
-									</view>
-									<text class="detail-label">角色</text>
-									<text class="detail-value">{{item.role}}</text>
-								</view>
-								
-								<view class="detail-item">
-									<view class="detail-icon-wrap">
-										<text class="detail-icon fa fa-users"></text>
-									</view>
-									<text class="detail-label">成员</text>
-									<text class="detail-value">{{item.memberCount}}人</text>
-								</view>
-								
-								<!-- 创建时间信息 -->
-								<view class="detail-item">
-									<view class="detail-icon-wrap">
-										<text class="detail-icon fa fa-calendar-days"></text>
-									</view>
-									<text class="detail-label">创建时间</text>
-									<text class="detail-value">{{item.createTime}}</text>
-								</view>
-							</view>
-						</view>
-					</view>
-					
-					<!-- 企业卡片操作区 -->
-					<view class="card-actions">
-						<view v-if="item.certStatus === 'pending'" 
-							class="card-action verify" 
-							@click.stop="goToEnterpriseVerify(item.id)"
-						>
-							<text class="action-icon fa fa-shield-halved"></text>
-							<text class="action-text">企业认证</text>
-						</view>
-						<view v-else-if="item.certStatus === 'reviewing'" 
-							class="card-action verify reviewing" 
-							@click.stop="goToEnterpriseVerify(item.id)"
-						>
-							<text class="action-icon fa fa-eye"></text>
-							<text class="action-text">查看认证</text>
-						</view>
-						<view v-else-if="item.certStatus === 'rejected'" 
-							class="card-action verify rejected" 
-							@click.stop="goToEnterpriseVerify(item.id)"
-						>
-							<text class="action-icon fa fa-arrows-rotate"></text>
-							<text class="action-text">重新认证</text>
-						</view>
-						<view v-else-if="item.certStatus === 'approved'" 
-							class="card-action verify certified" 
-							@click.stop="switchEnterprise(item.id)"
-						>
-							<text class="action-icon fa fa-check"></text>
-							<text class="action-text">{{currentEnterpriseId === item.id ? '当前使用' : '切换使用'}}</text>
-						</view>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金企业资产总览卡 -->
+		<view class="hero-wrap">
+			<view class="ent-hero">
+				<view class="hero-left">
+					<text class="hero-eyebrow">企业签署空间</text>
+					<view class="hero-count-row">
+						<text class="hero-count-num">{{ enterprises.length }}</text>
+						<text class="hero-count-unit">家已加入企业</text>
 					</view>
 				</view>
-				
-				<!-- 空状态提示 -->
-				<view v-if="enterprises.length === 0" class="empty-state">
-					<view class="empty-icon-container">
-						<text class="empty-icon fa fa-building"></text>
+				<view class="hero-add-btn v2-pressable" @click="goToAddEnterprise">
+					<text class="fa fa-plus hero-add-ico"></text>
+					<text class="hero-add-text">添加企业</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 企业列表 -->
+		<scroll-view class="scroll-content" scroll-y="true" @scrolltolower="loadMore" :show-scrollbar="false" :enhanced="true">
+			<view class="list-wrap">
+				<!-- 加载中 -->
+				<view v-if="loading && enterprises.length === 0" class="state-box">
+					<view class="loading-spinner"></view>
+					<text class="state-text">加载企业列表中...</text>
+				</view>
+
+				<!-- 空状态 -->
+				<view v-else-if="enterprises.length === 0" class="state-box">
+					<view class="empty-ring">
+						<text class="fa fa-building empty-fa"></text>
 					</view>
-					<text class="empty-title">暂无企业信息</text>
-					<text class="empty-desc">点击下方按钮添加您的企业身份</text>
+					<text class="empty-title">暂无企业身份</text>
+					<text class="empty-desc">添加并认证企业后，可使用企业公章签署合同</text>
+					<view class="empty-cta v2-pressable" @click="goToAddEnterprise">
+						<text class="empty-cta-text">立即添加企业</text>
+					</view>
+				</view>
+
+				<!-- 企业卡片列表 -->
+				<view v-else>
+					<view
+						v-for="item in enterprises"
+						:key="item.id"
+						class="ent-card"
+						:class="{ 'ent-card--active': currentEnterpriseId === item.id }"
+						hover-class="ent-card-hover"
+						@click="goToEnterpriseDetail(item.id)"
+					>
+						<view class="ent-top">
+							<!-- 左侧企业首字徽标 -->
+							<view
+								class="ent-mark"
+								:class="item.certStatus === 'approved' ? 'ent-mark--verified' : 'ent-mark--pending'"
+							>
+								<text
+									class="ent-mark-char"
+									:class="item.certStatus === 'approved' ? 'ent-mark-char--verified' : 'ent-mark-char--pending'"
+								>{{ (item.name || '企').substring(0, 1) }}</text>
+							</view>
+
+							<!-- 右侧企业核心信息 -->
+							<view class="ent-body">
+								<view class="ent-name-row">
+									<text class="ent-name">{{ item.name }}</text>
+								</view>
+								<view class="ent-tags-row">
+									<view v-if="item.certStatus === 'approved'" class="tag tag--ok">
+										<text class="fa fa-shield-halved tag-ico tag-ico--ok"></text>
+										<text class="tag-text tag-text--ok">已认证</text>
+									</view>
+									<view v-else-if="item.certStatus === 'reviewing'" class="tag tag--warn">
+										<text class="tag-text tag-text--warn">审核中</text>
+									</view>
+									<view v-else-if="item.certStatus === 'rejected'" class="tag tag--danger">
+										<text class="tag-text tag-text--danger">认证失败</text>
+									</view>
+									<view v-else class="tag tag--muted">
+										<text class="tag-text tag-text--muted">待认证</text>
+									</view>
+
+									<view v-if="item.role" class="tag tag--role">
+										<text class="tag-text tag-text--role">{{ item.role }}</text>
+									</view>
+									<view v-if="currentEnterpriseId === item.id" class="tag tag--current">
+										<text class="tag-text tag-text--current">当前空间</text>
+									</view>
+								</view>
+								<text class="ent-meta">{{ item.memberCount }} 位成员 · 创建于 {{ item.createTime }}</text>
+							</view>
+						</view>
+
+						<!-- 精简底部操作行 -->
+						<view class="ent-foot">
+							<view class="ent-detail-link">
+								<text class="ent-detail-text">查看企业详情</text>
+								<text class="fa fa-chevron-right ent-detail-arrow"></text>
+							</view>
+
+							<view
+								v-if="item.certStatus === 'pending'"
+								class="ent-btn ent-btn--ink v2-pressable"
+								@click.stop="goToEnterpriseVerify(item.id)"
+							>
+								<text class="ent-btn-text ent-btn-text--gold">去认证</text>
+							</view>
+							<view
+								v-else-if="item.certStatus === 'reviewing'"
+								class="ent-btn ent-btn--warn v2-pressable"
+								@click.stop="goToEnterpriseVerify(item.id)"
+							>
+								<text class="ent-btn-text ent-btn-text--warn">查看进度</text>
+							</view>
+							<view
+								v-else-if="item.certStatus === 'rejected'"
+								class="ent-btn ent-btn--danger v2-pressable"
+								@click.stop="goToEnterpriseVerify(item.id)"
+							>
+								<text class="ent-btn-text ent-btn-text--danger">重新认证</text>
+							</view>
+							<view
+								v-else-if="item.certStatus === 'approved'"
+								class="ent-btn v2-pressable"
+								:class="currentEnterpriseId === item.id ? 'ent-btn--ok' : 'ent-btn--gold'"
+								@click.stop="switchEnterprise(item.id)"
+							>
+								<text
+									class="ent-btn-text"
+									:class="currentEnterpriseId === item.id ? 'ent-btn-text--ok' : 'ent-btn-text--dark-gold'"
+								>{{ currentEnterpriseId === item.id ? '使用中' : '切换使用' }}</text>
+							</view>
+						</view>
+					</view>
 				</view>
 			</view>
 		</scroll-view>
-		
-		<!-- 底部操作栏 -->
-		<view class="bottom-bar">
-			<view class="add-enterprise-btn" @click="goToAddEnterprise">
-				<text class="btn-icon fa fa-plus"></text>
-				<text class="btn-text">添加企业</text>
-			</view>
-		</view>
 	</view>
 </template>
 
 <style>
-	/* 全局容器 */
-	.container {
-		flex: 1;
-		background-color: #F5F7FA;
-	}
-	
-	/* 滚动内容区 */
-	.scroll-content {
-		flex: 1;
-		padding: 32rpx;
-	}
-	
-	/* 加载状态 */
-	.loading-container {
-		display: flex;
-		justify-content: center;
-		padding: 40rpx 0;
-	}
-	
-	.loading-text {
-		color: #999;
-		font-size: 28rpx;
-	}
-	
-	/* 企业列表 */
-	.enterprise-list {
-		margin-bottom: 36rpx;
-		padding-bottom: 120rpx; /* 为底部操作栏留出空间 */
-	}
-	
-	/* 企业卡片 */
-	.enterprise-card {
-		margin-bottom: 24rpx;
-		border-radius: 16rpx;
-		background-color: #FFFFFF;
-		box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.08);
-		overflow: hidden;
-		transition-property: transform, box-shadow;
-		transition-duration: 0.2s;
-		display: flex;
-		flex-direction: column;
-		width: 100%;
-		box-sizing: border-box;
-		position: relative; /* 添加相对定位，用于角标定位 */
-	}
-	
-	.card-active {
-		box-shadow: 0 4rpx 20rpx rgba(0, 194, 138, 0.2);
-		border-left-width: 6rpx;
-		border-left-color: #00C28A;
-	}
-	
-	/* 卡片头部 */
-	.card-header {
-		padding: 24rpx;
-		display: flex;
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-		border-bottom-width: 1rpx;
-		border-bottom-color: #EEEEF0;
-		flex-wrap: nowrap;
-	}
-	
-	/* 企业主要信息 */
-	.enterprise-main {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		flex: 1;
-		min-width: 0; /* 防止flex子项溢出 */
-	}
-	
-	/* 移除企业logo样式 */
-	
-	.name-container {
-		display: flex;
-		flex-direction: column;
-		min-width: 0; /* 防止flex子项溢出 */
-		flex: 1;
-	}
-	
-	.enterprise-name {
-		font-size: 32rpx;
-		font-weight: 600;
-		color: #2C3E50;
-		margin-bottom: 8rpx;
-		max-width: 100%;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	
-	/* 状态徽章 */
-	.status-badge {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		padding: 4rpx 12rpx;
-		border-radius: 20rpx;
-		align-self: flex-start;
-	}
-	
-	.status-badge.verified {
-		background-color: rgba(0, 194, 138, 0.1);
-	}
-	
-	.status-badge.reviewing {
-		background-color: rgba(24, 144, 255, 0.1);
-	}
-	
-	.status-badge.rejected {
-		background-color: rgba(245, 108, 108, 0.1);
-	}
-	
-	.status-badge.unverified {
-		background-color: rgba(255, 152, 0, 0.1);
-	}
-	
-	.status-badge .fa {
-		font-size: 20rpx;
-		margin-right: 6rpx;
-	}
-	
-	.verified .fa {
-		color: #00C28A;
-	}
-	
-	.reviewing .fa {
-		color: #1890FF;
-	}
-	
-	.rejected .fa {
-		color: #F56C6C;
-	}
-	
-	.unverified .fa {
-		color: #FF9800;
-	}
-	
-	.badge-text {
-		font-size: 22rpx;
-		font-weight: 500;
-	}
-	
-	.verified .badge-text {
-		color: #00C28A;
-	}
-	
-	.reviewing .badge-text {
-		color: #1890FF;
-	}
-	
-	.rejected .badge-text {
-		color: #F56C6C;
-	}
-	
-	.unverified .badge-text {
-		color: #FF9800;
-	}
-	
-	/* 当前选中角标样式 */
-	.current-badge {
-		position: absolute;
-		top: 0;
-		right: 0;
-		background-color: #00C28A;
-		padding: 4rpx 16rpx;
-		border-top-right-radius: 16rpx;
-		border-bottom-left-radius: 16rpx;
-	}
-	
-	.current-badge-text {
-		font-size: 22rpx;
-		color: #FFFFFF;
-		font-weight: 500;
-	}
-	
-	/* 详情区域 */
-	.card-details {
-		background-color: #FFFFFF;
-		border-top-width: 1rpx;
-		border-top-color: #EEEEF0;
-		border-bottom-width: 1rpx;
-		border-bottom-color: #EEEEF0;
-	}
-	
-	.details-section {
-		padding: 20rpx 24rpx;
-	}
-	
-	.details-content {
-		display: flex;
-		flex-direction: column;
-		background-color: #F9FAFC;
-		border-radius: 12rpx;
-		padding: 16rpx 20rpx;
-	}
-	
-	.detail-item {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 16rpx;
-	}
-	
-	.detail-item:last-child {
-		margin-bottom: 0;
-	}
-	
-	.detail-icon-wrap {
-		width: 40rpx;
-		height: 40rpx;
-		border-radius: 20rpx;
-		background-color: rgba(0, 0, 0, 0.04);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		margin-right: 12rpx;
-		flex-shrink: 0;
-	}
-	
-	.detail-icon {
-		font-size: 20rpx;
-		color: #8492A6;
-	}
-	
-	.detail-label {
-		font-size: 26rpx;
-		color: #8492A6;
-		margin-right: 8rpx;
-		width: 120rpx;
-		flex-shrink: 0;
-	}
-	
-	.detail-value {
-		font-size: 26rpx;
-		color: #2C3E50;
-		font-weight: 500;
-		flex: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	
-	/* 卡片操作区 */
-	.card-actions {
-		display: flex;
-		flex-direction: row;
-		justify-content: flex-end;
-		padding: 16rpx 24rpx;
-		background-color: #FFFFFF;
-		border-top-width: 1rpx;
-		border-top-color: #EEEEF0;
-		flex-wrap: wrap;
-		gap: 12rpx;
-	}
-	
-	.card-action {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		padding: 12rpx 24rpx;
-		border-radius: 8rpx;
-		margin-left: 16rpx;
-		min-width: 120rpx;
-	}
+	@import url("../../static/styles/fontawesome.css");
 
-	.card-action.verify {
-		background-color: #FF9800;
-	}
-	
-	.card-action.verify.reviewing {
-		background-color: #1890FF;
-	}
-
-	.card-action.verify.rejected {
-		background-color: #F56C6C;
-	}
-
-	.card-action.verify.certified {
-		background-color: #00C28A;
-	}
-	
-	.card-action.switch {
-		background-color: #00C28A;
-	}
-	
-	.action-icon {
-		font-size: 24rpx;
-		margin-right: 8rpx;
-		color: #FFFFFF;
-	}
-	
-	.action-text {
-		font-size: 26rpx;
-		font-weight: 500;
-		color: #FFFFFF;
-	}
-	
-	/* 空状态 */
-	.empty-state {
-		padding: 120rpx 0;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.empty-icon-container {
-		width: 120rpx;
-		height: 120rpx;
-		border-radius: 60rpx;
-		background-color: #F0F2F5;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		margin-bottom: 24rpx;
-	}
-	
-	.empty-icon {
-		font-size: 60rpx;
-		color: #BBBBBB;
-	}
-	
-	.empty-title {
-		font-size: 32rpx;
-		color: #666666;
-		font-weight: 500;
-		margin-bottom: 12rpx;
-	}
-	
-	.empty-desc {
-		font-size: 26rpx;
-		color: #999999;
-	}
-	
-	/* 底部操作栏 */
-	.bottom-bar {
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		padding: 20rpx 30rpx;
-		background-color: #FFFFFF;
-		box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-		z-index: 100;
-		box-sizing: border-box;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-	}
-	
-	.add-enterprise-btn {
-		height: 92rpx;
-		border-radius: 12rpx;
-		background-color: #00C28A;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-		box-shadow: 0 6rpx 16rpx rgba(0, 194, 138, 0.2);
-		width: 100%;
-		max-width: 600rpx;
-	}
-	
-	.btn-icon {
-		font-size: 28rpx;
-		color: #FFFFFF;
-		margin-right: 10rpx;
-	}
-
-	.btn-text {
-		font-size: 30rpx;
-		color: #FFFFFF;
-		font-weight: 600;
-	}
-	
-	/* FontAwesome 图标样式 */
 	.fa {
 		font-family: 'Font Awesome 6 Free';
 		font-weight: 900;
-		font-size: 26rpx;
 		font-style: normal;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
-		display: inline-block;
-		line-height: 1;
-		text-rendering: auto;
 	}
-</style> 
+
+	.page-root {
+		flex: 1;
+		width: 100%;
+		background-color: #F4F3EF;
+	}
+
+	/* 顶部曜石墨黑金头卡 */
+	.hero-wrap {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 20rpx 28rpx 12rpx;
+	}
+
+	.ent-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 30rpx 28rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.hero-left {
+		flex: 1;
+	}
+
+	.hero-eyebrow {
+		font-size: 21rpx;
+		font-weight: 600;
+		color: rgba(216, 184, 120, 0.8);
+		letter-spacing: 1rpx;
+		margin-bottom: 10rpx;
+	}
+
+	.hero-count-row {
+		flex-direction: row;
+		align-items: baseline;
+	}
+
+	.hero-count-num {
+		font-size: 46rpx;
+		font-weight: 700;
+		color: #D8B878;
+		line-height: 50rpx;
+		margin-right: 10rpx;
+	}
+
+	.hero-count-unit {
+		font-size: 24rpx;
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	.hero-add-btn {
+		flex-direction: row;
+		align-items: center;
+		background-color: #D8B878;
+		height: 68rpx;
+		padding: 0 28rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
+	}
+
+	.hero-add-ico {
+		font-size: 21rpx;
+		color: #141821;
+		margin-right: 8rpx;
+	}
+
+	.hero-add-text {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	/* 列表区 */
+	.scroll-content {
+		flex: 1;
+		width: 100%;
+	}
+
+	.list-wrap {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 12rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+	}
+
+	.ent-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 26rpx 24rpx 22rpx;
+		margin-bottom: 20rpx;
+	}
+
+	.ent-card--active {
+		border-width: 1.5rpx;
+		border-color: #D8B878;
+	}
+
+	.ent-card-hover {
+		background-color: #FAF9F6;
+	}
+
+	.ent-top {
+		flex-direction: row;
+		align-items: flex-start;
+	}
+
+	.ent-mark {
+		width: 78rpx;
+		height: 78rpx;
+		border-radius: 20rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+	}
+
+	.ent-mark--verified { background-color: #141821; }
+	.ent-mark--pending { background-color: #F7F2E6; }
+
+	.ent-mark-char {
+		font-size: 32rpx;
+		font-weight: 700;
+	}
+
+	.ent-mark-char--verified { color: #D8B878; }
+	.ent-mark-char--pending { color: #9A7836; }
+
+	.ent-body {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.ent-name-row {
+		margin-bottom: 10rpx;
+	}
+
+	.ent-name {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		line-height: 42rpx;
+	}
+
+	.ent-tags-row {
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 10rpx;
+	}
+
+	.tag {
+		flex-direction: row;
+		align-items: center;
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-right: 10rpx;
+		margin-bottom: 4rpx;
+	}
+
+	.tag--ok { background-color: #EEF6F4; }
+	.tag--warn { background-color: #FBF4EB; }
+	.tag--danger { background-color: #FBF0F0; }
+	.tag--muted { background-color: #F0EFEA; }
+	.tag--role { background-color: #F4F3EF; }
+	.tag--current { background-color: #141821; }
+
+	.tag-ico { font-size: 16rpx; margin-right: 6rpx; }
+	.tag-ico--ok { color: #2E7D6B; }
+
+	.tag-text { font-size: 19rpx; font-weight: 600; }
+	.tag-text--ok { color: #2E7D6B; }
+	.tag-text--warn { color: #B8742A; }
+	.tag-text--danger { color: #B83B3B; }
+	.tag-text--muted { color: #5A5F6B; }
+	.tag-text--role { color: #5A5F6B; }
+	.tag-text--current { color: #D8B878; }
+
+	.ent-meta {
+		font-size: 22rpx;
+		color: #8A8E99;
+	}
+
+	/* 底栏 */
+	.ent-foot {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 20rpx;
+		padding-top: 18rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F2F1EC;
+	}
+
+	.ent-detail-link {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ent-detail-text {
+		font-size: 23rpx;
+		color: #8A8E99;
+		margin-right: 8rpx;
+	}
+
+	.ent-detail-arrow {
+		font-size: 18rpx;
+		color: #C4C7CE;
+	}
+
+	.ent-btn {
+		padding: 10rpx 24rpx;
+		border-radius: 999rpx;
+	}
+
+	.ent-btn--ink { background-color: #141821; }
+	.ent-btn--gold { background-color: #F7F2E6; }
+	.ent-btn--ok { background-color: #EEF6F4; }
+	.ent-btn--warn { background-color: #FBF4EB; }
+	.ent-btn--danger { background-color: #FBF0F0; }
+
+	.ent-btn-text { font-size: 22rpx; font-weight: 700; }
+	.ent-btn-text--gold { color: #D8B878; }
+	.ent-btn-text--dark-gold { color: #9A7836; }
+	.ent-btn-text--ok { color: #2E7D6B; }
+	.ent-btn-text--warn { color: #B8742A; }
+	.ent-btn-text--danger { color: #B83B3B; }
+
+	/* 状态与空态 */
+	.state-box {
+		padding: 120rpx 40rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.loading-spinner {
+		width: 56rpx;
+		height: 56rpx;
+		border-width: 4rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		border-top-color: #141821;
+		border-radius: 28rpx;
+		margin-bottom: 18rpx;
+	}
+
+	.state-text { font-size: 26rpx; color: #8A8E99; }
+
+	.empty-ring {
+		width: 120rpx;
+		height: 120rpx;
+		border-radius: 60rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 24rpx;
+	}
+
+	.empty-fa { font-size: 46rpx; color: #9A7836; }
+
+	.empty-title {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 10rpx;
+	}
+
+	.empty-desc {
+		font-size: 24rpx;
+		color: #8A8E99;
+		margin-bottom: 30rpx;
+		text-align: center;
+	}
+
+	.empty-cta {
+		background-color: #141821;
+		padding: 18rpx 44rpx;
+		border-radius: 999rpx;
+	}
+
+	.empty-cta-text {
+		font-size: 26rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+</style>

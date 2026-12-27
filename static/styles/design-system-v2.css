@@ -1,0 +1,257 @@
+/**
+ * 秒签 CONTRACT.PRO V2 Design System - 全局原子与组件基础样式
+ * 统一视觉语言：曜石墨 (#141821) × 香槟金 (#D8B878 / #9A7836) × 暖瓷画布 (#F4F3EF) × 纯白卡片 (#FFFFFF)
+ */
+
+:root {
+	/* 品牌主色 */
+	--v2-brand-ink: #141821;
+	--v2-brand-ink-deep: #0D1017;
+	--v2-brand-ink-soft: #1E2430;
+	--v2-brand-navy: #141821;
+	--v2-brand-navy-deep: #0D1017;
+	--v2-brand-navy-mid: #1E2430;
+	--v2-primary: #141821;
+	--v2-primary-hover: #0D1017;
+	--v2-primary-light: #F4F3EF;
+
+	/* 香槟雅金 */
+	--v2-gold: #D8B878;
+	--v2-gold-deep: #9A7836;
+	--v2-gold-light: #F7F2E6;
+
+	/* 语义色 */
+	--v2-success: #2E7D6B;
+	--v2-success-light: #EEF6F4;
+	--v2-info: #9A7836;
+	--v2-info-light: #F7F2E6;
+	--v2-warning: #B8742A;
+	--v2-warning-light: #FBF4EB;
+	--v2-danger: #B83B3B;
+	--v2-danger-light: #FBF0F0;
+	--v2-neutral: #7A7F8A;
+	--v2-neutral-light: #F0EFEA;
+
+	/* 文字阶梯 */
+	--v2-text-primary: #141821;
+	--v2-text-secondary: #5A5F6B;
+	--v2-text-muted: #8A8E99;
+	--v2-text-disabled: #C4C7CE;
+
+	/* 表面与边框 */
+	--v2-bg-page: #F4F3EF;
+	--v2-bg-card: #FFFFFF;
+	--v2-bg-subtle: #F8F7F3;
+	--v2-border-light: #E8E6DE;
+	--v2-border-subtle: #F0EFEA;
+
+	/* 兼容旧 CSS 变量 */
+	--primary-color: #141821;
+	--primary-light: #2A3140;
+	--primary-dark: #0D1017;
+	--primary-bg: #F4F3EF;
+	--text-color: #141821;
+	--text-color-secondary: #5A5F6B;
+	--text-color-light: #8A8E99;
+	--border-color: #E8E6DE;
+	--bg-color: #FFFFFF;
+	--bg-color-gray: #F4F3EF;
+}
+
+/* V2 通用卡片 */
+.v2-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+}
+
+/* V2 通用区块标题行（纯粹排版层级，无冗余装饰竖线） */
+.v2-section-header {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 22rpx;
+}
+
+.v2-section-title-group {
+	flex-direction: row;
+	align-items: center;
+}
+
+.v2-section-title {
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #141821;
+	letter-spacing: 0.5rpx;
+}
+
+.v2-section-more {
+	flex-direction: row;
+	align-items: center;
+}
+
+.v2-section-more-text {
+	font-size: 24rpx;
+	color: #8A8E99;
+	margin-right: 6rpx;
+}
+
+/* V2 通用按钮体系（零渐变·纯色高质感） */
+.v2-btn-primary {
+	height: 88rpx;
+	border-radius: 999rpx;
+	background-color: #141821;
+	align-items: center;
+	justify-content: center;
+	flex-direction: row;
+}
+
+.v2-btn-primary-text {
+	font-size: 30rpx;
+	font-weight: 600;
+	color: #FFFFFF;
+	letter-spacing: 1rpx;
+}
+
+.v2-btn-gold {
+	height: 88rpx;
+	border-radius: 999rpx;
+	background-color: #D8B878;
+	align-items: center;
+	justify-content: center;
+	flex-direction: row;
+}
+
+.v2-btn-gold-text {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #141821;
+	letter-spacing: 1rpx;
+}
+
+.v2-btn-secondary {
+	height: 88rpx;
+	border-radius: 999rpx;
+	background-color: #F7F2E6;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(154, 120, 54, 0.22);
+	align-items: center;
+	justify-content: center;
+	flex-direction: row;
+}
+
+.v2-btn-secondary-text {
+	font-size: 30rpx;
+	font-weight: 600;
+	color: #9A7836;
+}
+
+.v2-btn-outline {
+	height: 88rpx;
+	border-radius: 999rpx;
+	background-color: #FFFFFF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #E2DFD6;
+	align-items: center;
+	justify-content: center;
+	flex-direction: row;
+}
+
+.v2-btn-outline-text {
+	font-size: 30rpx;
+	font-weight: 500;
+	color: #141821;
+}
+
+/* V2 语义状态胶囊 */
+.v2-badge {
+	flex-direction: row;
+	align-items: center;
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+}
+
+.v2-badge-text {
+	font-size: 22rpx;
+	font-weight: 600;
+}
+
+.v2-badge-gold {
+	background-color: #F7F2E6;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(154, 120, 54, 0.24);
+}
+
+.v2-badge-gold-text {
+	color: #9A7836;
+}
+
+.v2-badge-success {
+	background-color: #EEF6F4;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(46, 125, 107, 0.22);
+}
+
+.v2-badge-success-text {
+	color: #2E7D6B;
+}
+
+.v2-badge-info {
+	background-color: #F7F2E6;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(154, 120, 54, 0.24);
+}
+
+.v2-badge-info-text {
+	color: #9A7836;
+}
+
+.v2-badge-warning {
+	background-color: #FBF4EB;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(184, 116, 42, 0.24);
+}
+
+.v2-badge-warning-text {
+	color: #B8742A;
+}
+
+.v2-badge-danger {
+	background-color: #FBF0F0;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(184, 59, 59, 0.22);
+}
+
+.v2-badge-danger-text {
+	color: #B83B3B;
+}
+
+.v2-badge-neutral {
+	background-color: #F0EFEA;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(122, 127, 138, 0.18);
+}
+
+.v2-badge-neutral-text {
+	color: #5A5F6B;
+}
+
+/* 触控按压反馈（不引发位移抖动） */
+.v2-pressable:active {
+	opacity: 0.78;
+}
+
+/* 安全区辅助 */
+.v2-safe-bottom {
+	padding-bottom: env(safe-area-inset-bottom);
+}

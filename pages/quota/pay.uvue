@@ -1,140 +1,152 @@
 <template>
-	<view class="pay-page">
-		<scroll-view scroll-y="true" class="content">
-			<view class="detail-content">
-				<!-- 购买账户信息 -->
-				<view class="buyer-card" v-if="!loading">
-					<view class="buyer-header">
-						<text class="fa fa-user buyer-header-icon"></text>
-						<text class="buyer-header-title">购买账户</text>
-						<view class="buyer-tag" :class="{ 'buyer-tag-enterprise': enterpriseId != null }">
-							<text class="buyer-tag-text">{{ enterpriseId != null ? '企业账户' : '个人账户' }}</text>
-						</view>
-					</view>
-					<view class="buyer-divider"></view>
-					<view class="buyer-body">
-						<view class="buyer-info-item">
-							<text class="buyer-label">用户昵称</text>
-							<text class="buyer-value">{{ buyerNickname }}</text>
-						</view>
-						<view class="buyer-info-item">
-							<text class="buyer-label">手机号码</text>
-							<text class="buyer-value">{{ buyerMobile }}</text>
-						</view>
-						<view class="buyer-info-item" v-if="enterpriseId != null">
-							<text class="buyer-label">充值账户</text>
-							<text class="buyer-value buyer-value-highlight">企业账户</text>
-						</view>
-					</view>
-					<view class="buyer-tip">
-						<text class="fa fa-exclamation-triangle buyer-tip-icon"></text>
-						<text class="buyer-tip-text">配额将充值到上述账户，请确认后再支付</text>
+	<view class="page-root">
+		<!-- 加载中 -->
+		<view class="state-card" v-if="loading">
+			<text class="state-desc">正在加载收银台订单...</text>
+		</view>
+
+		<!-- 主体内容 -->
+		<view v-else class="content-body">
+			<!-- 1. 顶部曜石墨黑金「实付金额中枢卡」 -->
+			<view class="amount-hero">
+				<view class="hero-top">
+					<text class="hero-eyebrow">SECURED CHECKOUT</text>
+					<view class="status-pill" :class="getStatusClass(payOrder.status)">
+						<text class="status-pill-text" :class="getStatusTextClass(payOrder.status)">
+							{{ getStatusText(payOrder.status) }}
+						</text>
 					</view>
 				</view>
 
-				<!-- 支付订单信息 -->
-				<view class="order-card" v-if="!loading">
-					<view class="order-header">
-						<text class="order-title">{{ payOrder.subject }}</text>
-						<view class="order-status" :class="getStatusClass(payOrder.status)">
-							<text class="status-text">{{ getStatusText(payOrder.status) }}</text>
-						</view>
+				<view class="amount-center">
+					<view class="price-row">
+						<text class="price-symbol">¥</text>
+						<text class="price-num">{{ formatPrice(payOrder.price || 0) }}</text>
 					</view>
-					<view class="order-divider"></view>
-					<view class="order-body">
-						<view class="order-info-item">
-							<text class="info-label">订单号</text>
-							<text class="info-value">{{ payOrder.no }}</text>
-						</view>
-						<view class="order-info-item">
-							<text class="info-label">商品说明</text>
-							<text class="info-value">{{ payOrder.body }}</text>
-						</view>
-						<view class="order-info-item">
-							<text class="info-label">创建时间</text>
-							<text class="info-value">{{ payOrder.createTime }}</text>
-						</view>
-					</view>
-					<view class="order-divider"></view>
-					<view class="order-footer">
-						<text class="price-label">支付金额</text>
-						<text class="price-value">¥{{ formatPrice(payOrder.price) }}</text>
-					</view>
+					<text class="order-subject">{{ payOrder.subject || '合同配额套餐' }}</text>
 				</view>
 
-				<!-- 加载中 -->
-				<view class="loading-card" v-else>
-					<text class="loading-text">加载中...</text>
-				</view>
-
-				<!-- 支付方式选择 -->
-				<view class="pay-methods" v-if="payOrder.status === 0">
-					<view class="section-title">
-						<text class="section-title-text">选择支付方式</text>
+				<!-- 底部充值账户速览条 -->
+				<view class="account-strip">
+					<view class="account-tag" :class="{ 'account-tag--ent': enterpriseId != null }">
+						<text class="account-tag-text">{{ enterpriseId != null ? '企业账户' : '个人账户' }}</text>
 					</view>
-					
-					<!-- 加载中提示 -->
-					<view class="loading-tip" v-if="channelLoading">
-						<text class="loading-text">加载支付渠道中...</text>
-					</view>
-					
-					<!-- 无可用渠道提示 -->
-					<view class="no-channel-tip" v-else-if="getAvailableChannels().length === 0">
-						<text class="no-channel-text">暂无可用支付渠道</text>
-					</view>
-					
-					<!-- 动态渠道列表 -->
-					<view v-else>
-						<view class="method-item" 
-							v-for="(channel, index) in getAvailableChannels()"
-							:key="channel.code"
-							:class="{ 'selected': selectedChannel === channel.code }"
-							@click="selectChannel(channel.code)">
-							<view class="method-icon">
-								<text class="icon" :class="channel.icon"></text>
-							</view>
-							<view class="method-info">
-								<text class="method-name">{{ channel.name }}</text>
-								<text class="method-desc">{{ channel.desc }}</text>
-							</view>
-							<view class="method-check" v-if="selectedChannel === channel.code">
-								<text class="icon icon-check"></text>
-							</view>
-						</view>
-					</view>
-				</view>
-
-				<!-- 支付成功提示 -->
-				<view class="success-card" v-if="payOrder.status === 10">
-					<view class="success-icon-container">
-						<text class="icon icon-check-circle success-icon"></text>
-					</view>
-					<text class="success-title">支付成功</text>
-					<text class="success-desc">配额已添加到您的账户</text>
+					<text class="account-summary">{{ buyerNickname }} · {{ buyerMobile }}</text>
 				</view>
 			</view>
-		</scroll-view>
 
-		<!-- 底部操作栏 -->
-		<view class="bottom-bar" v-if="payOrder.status === 0">
-			<view class="pay-btn" :class="{ 'disabled': !selectedChannel || submitting }"
-				@click="handlePay">
+			<!-- 2. 支付成功凭证卡（成功态置顶展示） -->
+			<view class="success-card" v-if="payOrder.status === 10">
+				<view class="success-ring">
+					<text class="fa fa-check success-ico"></text>
+				</view>
+				<text class="success-title">支付成功</text>
+				<text class="success-desc">所购合同配额已实时充值至您的{{ enterpriseId != null ? '企业' : '个人' }}账户</text>
+			</view>
+
+			<!-- 3. 选择支付方式（待支付态） -->
+			<view class="section-block" v-if="payOrder.status === 0">
+				<text class="group-label">选择支付方式</text>
+
+				<view class="method-card">
+					<view class="channel-state" v-if="channelLoading">
+						<text class="channel-state-text">正在加载可用支付渠道...</text>
+					</view>
+
+					<view class="channel-state" v-else-if="getAvailableChannels().length === 0">
+						<text class="channel-state-text">暂无可用支付渠道，请联系客服</text>
+					</view>
+
+					<view v-else class="channel-list">
+						<view
+							class="channel-row"
+							v-for="(channel, index) in getAvailableChannels()"
+							:key="channel.code"
+							:class="{
+								'channel-row--selected': selectedChannel === channel.code,
+								'channel-row--last': index === getAvailableChannels().length - 1
+							}"
+							@click="selectChannel(channel.code)"
+						>
+							<view class="channel-ico-box" :class="isWechatChannel(channel.code) ? 'ico-wx' : 'ico-ali'">
+								<text class="fa channel-ico" :class="isWechatChannel(channel.code) ? 'fa-comments ico-wx-txt' : 'fa-wallet ico-ali-txt'"></text>
+							</view>
+							<view class="channel-body">
+								<text class="channel-name">{{ channel.name }}</text>
+								<text class="channel-desc">{{ channel.desc }}</text>
+							</view>
+							<view class="radio-ring" :class="{ 'radio-ring--on': selectedChannel === channel.code }">
+								<text v-if="selectedChannel === channel.code" class="fa fa-check radio-ico"></text>
+							</view>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<!-- 4. 订单与充值明细卡 -->
+			<view class="section-block">
+				<text class="group-label">订单与账户明细</text>
+				<view class="detail-card">
+					<view class="detail-row">
+						<text class="detail-label">充值账户</text>
+						<text class="detail-val">{{ enterpriseId != null ? '企业账户' : '个人账户' }}（{{ buyerNickname }}）</text>
+					</view>
+					<view class="detail-row">
+						<text class="detail-label">商品说明</text>
+						<text class="detail-val">{{ payOrder.body || payOrder.subject || '—' }}</text>
+					</view>
+					<view class="detail-row" @click="copyOrderNo">
+						<text class="detail-label">订单编号</text>
+						<view class="detail-copy-wrap">
+							<text class="detail-val">{{ payOrder.no || '—' }}</text>
+							<text v-if="payOrder.no" class="copy-tag">复制</text>
+						</view>
+					</view>
+					<view class="detail-row detail-row--last">
+						<text class="detail-label">创建时间</text>
+						<text class="detail-val">{{ payOrder.createTime || '—' }}</text>
+					</view>
+				</view>
+
+				<view class="notice-bar">
+					<text class="fa fa-shield-halved notice-ico"></text>
+					<text class="notice-text">配额将实时充值到上述账户，请核对无误后再支付</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="footer-spacer"></view>
+
+		<!-- 底部固定收银栏 -->
+		<view class="fixed-footer" v-if="!loading && payOrder.status === 0">
+			<view class="footer-price">
+				<text class="footer-price-label">实付金额</text>
+				<view class="footer-price-val">
+					<text class="footer-symbol">¥</text>
+					<text class="footer-num">{{ formatPrice(payOrder.price || 0) }}</text>
+				</view>
+			</view>
+			<view
+				class="pay-btn v2-pressable"
+				:class="{ 'pay-btn--disabled': !selectedChannel || submitting }"
+				@click="handlePay"
+			>
 				<text class="pay-btn-text">{{ submitting ? '支付中...' : '立即支付' }}</text>
 			</view>
 		</view>
-		
-		<view class="bottom-bar" v-else-if="payOrder.status === 10">
-			<view class="pay-btn success-btn" @click="goBack">
-				<text class="pay-btn-text">返回</text>
+
+		<view class="fixed-footer" v-else-if="!loading && payOrder.status === 10">
+			<view class="pay-btn pay-btn--full v2-pressable" @click="goBack">
+				<text class="pay-btn-text">完成并返回</text>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script lang="uts">
-	import { 
-		getPayOrder, 
-		submitPayOrder, 
+	import {
+		getPayOrder,
+		submitPayOrder,
 		syncOrderPayStatus,
 		getEnableChannelCodeList,
 		getQuotaBalance,
@@ -145,21 +157,18 @@
 	import { get } from '@/api/index';
 	import { SocialType, getSocialUser } from '@/api/auth/social';
 
-	// 支付状态枚举
 	const PayOrderStatusEnum = {
-		WAITING: 0,   // 待支付
-		SUCCESS: 10,  // 支付成功
-		REFUND: 20,   // 已退款
-		CLOSED: 30,   // 支付关闭
-		EXPIRED: 40   // 已过期
+		WAITING: 0,
+		SUCCESS: 10,
+		REFUND: 20,
+		CLOSED: 30,
+		EXPIRED: 40
 	};
-	
-	// 所有支付渠道配置
+
 	type ChannelConfig = {
 		name: string;
 		code: string;
 		desc: string;
-		icon: string;
 	};
 
 	type MiniProgramPaymentParams = {
@@ -169,14 +178,18 @@
 		signType: string;
 		paySign: string;
 	};
-	
+
 	const allChannelsConfig: ChannelConfig[] = [
-		{ name: '支付宝扫码', code: 'alipay_qr', desc: '使用支付宝扫码支付', icon: 'icon-credit-card' },
-		{ name: '支付宝H5', code: 'alipay_wap', desc: '跳转支付宝网页支付', icon: 'icon-credit-card' },
-		{ name: '微信扫码', code: 'wx_native', desc: '使用微信扫码支付', icon: 'icon-credit-card' },
-		{ name: '微信H5', code: 'wx_h5', desc: '跳转微信网页支付', icon: 'icon-credit-card' },
-		{ name: '微信公众号', code: 'wx_pub', desc: '微信公众号内支付', icon: 'icon-credit-card' },
-		{ name: '微信小程序', code: 'wx_lite', desc: '微信小程序内支付', icon: 'icon-credit-card' }
+		{ name: '微信小程序支付', code: 'wx_lite', desc: '推荐 · 微信官方安全加密支付' },
+		{ name: '微信公众号支付', code: 'wx_pub', desc: '微信公众号内快捷支付' },
+		{ name: '微信 H5 支付', code: 'wx_h5', desc: '跳转微信安全支付' },
+		{ name: '微信扫码支付', code: 'wx_native', desc: '使用微信扫码完成付款' },
+		{ name: '微信 App 支付', code: 'wx_app', desc: '唤起微信客户端支付' },
+		{ name: '支付宝 H5 支付', code: 'alipay_wap', desc: '跳转支付宝安全支付' },
+		{ name: '支付宝扫码支付', code: 'alipay_qr', desc: '使用支付宝扫码完成付款' },
+		{ name: '支付宝 App 支付', code: 'alipay_app', desc: '唤起支付宝客户端支付' },
+		{ name: '余额钱包支付', code: 'wallet', desc: '使用账户可用余额直接抵扣' },
+		{ name: '模拟支付', code: 'mock', desc: '测试/演示环境快速模拟完成支付' }
 	];
 
 	export default {
@@ -194,7 +207,7 @@
 				enterpriseId: null as number | null,
 				buyerNickname: '-',
 				buyerMobile: '-'
-			}
+			};
 		},
 
 		async onLoad(options: OnLoadOptions) {
@@ -207,11 +220,9 @@
 			if (options['enterpriseId'] != null) {
 				this.enterpriseId = parseInt(options['enterpriseId'] as string);
 			}
-			
-			// 加载当前用户信息
+
 			this.loadBuyerInfo();
-			
-			// 检查配额功能是否启用
+
 			try {
 				const balanceRes = await getQuotaBalance();
 				if (balanceRes != null && balanceRes.enabled === false) {
@@ -227,7 +238,7 @@
 			} catch (e) {
 				console.warn('检查配额开关状态失败', e);
 			}
-			
+
 			if (this.payOrderId != null) {
 				this.loadPayOrder();
 			} else {
@@ -246,6 +257,20 @@
 		},
 
 		methods: {
+			isWechatChannel(code: string): boolean {
+				return code.indexOf('wx') === 0;
+			},
+
+			copyOrderNo() {
+				if (!this.payOrder.no) return;
+				uni.setClipboardData({
+					data: this.payOrder.no,
+					success: () => {
+						uni.showToast({ title: '订单号已复制', icon: 'success' });
+					}
+				});
+			},
+
 			async loadBuyerInfo() {
 				try {
 					const res = await get<any>('/api/v1/member/user/get');
@@ -266,13 +291,15 @@
 			},
 
 			getStatusClass(status: number): string {
-				if (status === PayOrderStatusEnum.SUCCESS) {
-					return 'status-success';
-				} else if (status === PayOrderStatusEnum.WAITING) {
-					return 'status-waiting';
-				} else {
-					return 'status-closed';
-				}
+				if (status === PayOrderStatusEnum.SUCCESS) return 'status-pill--ok';
+				if (status === PayOrderStatusEnum.WAITING) return 'status-pill--wait';
+				return 'status-pill--closed';
+			},
+
+			getStatusTextClass(status: number): string {
+				if (status === PayOrderStatusEnum.SUCCESS) return 'status-txt--ok';
+				if (status === PayOrderStatusEnum.WAITING) return 'status-txt--wait';
+				return 'status-txt--closed';
 			},
 
 			getStatusText(status: number): string {
@@ -288,7 +315,7 @@
 					case PayOrderStatusEnum.EXPIRED:
 						return '已过期';
 					default:
-						return '未知状态';
+						return '待处理';
 				}
 			},
 
@@ -297,13 +324,11 @@
 				try {
 					const res = await getPayOrder(this.payOrderId as number, true);
 					this.payOrder = res;
-					
-					// 如果已支付成功，同步订单状态
+
 					if (res.status === PayOrderStatusEnum.SUCCESS && this.orderId != null) {
 						await this.syncPayStatus();
 					}
-					
-					// 🔧 动态加载可用支付渠道
+
 					if (res.appId != null) {
 						await this.loadEnabledChannels(res.appId as number);
 					}
@@ -317,18 +342,17 @@
 					this.loading = false;
 				}
 			},
-			
-			// 加载可用支付渠道
+
 			async loadEnabledChannels(appId: number) {
 				this.channelLoading = true;
 				try {
 					const codes = await getEnableChannelCodeList(appId);
 					this.enabledChannelCodes = codes || [];
-					console.log('[Pay] 可用支付渠道:', this.enabledChannelCodes);
-					
-					// 默认选中第一个可用渠道
-					if (this.enabledChannelCodes.length > 0) {
-						this.selectedChannel = this.enabledChannelCodes[0];
+					const available = this.getAvailableChannels();
+					if (available.length > 0) {
+						this.selectedChannel = available[0].code;
+					} else {
+						this.selectedChannel = '';
 					}
 				} catch (error: any) {
 					console.error('加载支付渠道失败', error);
@@ -342,12 +366,24 @@
 					this.channelLoading = false;
 				}
 			},
-			
-			// 获取可用的渠道配置列表
+
 			getAvailableChannels(): ChannelConfig[] {
-				return allChannelsConfig.filter((c: ChannelConfig): boolean => 
+				const matched = allChannelsConfig.filter((c: ChannelConfig): boolean =>
 					this.enabledChannelCodes.indexOf(c.code) !== -1
 				);
+				// 兼容后端返回未在本地预设的其他可用渠道码，避免误判为“暂无可用支付渠道”
+				const knownCodes = matched.map((c: ChannelConfig): string => c.code);
+				const extras: ChannelConfig[] = [];
+				this.enabledChannelCodes.forEach((code: string) => {
+					if (knownCodes.indexOf(code) === -1) {
+						extras.push({
+							name: `在线支付（${code}）`,
+							code,
+							desc: '使用该渠道完成订单支付'
+						});
+					}
+				});
+				return [...matched, ...extras];
 			},
 
 			selectChannel(channel: string) {
@@ -355,20 +391,14 @@
 			},
 
 			getSocialTypeForChannel(channelCode: string): number | null {
-				if (channelCode === 'wx_pub') {
-					return SocialType.WECHAT_MP;
-				}
-				if (channelCode === 'wx_lite') {
-					return SocialType.WECHAT_MINI_PROGRAM;
-				}
+				if (channelCode === 'wx_pub') return SocialType.WECHAT_MP;
+				if (channelCode === 'wx_lite') return SocialType.WECHAT_MINI_PROGRAM;
 				return null;
 			},
 
 			async getPayChannelExtras(channelCode: string): Promise<PayChannelExtras | null> {
 				const socialType = this.getSocialTypeForChannel(channelCode);
-				if (socialType == null) {
-					return null;
-				}
+				if (socialType == null) return null;
 
 				const socialUser = await getSocialUser(socialType as number);
 				if (socialUser == null || socialUser.openid.length === 0) {
@@ -377,7 +407,6 @@
 						: '当前账号未绑定微信公众号，请重新授权登录');
 				}
 
-				// 同步更新登录阶段使用的缓存，支付请求仍以当前账号查询结果为准。
 				uni.setStorageSync('wechat_openid', socialUser.openid);
 				return { openid: socialUser.openid } as PayChannelExtras;
 			},
@@ -395,6 +424,7 @@
 					signType: (rawParams.signType as string | null) ?? '',
 					paySign: (rawParams.paySign as string | null) ?? ''
 				} as MiniProgramPaymentParams;
+
 				if (paymentParams.timeStamp.length === 0
 					|| paymentParams.nonceStr.length === 0
 					|| paymentParams.packageValue.length === 0
@@ -432,17 +462,15 @@
 			},
 
 			handlePay() {
-				if (!this.selectedChannel || this.submitting) {
-					return;
-				}
+				if (!this.selectedChannel || this.submitting) return;
 
-				// 🔐 二次确认弹窗
 				const priceText = '¥' + this.formatPrice(this.payOrder.price);
-				const that = this; // 保存 this 引用
+				const that = this;
 				uni.showModal({
 					title: '支付确认',
 					content: '您即将支付 ' + priceText + '，确认继续？',
 					confirmText: '确认支付',
+					confirmColor: '#141821',
 					cancelText: '取消',
 					success: (res) => {
 						if (res.confirm) {
@@ -451,33 +479,25 @@
 					}
 				});
 			},
-			
-			// 实际提交支付逻辑
+
 			async doSubmitPay() {
 				this.submitting = true;
 				try {
 					const channelExtras = await this.getPayChannelExtras(this.selectedChannel);
 					const res = await submitPayOrder(
-						this.payOrderId as number, 
+						this.payOrderId as number,
 						this.selectedChannel,
 						channelExtras
 					);
-					
-					// 部分渠道会在提交后直接返回成功状态
+
 					if (res.status === PayOrderStatusEnum.SUCCESS) {
 						this.payOrder.status = PayOrderStatusEnum.SUCCESS;
 						await this.syncPayStatus();
-						uni.showToast({
-							title: '支付成功！',
-							icon: 'success'
-						});
+						uni.showToast({ title: '支付成功！', icon: 'success' });
 					} else if (this.selectedChannel === 'wx_lite') {
 						const paymentAccepted = await this.invokeMiniProgramPayment(res);
 						if (!paymentAccepted) {
-							uni.showToast({
-								title: '已取消支付',
-								icon: 'none'
-							});
+							uni.showToast({ title: '已取消支付', icon: 'none' });
 							return;
 						}
 						this.startPolling();
@@ -487,10 +507,7 @@
 					}
 				} catch (error: any) {
 					console.error('支付失败', error);
-					uni.showToast({
-						title: error.message || '支付失败',
-						icon: 'none'
-					});
+					uni.showToast({ title: error.message || '支付失败', icon: 'none' });
 				} finally {
 					this.submitting = false;
 				}
@@ -498,10 +515,8 @@
 
 			async syncPayStatus() {
 				if (this.orderId == null) return;
-				
 				try {
 					await syncOrderPayStatus(this.orderId as number);
-					console.log('同步支付状态成功');
 				} catch (error) {
 					console.warn('同步支付状态失败', error);
 				}
@@ -528,10 +543,7 @@
 						this.stopPolling();
 						this.payOrder.status = PayOrderStatusEnum.SUCCESS;
 						await this.syncPayStatus();
-						uni.showToast({
-							title: '支付成功！',
-							icon: 'success'
-						});
+						uni.showToast({ title: '支付成功！', icon: 'success' });
 					} else if (res.status !== PayOrderStatusEnum.WAITING) {
 						this.stopPolling();
 						this.payOrder.status = res.status;
@@ -542,427 +554,472 @@
 			},
 
 			goBack() {
-				uni.navigateBack({
-					delta: 2
-				});
+				uni.navigateBack({ delta: 2 });
 			}
 		}
-	}
+	};
 </script>
 
-<style>
-	/* 引入FontAwesome图标 */
+<style lang="scss">
 	@import url("../../static/styles/fontawesome.css");
-	
-	.pay-page {
-		flex: 1;
-		background-color: #F7F9FC;
-	}
 
-	.content {
-		flex: 1;
-	}
-
-	.detail-content {
-		padding: 30rpx;
-		padding-bottom: 160rpx;
-	}
-
-	/* 购买账户卡片 */
-	.buyer-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 28rpx;
-		margin-bottom: 24rpx;
-		border-left-width: 6rpx;
-		border-left-color: #1890FF;
-		border-left-style: solid;
-	}
-
-	.buyer-header {
-		flex-direction: row;
-		align-items: center;
-	}
-
-	.buyer-header-icon {
-		font-family: FontAwesome;
-		font-size: 28rpx;
-		color: #1890FF;
-		margin-right: 12rpx;
-	}
-
-	.buyer-header-title {
-		font-size: 30rpx;
-		font-weight: 600;
-		color: #303133;
-		flex: 1;
-	}
-
-	.buyer-tag {
-		padding: 4rpx 12rpx;
-		border-radius: 12rpx;
-		background-color: rgba(0, 194, 138, 0.1);
-	}
-
-	.buyer-tag-enterprise {
-		background-color: rgba(24, 144, 255, 0.1);
-	}
-
-	.buyer-tag .buyer-tag-text {
-		font-size: 22rpx;
-		color: #00C28A;
-	}
-
-	.buyer-tag-enterprise .buyer-tag-text {
-		color: #1890FF;
-	}
-
-	.buyer-divider {
-		height: 1rpx;
-		background-color: #EBEEF5;
-		margin: 20rpx 0;
-	}
-
-	.buyer-body {
-		margin-bottom: 16rpx;
-	}
-
-	.buyer-info-item {
-		flex-direction: row;
-		justify-content: space-between;
-		margin-bottom: 12rpx;
-	}
-
-	.buyer-label {
-		font-size: 26rpx;
-		color: #909399;
-	}
-
-	.buyer-value {
-		font-size: 26rpx;
-		color: #303133;
-		font-weight: 500;
-	}
-
-	.buyer-value-highlight {
-		color: #1890FF;
-	}
-
-	.buyer-tip {
-		flex-direction: row;
-		align-items: center;
-		background-color: #FDF6EC;
-		border-radius: 8rpx;
-		padding: 16rpx 20rpx;
-	}
-
-	.buyer-tip-icon {
-		font-family: FontAwesome;
-		font-size: 24rpx;
-		color: #E6A23C;
-		margin-right: 10rpx;
-	}
-
-	.buyer-tip-text {
-		font-size: 24rpx;
-		color: #909399;
-		flex: 1;
-	}
-
-	/* 订单卡片 */
-	.order-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 28rpx;
-		margin-bottom: 24rpx;
-	}
-
-	.order-header {
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	.order-title {
-		font-size: 32rpx;
-		font-weight: 600;
-		color: #303133;
-		flex: 1;
-	}
-
-	.order-status {
-		padding: 6rpx 16rpx;
-		border-radius: 12rpx;
-	}
-
-	.status-waiting {
-		background-color: #FFF3CD;
-	}
-
-	.status-waiting .status-text {
-		color: #856404;
-	}
-
-	.status-success {
-		background-color: #D4EDDA;
-	}
-
-	.status-success .status-text {
-		color: #155724;
-	}
-
-	.status-closed {
-		background-color: #F5F5F5;
-	}
-
-	.status-closed .status-text {
-		color: #909399;
-	}
-
-	.status-text {
-		font-size: 24rpx;
-		font-weight: 500;
-	}
-
-	.order-divider {
-		height: 1rpx;
-		background-color: #EBEEF5;
-		margin: 24rpx 0;
-	}
-
-	.order-body {
-		margin-bottom: 8rpx;
-	}
-
-	.order-info-item {
-		flex-direction: row;
-		justify-content: space-between;
-		margin-bottom: 16rpx;
-	}
-
-	.info-label {
-		font-size: 26rpx;
-		color: #909399;
-	}
-
-	.info-value {
-		font-size: 26rpx;
-		color: #606266;
-	}
-
-	.order-footer {
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	.price-label {
-		font-size: 28rpx;
-		color: #606266;
-	}
-
-	.price-value {
-		font-size: 48rpx;
-		font-weight: 700;
-		color: #f56c6c;
-	}
-
-	/* 加载中 */
-	.loading-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 60rpx;
-		align-items: center;
-		margin-bottom: 24rpx;
-	}
-
-	.loading-text {
-		font-size: 28rpx;
-		color: #909399;
-	}
-
-	/* 支付方式 */
-	.section-title {
-		margin-bottom: 24rpx;
-	}
-
-	.section-title-text {
-		font-size: 32rpx;
-		font-weight: 600;
-		color: #303133;
-	}
-	
-	.loading-tip {
-		padding: 40rpx;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.loading-text {
-		font-size: 28rpx;
-		color: #909399;
-	}
-	
-	.no-channel-tip {
-		padding: 60rpx;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.no-channel-text {
-		font-size: 28rpx;
-		color: #909399;
-	}
-
-	.method-item {
-		flex-direction: row;
-		align-items: center;
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 28rpx;
-		margin-bottom: 16rpx;
-		border-width: 2rpx;
-		border-color: #E4E7ED;
-		border-style: solid;
-	}
-
-	.method-item.selected {
-		border-color: #00C28A;
-		background: linear-gradient(135deg, rgba(0, 194, 138, 0.08) 0%, rgba(0, 168, 118, 0.08) 100%);
-	}
-
-	.method-icon {
-		width: 80rpx;
-		height: 80rpx;
-		background-color: rgba(0, 194, 138, 0.1);
-		border-radius: 40rpx;
-		align-items: center;
-		justify-content: center;
-		margin-right: 24rpx;
-	}
-
-	.method-icon .icon {
-		font-family: 'Font Awesome 6 Free';
-		font-weight: 900;
-		font-size: 36rpx;
-		color: #00C28A;
-	}
-
-	.method-info {
-		flex: 1;
-	}
-
-	.method-name {
-		font-size: 30rpx;
-		font-weight: 500;
-		color: #303133;
-		margin-bottom: 8rpx;
-	}
-
-	.method-desc {
-		font-size: 24rpx;
-		color: #909399;
-	}
-
-	.method-check {
-		width: 48rpx;
-		height: 48rpx;
-		background-color: #00C28A;
-		border-radius: 24rpx;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.method-check .icon {
-		font-family: 'Font Awesome 6 Free';
-		font-weight: 900;
-		font-size: 24rpx;
-		color: #FFFFFF;
-	}
-
-	/* 成功提示 */
-	.success-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 60rpx;
-		align-items: center;
-		margin-bottom: 24rpx;
-	}
-
-	.success-icon-container {
-		width: 120rpx;
-		height: 120rpx;
-		background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
-		border-radius: 60rpx;
-		align-items: center;
-		justify-content: center;
-		margin-bottom: 24rpx;
-	}
-
-	.success-icon {
-		font-family: FontAwesome;
-		font-size: 60rpx;
-		color: #FFFFFF;
-	}
-
-	.success-title {
-		font-size: 36rpx;
-		font-weight: 600;
-		color: #303133;
-		margin-bottom: 12rpx;
-	}
-
-	.success-desc {
-		font-size: 28rpx;
-		color: #909399;
-	}
-
-	/* 底部操作栏 */
-	.bottom-bar {
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		background-color: #FFFFFF;
-		padding: 20rpx 30rpx;
-		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-		box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-	}
-
-	.pay-btn {
-		background-color: #00C28A;
-		height: 88rpx;
-		border-radius: 16rpx;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.pay-btn.disabled {
-		background-color: #A0CFBE;
-		opacity: 0.8;
-	}
-
-	.pay-btn-text {
-		font-size: 30rpx;
-		font-weight: 500;
-		color: #FFFFFF;
-	}
-
-	.icon {
+	.fa {
 		font-family: 'Font Awesome 6 Free';
 		font-weight: 900;
 		font-style: normal;
 	}
-	
-	.icon-credit-card::before {
-		content: "\f09d";
+
+	.page-root {
+		min-height: 100vh;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx 0;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
 	}
-	
-	.icon-check::before {
-		content: "\f00c";
+
+	.content-body {
+		display: flex;
+		flex-direction: column;
 	}
-	
-	.icon-check-circle::before {
-		content: "\f058";
+
+	.state-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border: 1rpx solid #ECEAE3;
+		padding: 88rpx 40rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.state-desc {
+		font-size: 26rpx;
+		color: #8E939E;
+	}
+
+	/* 1. 顶部曜石墨黑金金额中枢卡 */
+	.amount-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 28rpx 26rpx 24rpx;
+		margin-bottom: 26rpx;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.hero-top {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 24rpx;
+	}
+
+	.hero-eyebrow {
+		font-size: 18rpx;
+		font-weight: 700;
+		color: #D8B878;
+		letter-spacing: 2rpx;
+	}
+
+	.status-pill {
+		height: 38rpx;
+		padding: 0 16rpx;
+		border-radius: 19rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.status-pill--wait { background-color: rgba(216, 184, 120, 0.18); }
+	.status-pill--ok { background-color: rgba(46, 125, 107, 0.28); }
+	.status-pill--closed { background-color: rgba(255, 255, 255, 0.12); }
+
+	.status-pill-text {
+		font-size: 20rpx;
+		font-weight: 600;
+	}
+
+	.status-txt--wait { color: #D8B878; }
+	.status-txt--ok { color: #6CD4B8; }
+	.status-txt--closed { color: rgba(255, 255, 255, 0.65); }
+
+	.amount-center {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 6rpx 0 26rpx;
+	}
+
+	.price-row {
+		display: flex;
+		flex-direction: row;
+		align-items: baseline;
+		margin-bottom: 10rpx;
+	}
+
+	.price-symbol {
+		font-size: 36rpx;
+		font-weight: 700;
+		color: #D8B878;
+		margin-right: 6rpx;
+	}
+
+	.price-num {
+		font-size: 68rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 76rpx;
+		letter-spacing: 1rpx;
+	}
+
+	.order-subject {
+		font-size: 25rpx;
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	.account-strip {
+		padding-top: 20rpx;
+		border-top: 1rpx solid rgba(255, 255, 255, 0.09);
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.account-tag {
+		height: 36rpx;
+		padding: 0 14rpx;
+		border-radius: 10rpx;
+		background-color: rgba(255, 255, 255, 0.12);
+		margin-right: 12rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.account-tag--ent {
+		background-color: rgba(216, 184, 120, 0.2);
+	}
+
+	.account-tag-text {
+		font-size: 19rpx;
+		font-weight: 600;
+		color: #D8B878;
+	}
+
+	.account-summary {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.68);
+	}
+
+	/* 支付成功卡 */
+	.success-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border: 1rpx solid #ECEAE3;
+		padding: 44rpx 32rpx;
+		margin-bottom: 26rpx;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.success-ring {
+		width: 104rpx;
+		height: 104rpx;
+		border-radius: 52rpx;
+		background-color: #EAF5F1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 20rpx;
+	}
+
+	.success-ico {
+		font-size: 44rpx;
+		color: #2E7D6B;
+	}
+
+	.success-title {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 8rpx;
+	}
+
+	.success-desc {
+		font-size: 24rpx;
+		color: #8E939E;
+		text-align: center;
+	}
+
+	/* 分组 */
+	.section-block {
+		margin-bottom: 26rpx;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.group-label {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #5C616B;
+		margin-left: 6rpx;
+		margin-bottom: 14rpx;
+	}
+
+	/* 支付方式卡片 */
+	.method-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border: 1rpx solid #ECEAE3;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.channel-state {
+		padding: 48rpx 24rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.channel-state-text {
+		font-size: 24rpx;
+		color: #8E939E;
+	}
+
+	.channel-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.channel-row {
+		padding: 26rpx 24rpx;
+		border-bottom: 1rpx solid #F2F1EC;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.channel-row--selected {
+		background-color: #FCFBF8;
+	}
+
+	.channel-row--last {
+		border-bottom: none;
+	}
+
+	.channel-ico-box {
+		width: 72rpx;
+		height: 72rpx;
+		border-radius: 20rpx;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.ico-wx { background-color: #EAF5F1; }
+	.ico-ali { background-color: #F6EFE0; }
+
+	.channel-ico { font-size: 32rpx; }
+	.ico-wx-txt { color: #2E7D6B; }
+	.ico-ali-txt { color: #9A7836; }
+
+	.channel-body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.channel-name {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 4rpx;
+	}
+
+	.channel-desc {
+		font-size: 22rpx;
+		color: #8E939E;
+	}
+
+	.radio-ring {
+		width: 40rpx;
+		height: 40rpx;
+		border-radius: 20rpx;
+		border: 2rpx solid #D5D2C8;
+		margin-left: 16rpx;
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.radio-ring--on {
+		background-color: #141821;
+		border-color: #141821;
+	}
+
+	.radio-ico {
+		font-size: 20rpx;
+		color: #D8B878;
+	}
+
+	/* 订单明细卡 */
+	.detail-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border: 1rpx solid #ECEAE3;
+		padding: 0 24rpx;
+		margin-bottom: 18rpx;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.detail-row {
+		padding: 24rpx 0;
+		border-bottom: 1rpx solid #F2F1EC;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.detail-row--last {
+		border-bottom: none;
+	}
+
+	.detail-label {
+		font-size: 25rpx;
+		color: #8E939E;
+		flex-shrink: 0;
+		margin-right: 20rpx;
+	}
+
+	.detail-val {
+		font-size: 25rpx;
+		font-weight: 600;
+		color: #141821;
+		text-align: right;
+	}
+
+	.detail-copy-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.copy-tag {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: #9A7836;
+		background-color: #F6EFE0;
+		padding: 4rpx 12rpx;
+		border-radius: 10rpx;
+		margin-left: 12rpx;
+	}
+
+	.notice-bar {
+		background-color: #FAF6EC;
+		border: 1rpx solid #EAE0C8;
+		border-radius: 18rpx;
+		padding: 16rpx 20rpx;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.notice-ico {
+		font-size: 22rpx;
+		color: #9A7836;
+		margin-right: 10rpx;
+		flex-shrink: 0;
+	}
+
+	.notice-text {
+		font-size: 22rpx;
+		color: #6B6558;
+	}
+
+	.footer-spacer {
+		height: calc(156rpx + env(safe-area-inset-bottom));
+	}
+
+	/* 底部固定收银栏 */
+	.fixed-footer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-top: 1rpx solid #E7E4DC;
+		padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		z-index: 90;
+	}
+
+	.footer-price {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.footer-price-label {
+		font-size: 20rpx;
+		color: #8E939E;
+		margin-bottom: 2rpx;
+	}
+
+	.footer-price-val {
+		display: flex;
+		flex-direction: row;
+		align-items: baseline;
+	}
+
+	.footer-symbol {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-right: 4rpx;
+	}
+
+	.footer-num {
+		font-size: 38rpx;
+		font-weight: 700;
+		color: #141821;
+		line-height: 42rpx;
+	}
+
+	.pay-btn {
+		height: 88rpx;
+		padding: 0 56rpx;
+		border-radius: 44rpx;
+		background-color: #141821;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.pay-btn--full {
+		flex: 1;
+	}
+
+	.pay-btn--disabled {
+		background-color: #C9C7BF;
+	}
+
+	.pay-btn-text {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #D8B878;
 	}
 </style>

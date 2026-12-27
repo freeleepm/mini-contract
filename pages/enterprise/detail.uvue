@@ -1,138 +1,136 @@
 <template>
-  <view class="page-container">
-    <!-- 企业信息卡片 -->
-    <view class="card">
-      <view class="card-content centered-content">
-        <view class="info-cluster">
-          <view class="copy-item" @click="copyText(enterprise.name, '企业名称')">
-            <h2 class="company-name">{{ enterprise.name || '加载中…' }}</h2>
-            <text class="copy-icon fa fa-copy"></text>
-          </view>
-          <view class="status-role-row">
-            <view class="badge" :class="statusClass">{{ statusText }}</view>
-            <view v-if="isOwner" class="role-button owner" @click="noop">所有者</view>
-            <view v-else-if="isAdmin" class="role-button admin" @click="noop">
-              <text class="fa fa-shield role-icon"></text>
-              <text>管理员</text>
-            </view>
-            <view v-else class="role-button member" @click="noop">
-              <text class="fa fa-user role-icon"></text>
-              <text>成员</text>
-            </view>
-          </view>
-          <view class="copy-item" @click="copyText(enterprise.creditCode, '营业执照号')">
-            <p class="credit-code">{{ enterprise.creditCode || '未填写统一社会信用代码' }}</p>
-            <text class="copy-icon fa fa-copy"></text>
-          </view>
-        </view>
-      </view>
-    </view>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金企业数字名片卡（融合认证状态、信用代码与关键指标/CTA） -->
+		<view class="ent-hero">
+			<view class="hero-top-row">
+				<view class="hero-badges">
+					<view class="hero-status" :class="'hero-status--' + statusClass">
+						<text class="fa fa-shield-halved hero-status-ico" :class="'hero-status-text--' + statusClass"></text>
+						<text class="hero-status-text" :class="'hero-status-text--' + statusClass">{{ statusText }}</text>
+					</view>
+					<view class="hero-role">
+						<text class="hero-role-text">{{ isOwner ? '所有者' : (isAdmin ? '管理员' : '成员') }}</text>
+					</view>
+				</view>
+			</view>
 
-    <!-- 基本信息卡片 - 重构的部分 -->
-    <view class="card">
-      <view class="card-header">
-        <h3 class="card-title-text">基本信息</h3>
-      </view>
-      <view class="card-content">
-        <view class="info-row">
-          <text class="info-label">法定代表人</text>
-          <text class="info-value">{{ enterprise.legalName || '--' }}</text>
-        </view>
-        <view class="separator"></view>
-        
-        <view class="info-row">
-          <text class="info-label">联系人</text>
-          <text class="info-value text-gray">{{ enterprise.contactName || '--' }}</text>
-        </view>
-        <view class="separator"></view>
-        
-        <view class="info-row">
-          <text class="info-label">成员</text>
-          <text class="info-value">{{ memberCount }}人</text>
-        </view>
-        <view class="separator"></view>
-        
-        <view class="info-row">
-          <text class="info-label">创建时间</text>
-          <text class="info-value">{{ fDate(enterprise.createTime) }}</text>
-        </view>
-      </view>
-    </view>
+			<!-- 通栏企业名称（一键复制） -->
+			<view class="hero-name-row" @click="copyText(enterprise.name, '企业名称')">
+				<text class="hero-name">{{ enterprise.name || '加载中...' }}</text>
+				<text class="fa fa-copy hero-copy-ico"></text>
+			</view>
 
-    <!-- 企业功能卡片 -->
-    <view class="card">
-      <view class="card-header">
-        <h3 class="card-title-text">企业功能</h3>
-      </view>
-      <view class="card-content">
-        <view class="functions-grid">
-          <view class="function-item" @click="handleCreateContract">
-            <view class="function-icon-wrapper bg-blue">
-              <text class="fa fa-plus icon-blue"></text>
-            </view>
-            <span class="function-label">创建合同</span>
-          </view>
+			<!-- 统一社会信用代码 -->
+			<view class="hero-credit-row" @click="copyText(enterprise.creditCode, '统一社会信用代码')">
+				<text class="hero-credit">{{ enterprise.creditCode || '未填写统一社会信用代码' }}</text>
+				<text v-if="enterprise.creditCode" class="fa fa-copy hero-credit-ico"></text>
+			</view>
 
-          <view class="function-item" @click="go('contracts')">
-            <view class="function-icon-wrapper bg-green">
-              <text class="fa fa-file-text-o icon-green"></text>
-            </view>
-            <span class="function-label">合同管理</span>
-          </view>
+			<!-- 底部融合区：未认证所有者显示香槟金认证引导条；已认证显示核心指标 -->
+			<view
+				v-if="enterprise.id && enterprise.status !== 2 && isOwner"
+				class="hero-cta-bar v2-pressable"
+				@click="verify"
+			>
+				<view class="hero-cta-left">
+					<text class="hero-cta-title">{{ enterprise.status === 3 ? '认证未通过，重新提交审核' : '完成企业实名认证' }}</text>
+					<text class="hero-cta-sub">解锁企业公章、团队成员协作与法律存证</text>
+				</view>
+				<view class="hero-cta-pill">
+					<text class="hero-cta-pill-text">{{ enterprise.status === 3 ? '重审' : '去认证' }}</text>
+				</view>
+			</view>
 
-          <view class="function-item" @click="go('members')">
-            <view class="function-icon-wrapper bg-yellow">
-              <text class="fa fa-users icon-yellow"></text>
-            </view>
-            <span class="function-label">成员管理</span>
-          </view>
+			<view v-else class="hero-metrics">
+				<view class="metric-item">
+					<text class="metric-val">{{ memberCount }}</text>
+					<text class="metric-lbl">企业成员</text>
+				</view>
+				<view class="metric-sep"></view>
+				<view class="metric-item">
+					<text class="metric-val metric-val--sm">{{ fDate(enterprise.createTime) }}</text>
+					<text class="metric-lbl">创建日期</text>
+				</view>
+			</view>
+		</view>
 
-          <view class="function-item" @click="go('seals')">
-            <view class="function-icon-wrapper bg-red">
-              <text class="fa fa-certificate icon-red"></text>
-            </view>
-            <span class="function-label">印章管理</span>
-          </view>
-        </view>
-      </view>
-    </view>
+		<!-- 核心合同双卡（替代幼稚四宫格） -->
+		<view class="dual-grid">
+			<view class="dual-card dual-card--ink v2-pressable" @click="handleCreateContract">
+				<view class="dual-ico-box dual-ico-box--gold">
+					<text class="fa fa-plus dual-ico dual-ico--dark"></text>
+				</view>
+				<text class="dual-title dual-title--light">发起企业合同</text>
+				<text class="dual-sub dual-sub--light">以企业主体发起签署</text>
+			</view>
 
-    <!-- 底部安全区域占位 -->
-    <view class="bottom-safe-area"></view>
-    
-    <!-- 底部固定操作栏 -->
-    <view class="bottom-bar">
-      <!-- 认证按钮（仅未认证的所有者可见）-->
-      <button 
-        v-if="enterprise.id && enterprise.status!==2 && isOwner" 
-        class="primary-button" 
-        @click="verify"
-      >
-        <text class="fa fa-shield button-icon"></text>
-        <text>{{ enterprise.status===3 ? '重新认证' : '立即认证' }}</text>
-      </button>
-      
-      <!-- 退出企业按钮（非所有者可见）-->
-      <button 
-        v-if="!isOwner" 
-        class="danger-button" 
-        @click="quit"
-      >
-        <text class="fa fa-sign-out button-icon"></text>
-        <text>退出企业</text>
-      </button>
-      
-      <!-- 删除企业按钮（仅所有者可见）-->
-      <button 
-        v-if="isOwner" 
-        class="danger-outline-button" 
-        @click="confirmDelete"
-      >
-        <text class="fa fa-trash button-icon"></text>
-        <text>删除企业</text>
-      </button>
-    </view>
-  </view>
+			<view class="dual-card v2-pressable" @click="go('contracts')">
+				<view class="dual-ico-box">
+					<text class="fa fa-file-signature dual-ico"></text>
+				</view>
+				<text class="dual-title">企业合同台账</text>
+				<text class="dual-sub">查看与管理全部合同</text>
+			</view>
+		</view>
+
+		<!-- 团队与印章管理列表卡 -->
+		<text class="group-label">团队与签章</text>
+		<view class="menu-card">
+			<view class="menu-row" hover-class="menu-row-hover" @click="go('members')">
+				<view class="menu-ico-box">
+					<text class="fa fa-users menu-ico"></text>
+				</view>
+				<view class="menu-body">
+					<text class="menu-title">成员管理</text>
+					<text class="menu-desc">邀请同事加入并分配管理权限</text>
+				</view>
+				<view class="menu-right">
+					<view class="menu-count-pill">
+						<text class="menu-count-text">{{ memberCount }} 人</text>
+					</view>
+					<text class="fa fa-chevron-right menu-arrow"></text>
+				</view>
+			</view>
+
+			<view class="menu-row menu-row--last" hover-class="menu-row-hover" @click="go('seals')">
+				<view class="menu-ico-box menu-ico-box--gold">
+					<text class="fa fa-stamp menu-ico menu-ico--gold"></text>
+				</view>
+				<view class="menu-body">
+					<text class="menu-title">企业印章管理</text>
+					<text class="menu-desc">维护企业公章、合同章与用章授权</text>
+				</view>
+				<view class="menu-right">
+					<text class="fa fa-chevron-right menu-arrow"></text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 工商主体信息（精简高对比） -->
+		<text class="group-label">工商主体信息</text>
+		<view class="info-card">
+			<view class="info-row">
+				<text class="info-label">法定代表人</text>
+				<text class="info-value">{{ enterprise.legalName || '未填写' }}</text>
+			</view>
+			<view class="info-row info-row--last">
+				<text class="info-label">企业联系人</text>
+				<text class="info-value">{{ enterprise.contactName || '未填写' }}</text>
+			</view>
+		</view>
+
+		<!-- 统一风格全宽危险操作胶囊（与系统设置退出账号保持一致） -->
+		<view class="danger-zone">
+			<view v-if="!isOwner" class="danger-btn v2-pressable" @click="quit">
+				<text class="fa fa-right-from-bracket danger-btn-ico"></text>
+				<text class="danger-btn-text">退出当前企业空间</text>
+			</view>
+			<view v-if="isOwner" class="danger-btn v2-pressable" @click="confirmDelete">
+				<text class="fa fa-trash-can danger-btn-ico"></text>
+				<text class="danger-btn-text">注销并删除该企业</text>
+			</view>
+		</view>
+	</view>
 </template>
 
 <script>
@@ -320,7 +318,7 @@ export default {
         content: `删除企业"${this.enterprise.name}"后，所有相关数据将被清除且无法恢复。确定要删除吗？`,
         confirmText: '确认删除',
         cancelText: '取消',
-        confirmColor: '#F56C6C',
+        confirmColor: '#B83B3B',
         success: (res) => {
           if (res.confirm) {
             this.performDelete();
@@ -405,286 +403,374 @@ export default {
 }
 </script>
 
-<style scoped>
-/* Base Styles */
-.page-container {
-  min-height: 100vh;
-  background-color: #F7F9FC;
-  padding: 30rpx;
-  box-sizing: border-box;
-}
-.fa {
-  font-family: 'Font Awesome 6 Free';
-  font-style: normal;
-}
-.card {
-  background-color: #FFFFFF;
-  border-radius: 16rpx;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-  margin-bottom: 30rpx;
-}
-.card-header {
-  padding: 24rpx 30rpx 16rpx;
-}
-.card-content {
-  padding: 30rpx;
-}
-.card-title-text {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #303133;
-}
-.separator {
-  height: 1rpx;
-  background-color: #EBEEF5;
-  margin: 16rpx 0;
-}
+<style>
+	@import url("../../static/styles/fontawesome.css");
 
-/* Centered Info Card */
-.centered-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 24rpx;
-}
-.info-cluster {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16rpx;
-}
-.copy-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 12rpx;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
+	.fa {
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-style: normal;
+	}
 
-.copy-item:active {
-  opacity: 0.7;
-}
+	.page-root {
+		flex: 1;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx calc(60rpx + env(safe-area-inset-bottom));
+	}
 
-.copy-icon {
-  font-size: 24rpx;
-  color: #909399;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
+	/* 顶部曜石墨黑金企业名片卡 */
+	.ent-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 30rpx 28rpx 26rpx;
+		margin-bottom: 22rpx;
+	}
 
-.copy-item:hover .copy-icon,
-.copy-item:active .copy-icon {
-  opacity: 1;
-}
+	.hero-top-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 16rpx;
+	}
 
-.company-name {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: #303133;
-}
-.status-role-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 16rpx;
-}
-.badge {
-  font-size: 22rpx;
-  padding: 6rpx 16rpx;
-  border-radius: 20rpx;
-  font-weight: 500;
-}
-.badge.pending { background-color: rgba(250, 173, 20, 0.1); color: #FAAD14; border: 1rpx solid rgba(250, 173, 20, 0.2); }
-.badge.review { background-color: rgba(24, 144, 255, 0.1); color: #1890FF; }
-.badge.ok { background-color: rgba(0, 194, 138, 0.1); color: #00C28A; }
-.badge.fail { background-color: rgba(245, 108, 108, 0.1); color: #F56C6C; }
+	.hero-badges {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
 
-.credit-code {
-  font-size: 24rpx;
-  color: #606266;
-  font-family: monospace;
-  margin: 0;
-}
-.role-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6rpx 16rpx;
-  border-radius: 20rpx;
-  border: 1rpx solid;
-  font-size: 22rpx;
-  font-weight: 500;
-}
-.role-button .role-icon {
-  margin-right: 8rpx;
-}
-.role-button.owner { background-color: rgba(24, 144, 255, 0.08); border-color: rgba(24, 144, 255, 0.2); color: #1890FF; }
-.role-button.admin { background-color: rgba(0, 194, 138, 0.08); border-color: rgba(0, 194, 138, 0.2); color: #00C28A; }
-.role-button.member { background-color: #F5F7FA; border-color: #EBEEF5; color: #909399; }
+	.hero-status {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 4rpx 16rpx;
+		border-radius: 999rpx;
+		margin-right: 12rpx;
+	}
 
-/* 新的基本信息卡片样式 */
-.info-row {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12rpx 0;
-  width: 100%;
-}
-.info-label {
-  font-size: 28rpx;
-  color: #606266;
-  flex: 1;
-  text-align: left;
-}
-.info-value {
-  font-size: 28rpx;
-  font-weight: 500;
-  color: #303133;
-  flex: 1;
-  text-align: right;
-}
-.text-gray {
-  color: #909399;
-}
+	.hero-status--ok { background-color: rgba(216, 184, 120, 0.18); }
+	.hero-status--review { background-color: rgba(240, 180, 91, 0.18); }
+	.hero-status--fail { background-color: rgba(220, 90, 90, 0.22); }
+	.hero-status--pending { background-color: rgba(255, 255, 255, 0.12); }
 
-/* Functions Grid Card */
-.functions-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20rpx;
-}
-.function-item {
-  height: 160rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16rpx;
-  border: 1rpx solid #EBEEF5;
-  border-radius: 12rpx;
-  padding: 20rpx 0;
-  box-sizing: border-box;
-}
-.function-icon-wrapper {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 8rpx;
-}
-.function-icon-wrapper .fa {
-  font-size: 36rpx;
-}
-.function-label {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: #303133;
-  line-height: 1;
-}
-.bg-blue { background-color: rgba(24, 144, 255, 0.1); }
-.icon-blue { color: #1890FF; }
-.bg-green { background-color: rgba(0, 194, 138, 0.1); }
-.icon-green { color: #00C28A; }
-.bg-yellow { background-color: rgba(250, 173, 20, 0.1); }
-.icon-yellow { color: #FAAD14; }
-.bg-red { background-color: rgba(245, 108, 108, 0.1); }
-.icon-red { color: #F56C6C; }
+	.hero-status-ico { font-size: 16rpx; margin-right: 6rpx; }
+	.hero-status-text { font-size: 20rpx; font-weight: 600; }
+	.hero-status-text--ok { color: #D8B878; }
+	.hero-status-text--review { color: #F0B45B; }
+	.hero-status-text--fail { color: #F28B82; }
+	.hero-status-text--pending { color: rgba(255, 255, 255, 0.72); }
 
-/* Action Buttons */
-/* ========== 底部固定操作栏 ========== */
-.bottom-safe-area {
-  height: 140rpx; /* 为底部操作栏预留空间 */
-}
+	.hero-role {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		background-color: rgba(255, 255, 255, 0.08);
+	}
 
-.bottom-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background-color: #FFFFFF;
-  padding: 30rpx; /* 统一上下左右间距 */
-  box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-  /* 底部安全区域适配 - 叠加在基础间距上 */
-  padding-bottom: calc(30rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
-  /* 按钮横向排列 */
-  display: flex;
-  flex-direction: row;
-  gap: 20rpx;
-  align-items: center;
-}
+	.hero-role-text {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: rgba(255, 255, 255, 0.78);
+	}
 
-/* ========== 主操作按钮 ========== */
-.primary-button {
-  flex: 1;
-  height: 88rpx;
-  background-color: #00C28A;
-  color: #FFFFFF;
-  border-radius: 12rpx;
-  font-size: 30rpx;
-  font-weight: 500;
-  padding: 0;
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-}
+	.hero-name-row {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		margin-bottom: 10rpx;
+	}
 
-.primary-button:active {
-  opacity: 0.9;
-}
+	.hero-name {
+		flex: 1;
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 48rpx;
+		margin-right: 14rpx;
+	}
 
-/* ========== 危险操作按钮（实心）========== */
-.danger-button {
-  flex: 1;
-  height: 88rpx;
-  background-color: #F56C6C;
-  color: #FFFFFF;
-  border-radius: 12rpx;
-  font-size: 30rpx;
-  font-weight: 500;
-  padding: 0;
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-}
+	.hero-copy-ico {
+		font-size: 22rpx;
+		color: rgba(216, 184, 120, 0.72);
+		margin-top: 10rpx;
+		flex-shrink: 0;
+	}
 
-.danger-button:active {
-  background-color: #FF7E7E;
-}
+	.hero-credit-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 22rpx;
+	}
 
-/* ========== 危险操作按钮（描边）========== */
-.danger-outline-button {
-  flex: 1;
-  height: 88rpx;
-  background-color: #FEF0F0;
-  color: #F56C6C;
-  border: 2rpx solid #F56C6C;
-  border-radius: 12rpx;
-  font-size: 30rpx;
-  font-weight: 500;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-}
+	.hero-credit {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.5);
+		margin-right: 10rpx;
+	}
 
-.danger-outline-button:active {
-  background-color: rgba(245, 108, 108, 0.15);
-}
+	.hero-credit-ico {
+		font-size: 19rpx;
+		color: rgba(255, 255, 255, 0.36);
+	}
 
-/* ========== 按钮图标 ========== */
-.button-icon {
-  font-size: 28rpx;
-}
-</style> 
+	/* 内嵌认证行动条 */
+	.hero-cta-bar {
+		display: flex;
+		background-color: rgba(216, 184, 120, 0.14);
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: rgba(216, 184, 120, 0.28);
+		border-radius: 20rpx;
+		padding: 18rpx 20rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.hero-cta-left {
+		flex: 1;
+		margin-right: 16rpx;
+	}
+
+	.hero-cta-title {
+		font-size: 25rpx;
+		font-weight: 700;
+		color: #D8B878;
+		margin-bottom: 4rpx;
+	}
+
+	.hero-cta-sub {
+		font-size: 20rpx;
+		color: rgba(255, 255, 255, 0.62);
+	}
+
+	.hero-cta-pill {
+		background-color: #D8B878;
+		padding: 10rpx 22rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
+	}
+
+	.hero-cta-pill-text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	/* 已认证双指标条 */
+	.hero-metrics {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: 20rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: rgba(255, 255, 255, 0.08);
+	}
+
+	.metric-item {
+		flex: 1;
+	}
+
+	.metric-sep {
+		width: 1rpx;
+		height: 44rpx;
+		background-color: rgba(255, 255, 255, 0.1);
+		margin: 0 24rpx;
+	}
+
+	.metric-val {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #D8B878;
+		margin-bottom: 4rpx;
+	}
+
+	.metric-val--sm {
+		font-size: 27rpx;
+		color: #FFFFFF;
+	}
+
+	.metric-lbl {
+		font-size: 20rpx;
+		color: rgba(255, 255, 255, 0.5);
+	}
+
+	/* 核心合同双卡 */
+	.dual-grid {
+		display: flex;
+		flex-direction: row;
+		gap: 18rpx;
+		margin-bottom: 28rpx;
+	}
+
+	.dual-card {
+		flex: 1;
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 26rpx 24rpx;
+	}
+
+	.dual-card--ink {
+		background-color: #141821;
+		border-color: #141821;
+	}
+
+	.dual-ico-box {
+		display: flex;
+		width: 64rpx;
+		height: 64rpx;
+		border-radius: 18rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 18rpx;
+	}
+
+	.dual-ico-box--gold {
+		background-color: #D8B878;
+	}
+
+	.dual-ico { font-size: 26rpx; color: #141821; }
+	.dual-ico--dark { color: #141821; }
+
+	.dual-title {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 6rpx;
+	}
+
+	.dual-title--light { color: #FFFFFF; }
+
+	.dual-sub {
+		font-size: 21rpx;
+		color: #8A8E99;
+	}
+
+	.dual-sub--light { color: rgba(255, 255, 255, 0.56); }
+
+	/* 分组标题与菜单卡 */
+	.group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		margin-left: 8rpx;
+		margin-bottom: 14rpx;
+	}
+
+	.menu-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		overflow: hidden;
+		margin-bottom: 28rpx;
+	}
+
+	.menu-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 26rpx 24rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.menu-row--last { border-bottom-width: 0; }
+	.menu-row-hover { background-color: #FAF9F6; }
+
+	.menu-ico-box {
+		display: flex;
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 18rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+	}
+
+	.menu-ico-box--gold { background-color: #F7F2E6; }
+	.menu-ico { font-size: 26rpx; color: #141821; }
+	.menu-ico--gold { color: #9A7836; }
+
+	.menu-body { flex: 1; min-width: 0; margin-right: 12rpx; }
+	.menu-title { font-size: 28rpx; font-weight: 700; color: #141821; margin-bottom: 4rpx; }
+	.menu-desc { font-size: 22rpx; color: #8A8E99; }
+
+	.menu-right {
+	display: flex; flex-direction: row; align-items: center; flex-shrink: 0; }
+	.menu-count-pill {
+		background-color: #F4F3EF;
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-right: 12rpx;
+	}
+	.menu-count-text { font-size: 21rpx; font-weight: 600; color: #5A5F6B; }
+	.menu-arrow { font-size: 20rpx; color: #C4C7CE; }
+
+	/* 工商档案卡 */
+	.info-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 0 26rpx;
+		margin-bottom: 36rpx;
+	}
+
+	.info-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 26rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.info-row--last { border-bottom-width: 0; }
+	.info-label { font-size: 26rpx; color: #8A8E99; }
+	.info-value { font-size: 27rpx; font-weight: 600; color: #141821; }
+
+	/* 统一风格全宽危险操作胶囊 */
+	.danger-zone {
+		margin-top: 8rpx;
+		padding-bottom: 12rpx;
+	}
+
+	.danger-btn {
+		display: flex;
+		height: 92rpx;
+		border-radius: 46rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #F2DFDF;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.danger-btn-ico {
+		font-size: 26rpx;
+		color: #B83B3B;
+		margin-right: 12rpx;
+	}
+
+	.danger-btn-text {
+		font-size: 28rpx;
+		font-weight: 600;
+		color: #B83B3B;
+	}
+</style>

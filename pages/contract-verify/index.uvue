@@ -1,186 +1,166 @@
 <template>
-    <view class="page-container">
-        <scroll-view class="content-scroll" scroll-y="true">
-            <view class="content-wrapper">
-                
-                <!-- 初始状态 -->
-                <view class="verify-init-section" v-if="!verificationResult">
-                    
-                    <!-- 1. 上传区域：精致的虚线卡片 -->
-                    <view class="upload-card" @click="chooseFile" :class="{ 'file-selected': selectedFileName }">
-                        <view class="upload-inner">
-                            <!-- 图标区 -->
-                            <view class="upload-icon-box">
-                                <text class="icon" :class="selectedFileName ? 'icon-file-pdf' : 'icon-cloud-upload'"></text>
-                            </view>
-                            
-                            <!-- 文字区 -->
-                            <view class="upload-text-area">
-                                <text class="upload-title">{{ selectedFileName || '点击上传 PDF 合同' }}</text>
-                                <text class="upload-desc" v-if="!selectedFileName">支持 50MB 以内的 PDF 文件</text>
-                                <text class="upload-desc active" v-else>点击更换文件</text>
-                            </view>
-                        </view>
-                        
-                        <!-- 底部装饰条 -->
-                        <view class="upload-bar"></view>
-                    </view>
-
-                    <!-- 2. 验证能力说明：清爽的列表 -->
-                    <view class="section-container">
-                        <view class="section-header-group">
-                            <text class="section-head">验证内容</text>
-                            <text class="section-desc">支持验证电子签名的有效性与文档完整性</text>
-                        </view>
-                        <view class="feature-list">
-                            <view class="feature-row">
-                                <view class="feature-icon blue">
-                                    <text class="icon icon-file-check"></text>
-                                </view>
-                                <view class="feature-text">
-                                    <text class="f-title">文件完整性</text>
-                                    <text class="f-desc">校验文件 Hash 值，确保内容未被篡改</text>
-                                </view>
-                            </view>
-                            <view class="feature-row">
-                                <view class="feature-icon green">
-                                    <text class="icon icon-signature"></text>
-                                </view>
-                                <view class="feature-text">
-                                    <text class="f-title">数字签名</text>
-                                    <text class="f-desc">验证签名数据的加密有效性</text>
-                                </view>
-                            </view>
-                            <view class="feature-row">
-                                <view class="feature-icon orange">
-                                    <text class="icon icon-certificate"></text>
-                                </view>
-                                <view class="feature-text">
-                                    <text class="f-title">证书校验</text>
-                                    <text class="f-desc">验证 CA 证书的有效期与信任链</text>
-                                </view>
-                            </view>
-                        </view>
-                    </view>
-                    
-                    <!-- 剩余次数 -->
-                    <view class="quota-info" v-if="remainingRequests !== null">
-                        <text class="quota-label">今日剩余验证次数：</text>
-                        <text class="quota-val">{{ remainingRequests }}</text>
-                    </view>
-                    
-                </view>
-
-                <!-- 验证结果状态 -->
-                <view class="verify-result-section" v-else>
-                    <!-- 1. 结果总览卡片 -->
-                    <view class="result-summary-card">
-                        <view class="status-badge" :class="statusClass">
-                            <text class="icon" :class="statusIconClass"></text>
-                        </view>
-                        <text class="summary-title">{{ verificationResult.verificationStatusText }}</text>
-                        <text class="summary-desc">{{ statusDescription }}</text>
-                        <view class="summary-divider"></view>
-                        <view class="verify-meta">
-                            <text class="meta-label">验证时间</text>
-                            <text class="meta-val">{{ getCurrentTime() }}</text>
-                        </view>
-                    </view>
-
-                    <!-- 2. 验证详情 -->
-                    <view class="section-container">
-                        <text class="section-head">验证详情</text>
-                        <view class="detail-list">
-                            <view class="detail-item">
-                                <view class="d-left">
-                                    <text class="icon icon-file d-icon"></text>
-                                    <text class="d-label">文件完整性</text>
-                                </view>
-                                <view class="d-right">
-                                    <text class="status-tag" :class="verificationResult.hashResult.status ? 'tag-success' : 'tag-error'">
-                                        {{ verificationResult.hashResult.status ? '通过' : '失败' }}
-                                    </text>
-                                </view>
-                            </view>
-                            <view class="detail-item">
-                                <view class="d-left">
-                                    <text class="icon icon-signature d-icon"></text>
-                                    <text class="d-label">数字签名</text>
-                                </view>
-                                <view class="d-right">
-                                    <text class="status-tag" :class="verificationResult.signatureResult.status ? 'tag-success' : 'tag-error'">
-                                        {{ verificationResult.signatureResult.status ? '有效' : '无效' }}
-                                    </text>
-                                </view>
-                            </view>
-                            <view class="detail-item">
-                                <view class="d-left">
-                                    <text class="icon icon-certificate d-icon"></text>
-                                    <text class="d-label">证书校验</text>
-                                </view>
-                                <view class="d-right">
-                                    <text class="status-tag" :class="verificationResult.certificateResult.status ? 'tag-success' : 'tag-error'">
-                                        {{ verificationResult.certificateResult.status ? '有效' : '无效' }}
-                                    </text>
-                                </view>
-                            </view>
-                        </view>
-                    </view>
-
-                    <!-- 3. 签署方信息 -->
-                    <view class="section-container" v-if="verificationResult.signers && verificationResult.signers.length > 0">
-                        <view class="section-head-row">
-                            <text class="section-head">签署方</text>
-                            <text class="head-badge">{{ verificationResult.signers.length }}</text>
-                        </view>
-                        
-                        <view class="signer-list">
-                            <view class="signer-block" v-for="(signer, index) in verificationResult.signers" :key="index">
-                                <view class="signer-header">
-                                    <view class="signer-avatar" :style="{ backgroundColor: getAvatarColor(index) }">
-                                        <text class="avatar-text">{{ signer.name.substring(0, 1) }}</text>
-                                    </view>
-                                    <view class="signer-basic">
-                                        <text class="signer-name">{{ signer.name }}</text>
-                                        <view class="role-pill">
-                                            <text class="role-text">{{ signer.role }}</text>
-                                        </view>
-                                    </view>
-                                </view>
-                                <view class="signer-meta">
-                                    <text class="meta-key">签署时间</text>
-                                    <text class="meta-value">{{ formatSignTime(signer.signTime) }}</text>
-                                </view>
-                            </view>
-                        </view>
-                    </view>
-
-                    <!-- 4. 平台认证 -->
-                    <view class="platform-auth" v-if="verificationResult.isPlatformSigned">
-                        <text class="icon icon-shield-check auth-icon"></text>
-                        <text class="auth-text">{{platformAuthText}}</text>
-                    </view>
-                </view>
-
-                <view class="safe-bottom"></view>
-            </view>
-        </scroll-view>
-
-        <!-- 底部固定按钮 -->
-        <view class="fixed-footer">
-            <view 
-                v-if="!verificationResult"
-                class="action-button primary"
-                :class="{ 'disabled': !selectedFilePath || loading }"
-                @click="handleVerify"
-            >
-                <text class="btn-text">{{ loading ? '正在验证...' : '开始验证' }}</text>
-            </view>
-            <view v-else class="action-button secondary" @click="handleReset">
-                <text class="btn-text secondary-text">重新验证</text>
-            </view>
+  <view class="page-root">
+    <!-- 顶部曜石墨黑金「合同验签」中枢卡 -->
+    <view class="hero-card">
+      <view class="hero-top">
+        <view class="hero-title-wrap">
+          <text class="hero-eyebrow">SIGNATURE VERIFICATION</text>
+          <text class="hero-title">合同真伪核验</text>
         </view>
+        <view class="quota-pill" v-if="remainingRequests !== null">
+          <text class="quota-pill-text">今日剩余 {{ remainingRequests }} 次</text>
+        </view>
+      </view>
+      <text class="hero-desc">上传已签署的 PDF 电子合同，在线核验文档 Hash 完整性、数字签名与 CA 权威证书链</text>
     </view>
+
+    <!-- ========== 态 1：上传待核验 ========== -->
+    <view v-if="!verificationResult">
+      <!-- 宣纸质感虚线上传卡 -->
+      <view
+        class="upload-card v2-pressable"
+        :class="{ 'upload-card--selected': selectedFileName }"
+        @click="chooseFile"
+      >
+        <view class="upload-ico-box" :class="{ 'upload-ico-box--selected': selectedFileName }">
+          <text class="fa upload-ico" :class="selectedFileName ? 'fa-file-pdf' : 'fa-cloud-arrow-up'"></text>
+        </view>
+        <text class="upload-title">{{ selectedFileName || '点击上传 PDF 电子合同' }}</text>
+        <text class="upload-desc" v-if="!selectedFileName">支持 50MB 以内的标准 PDF 签署文档</text>
+        <view v-else class="rechoose-pill">
+          <text class="rechoose-text">点击更换文件</text>
+        </view>
+      </view>
+
+      <!-- 三重权威核验能力 -->
+      <text class="group-label">三重权威核验能力</text>
+      <view class="feature-card">
+        <view class="feature-row">
+          <view class="feature-ico-box">
+            <text class="fa fa-file-shield feature-ico"></text>
+          </view>
+          <view class="feature-body">
+            <text class="f-title">文件完整性校验</text>
+            <text class="f-desc">核对 PDF 摘要 Hash 值，确认正文签署后未被篡改</text>
+          </view>
+        </view>
+        <view class="feature-row">
+          <view class="feature-ico-box">
+            <text class="fa fa-file-signature feature-ico"></text>
+          </view>
+          <view class="feature-body">
+            <text class="f-title">数字签名有效性</text>
+            <text class="f-desc">验证电子签名与印章加密数据是否真实有效</text>
+          </view>
+        </view>
+        <view class="feature-row feature-row--last">
+          <view class="feature-ico-box">
+            <text class="fa fa-shield-halved feature-ico"></text>
+          </view>
+          <view class="feature-body">
+            <text class="f-title">CA 证书信任链</text>
+            <text class="f-desc">校验证书颁发机构、有效期及可信时间戳</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ========== 态 2：核验结果展示 ========== -->
+    <view v-else>
+      <!-- 结果总览卡 -->
+      <view class="result-card">
+        <view class="result-ring" :class="statusClass">
+          <text class="fa result-ico" :class="[statusIconClass, statusIcoColorClass]"></text>
+        </view>
+        <text class="result-title">{{ verificationResult.verificationStatusText }}</text>
+        <text class="result-desc">{{ statusDescription }}</text>
+        <view class="result-meta">
+          <text class="result-meta-label">核验时间</text>
+          <text class="result-meta-val">{{ getCurrentTime() }}</text>
+        </view>
+      </view>
+
+      <!-- 核验明细 -->
+      <text class="group-label">核验明细</text>
+      <view class="detail-card">
+        <view class="detail-row">
+          <text class="d-label">文件完整性</text>
+          <view class="status-chip" :class="verificationResult.hashResult.status ? 'chip-ok' : 'chip-err'">
+            <text class="status-chip-text" :class="verificationResult.hashResult.status ? 'chip-text-ok' : 'chip-text-err'">
+              {{ verificationResult.hashResult.status ? '校验通过' : '校验失败' }}
+            </text>
+          </view>
+        </view>
+        <view class="detail-row">
+          <text class="d-label">数字签名</text>
+          <view class="status-chip" :class="verificationResult.signatureResult.status ? 'chip-ok' : 'chip-err'">
+            <text class="status-chip-text" :class="verificationResult.signatureResult.status ? 'chip-text-ok' : 'chip-text-err'">
+              {{ verificationResult.signatureResult.status ? '真实有效' : '签名无效' }}
+            </text>
+          </view>
+        </view>
+        <view class="detail-row detail-row--last">
+          <text class="d-label">CA 证书校验</text>
+          <view class="status-chip" :class="verificationResult.certificateResult.status ? 'chip-ok' : 'chip-err'">
+            <text class="status-chip-text" :class="verificationResult.certificateResult.status ? 'chip-text-ok' : 'chip-text-err'">
+              {{ verificationResult.certificateResult.status ? '证书有效' : '证书无效' }}
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 签署方清单 -->
+      <view v-if="verificationResult.signers && verificationResult.signers.length > 0">
+        <text class="group-label">签署主体（{{ verificationResult.signers.length }}）</text>
+        <view class="detail-card">
+          <view
+            v-for="(signer, index) in verificationResult.signers"
+            :key="index"
+            class="signer-row"
+            :class="{ 'signer-row--last': index === verificationResult.signers.length - 1 }"
+          >
+            <view class="signer-avatar">
+              <text class="signer-char">{{ signer.name ? signer.name.substring(0, 1) : '签' }}</text>
+            </view>
+            <view class="signer-body">
+              <view class="signer-name-row">
+                <text class="signer-name">{{ signer.name }}</text>
+                <view class="role-chip" v-if="signer.role">
+                  <text class="role-chip-text">{{ signer.role }}</text>
+                </view>
+              </view>
+              <text class="signer-time">签署时间：{{ formatSignTime(signer.signTime) }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 平台认证背书 -->
+      <view class="platform-auth" v-if="verificationResult.isPlatformSigned">
+        <text class="fa fa-shield-halved auth-ico"></text>
+        <text class="auth-text">{{ platformAuthText }}</text>
+      </view>
+    </view>
+
+    <view class="footer-spacer"></view>
+
+    <!-- 底部固定操作栏 -->
+    <view class="fixed-footer">
+      <view
+        v-if="!verificationResult"
+        class="action-btn action-btn--primary v2-pressable"
+        :class="{ 'action-btn--disabled': !selectedFilePath || loading }"
+        @click="handleVerify"
+      >
+        <text class="action-btn-text action-btn-text--primary">
+          {{ loading ? '正在核验中...' : '开始核验真伪' }}
+        </text>
+      </view>
+      <view v-else class="action-btn action-btn--secondary v2-pressable" @click="handleReset">
+        <text class="action-btn-text action-btn-text--secondary">重新上传核验</text>
+      </view>
+    </view>
+  </view>
 </template>
 
 <script>
@@ -188,639 +168,659 @@ import { verifyContract, getRemainingRequests, VerificationResult, VerificationS
 import { APP_PLATFORM_AUTH_TEXT } from '@/config/app.config';
 
 export default {
-    data() {
-        return {
-            // 品牌信息（从集中配置获取）
-            platformAuthText: APP_PLATFORM_AUTH_TEXT,
-            loading: false as boolean,
-            selectedFilePath: '' as string,
-            selectedFileName: '' as string,
-            remainingRequests: null as number | null,
-            verificationResult: null as VerificationResult | null,
-            avatarColors: ['#00C28A', '#1890FF', '#FAAD14', '#F56C6C', '#722ED1', '#13C2C2'] as string[]
-        }
+  data() {
+    return {
+      platformAuthText: APP_PLATFORM_AUTH_TEXT,
+      loading: false as boolean,
+      selectedFilePath: '' as string,
+      selectedFileName: '' as string,
+      remainingRequests: null as number | null,
+      verificationResult: null as VerificationResult | null
+    };
+  },
+  computed: {
+    statusClass(): string {
+      if (!this.verificationResult) return 'ring-warn';
+      switch (this.verificationResult.verificationStatus) {
+        case VerificationStatus.PASSED: return 'ring-ok';
+        case VerificationStatus.FAILED: return 'ring-err';
+        case VerificationStatus.NO_SIGNATURE: return 'ring-warn';
+        default: return 'ring-warn';
+      }
     },
-    computed: {
-        statusClass(): string {
-            if (!this.verificationResult) return '';
-            switch (this.verificationResult.verificationStatus) {
-                case VerificationStatus.PASSED: return 'is-success';
-                case VerificationStatus.FAILED: return 'is-error';
-                case VerificationStatus.NO_SIGNATURE: return 'is-warning';
-                default: return '';
-            }
-        },
-        statusIconClass(): string {
-            if (!this.verificationResult) return 'icon-clock';
-            switch (this.verificationResult.verificationStatus) {
-                case VerificationStatus.PASSED: return 'icon-check';
-                case VerificationStatus.FAILED: return 'icon-close';
-                case VerificationStatus.NO_SIGNATURE: return 'icon-alert-triangle';
-                default: return 'icon-clock';
-            }
-        },
-        statusDescription(): string {
-            if (!this.verificationResult) return '';
-            switch (this.verificationResult.verificationStatus) {
-                case VerificationStatus.PASSED: return '签名真实有效，文件未被篡改';
-                case VerificationStatus.FAILED: return '验证失败，签名无效或文件已损坏';
-                case VerificationStatus.NO_SIGNATURE: return '未检测到有效的数字签名';
-                default: return '正在验证中...';
-            }
-        }
+    statusIconClass(): string {
+      if (!this.verificationResult) return 'fa-clock';
+      switch (this.verificationResult.verificationStatus) {
+        case VerificationStatus.PASSED: return 'fa-check';
+        case VerificationStatus.FAILED: return 'fa-xmark';
+        case VerificationStatus.NO_SIGNATURE: return 'fa-circle-exclamation';
+        default: return 'fa-clock';
+      }
     },
-    onLoad() {
-        this.loadRemainingRequests();
+    statusIcoColorClass(): string {
+      if (!this.verificationResult) return 'ico-warn';
+      switch (this.verificationResult.verificationStatus) {
+        case VerificationStatus.PASSED: return 'ico-ok';
+        case VerificationStatus.FAILED: return 'ico-err';
+        case VerificationStatus.NO_SIGNATURE: return 'ico-warn';
+        default: return 'ico-warn';
+      }
     },
-    methods: {
-        async loadRemainingRequests() {
-            try {
-                const result = await getRemainingRequests();
-                console.log('[合同验证] 获取剩余次数成功:', result);
-                this.remainingRequests = result;
-            } catch (e: any) {
-                console.error('[合同验证] 获取剩余次数失败:', e.message || e);
-                // 获取失败时不显示剩余次数
-                this.remainingRequests = null;
-            }
-        },
-        
-        getAvatarColor(index: number): string {
-            return this.avatarColors[index % this.avatarColors.length];
-        },
-        
-        getCurrentTime(): string {
-            const date = new Date();
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            const hours = String(date.getHours()).padStart(2, '0');
-            const minutes = String(date.getMinutes()).padStart(2, '0');
-            return `${year}-${month}-${day} ${hours}:${minutes}`;
-        },
-        
-        formatSignTime(time: any): string {
-            if (!time) return '--';
-            try {
-                const date = new Date(time);
-                const year = date.getFullYear();
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const day = String(date.getDate()).padStart(2, '0');
-                const hours = String(date.getHours()).padStart(2, '0');
-                const minutes = String(date.getMinutes()).padStart(2, '0');
-                return `${year}-${month}-${day} ${hours}:${minutes}`;
-            } catch (e) {
-                return '--';
-            }
-        },
-        
-        chooseFile() {
-            // #ifdef APP-PLUS
-            uni.chooseFile({
-                count: 1,
-                type: 'file',
-                extension: ['.pdf'],
-                success: (res: UniApp.ChooseFileSuccessCallbackResult) => {
-                    if (res.tempFilePaths && res.tempFilePaths.length > 0) {
-                        this.selectedFilePath = res.tempFilePaths[0];
-                        this.selectedFileName = res.tempFiles[0].name || 'PDF文件';
-                    }
-                },
-                fail: () => {
-                    uni.showToast({ title: '选择文件失败', icon: 'none' });
-                }
-            });
-            // #endif
-            
-            // #ifdef H5
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.pdf,application/pdf';
-            input.onchange = (e: Event) => {
-                const target = e.target as HTMLInputElement;
-                if (target.files && target.files.length > 0) {
-                    const file = target.files[0];
-                    this.selectedFileName = file.name;
-                    this.selectedFilePath = URL.createObjectURL(file);
-                }
-            };
-            input.click();
-            // #endif
-        },
-        
-        async handleVerify() {
-            if (!this.selectedFilePath || this.loading) return;
-            
-            this.loading = true;
-            try {
-                this.verificationResult = await verifyContract(this.selectedFilePath);
-                this.loadRemainingRequests();
-            } catch (e: any) {
-                uni.showToast({ 
-                    title: e.message || '验证失败，请稍后重试', 
-                    icon: 'none' 
-                });
-            } finally {
-                this.loading = false;
-            }
-        },
-        
-        handleReset() {
-            this.verificationResult = null;
-            this.selectedFilePath = '';
-            this.selectedFileName = '';
-        }
+    statusDescription(): string {
+      if (!this.verificationResult) return '';
+      switch (this.verificationResult.verificationStatus) {
+        case VerificationStatus.PASSED: return '数字签名真实有效，合同全文未被篡改';
+        case VerificationStatus.FAILED: return '核验未通过，签名无效或文件内容已被修改';
+        case VerificationStatus.NO_SIGNATURE: return '未在该 PDF 文档中检测到有效的数字签名';
+        default: return '正在核验中...';
+      }
     }
-}
+  },
+  onLoad() {
+    this.loadRemainingRequests();
+  },
+  methods: {
+    async loadRemainingRequests() {
+      try {
+        const result = await getRemainingRequests();
+        this.remainingRequests = result;
+      } catch (e: any) {
+        console.error('[合同验证] 获取剩余次数失败:', e.message || e);
+        this.remainingRequests = null;
+      }
+    },
+
+    getCurrentTime(): string {
+      const date = new Date();
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day} ${hours}:${minutes}`;
+    },
+
+    formatSignTime(time: any): string {
+      if (!time) return '--';
+      try {
+        const date = new Date(time);
+        if (isNaN(date.getTime())) return '--';
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day} ${hours}:${minutes}`;
+      } catch (e) {
+        return '--';
+      }
+    },
+
+    chooseFile() {
+      // #ifdef MP-WEIXIN
+      wx.chooseMessageFile({
+        count: 1,
+        type: 'file',
+        extension: ['pdf'],
+        success: (res: any) => {
+          if (res.tempFiles && res.tempFiles.length > 0) {
+            this.selectedFilePath = res.tempFiles[0].path;
+            this.selectedFileName = res.tempFiles[0].name || 'PDF 合同文件';
+          }
+        },
+        fail: () => {
+          uni.showToast({ title: '已取消选择文件', icon: 'none' });
+        }
+      });
+      // #endif
+
+      // #ifdef APP-PLUS
+      uni.chooseFile({
+        count: 1,
+        type: 'file',
+        extension: ['.pdf'],
+        success: (res: UniApp.ChooseFileSuccessCallbackResult) => {
+          if (res.tempFilePaths && res.tempFilePaths.length > 0) {
+            this.selectedFilePath = res.tempFilePaths[0];
+            this.selectedFileName = res.tempFiles[0].name || 'PDF 文件';
+          }
+        },
+        fail: () => {
+          uni.showToast({ title: '选择文件失败', icon: 'none' });
+        }
+      });
+      // #endif
+
+      // #ifdef H5
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.pdf,application/pdf';
+      input.onchange = (e: Event) => {
+        const target = e.target as HTMLInputElement;
+        if (target.files && target.files.length > 0) {
+          const file = target.files[0];
+          this.selectedFileName = file.name;
+          this.selectedFilePath = URL.createObjectURL(file);
+        }
+      };
+      input.click();
+      // #endif
+    },
+
+    async handleVerify() {
+      if (!this.selectedFilePath || this.loading) return;
+
+      this.loading = true;
+      try {
+        this.verificationResult = await verifyContract(this.selectedFilePath);
+        this.loadRemainingRequests();
+      } catch (e: any) {
+        uni.showToast({
+          title: e.message || '核验失败，请稍后重试',
+          icon: 'none'
+        });
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    handleReset() {
+      this.verificationResult = null;
+      this.selectedFilePath = '';
+      this.selectedFileName = '';
+    }
+  }
+};
 </script>
 
 <style>
 @import url("../../static/styles/fontawesome.css");
 
-/* 字体图标基础类 */
-.icon {
-    font-family: 'Font Awesome 6 Free';
-    font-weight: 900;
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
 }
 
-/* 图标映射 */
-.icon-cloud-upload::before { content: "\f0ee"; }
-.icon-file-pdf::before { content: "\f1c1"; }
-.icon-file-check::before { content: "\f56c"; }
-.icon-signature::before { content: "\f5b7"; }
-.icon-certificate::before { content: "\f0a3"; }
-.icon-check::before { content: "\f00c"; }
-.icon-close::before { content: "\f00d"; }
-.icon-alert-triangle::before { content: "\f071"; }
-.icon-file::before { content: "\f15b"; }
-.icon-shield-check::before { content: "\f3ed"; }
-.icon-info-circle::before { content: "\f05a"; }
-
-/* 全局布局 */
-.page-container {
-    flex: 1;
-    background-color: #F5F7FA;
+.page-root {
+  display: flex;
+  min-height: 100vh;
+  background-color: #F4F3EF;
+  padding: 20rpx 28rpx 0;
+  box-sizing: border-box;
+  flex-direction: column;
 }
 
-.content-scroll {
-    flex: 1;
+/* 顶部黑金中枢卡 */
+.hero-card {
+  background-color: #141821;
+  border-radius: 30rpx;
+  padding: 28rpx 26rpx 24rpx;
+  margin-bottom: 24rpx;
 }
 
-.content-wrapper {
-    padding: 0;
+.hero-top {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
 }
 
-.safe-bottom {
-    height: 180rpx;
+.hero-title-wrap {
+  display: flex;
+  flex-direction: column;
 }
 
-/* 1. 页面标题区 */
-.page-header {
-    margin-bottom: 32rpx;
-    padding-left: 8rpx;
+.hero-eyebrow {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: #D8B878;
+  letter-spacing: 2rpx;
+  margin-bottom: 6rpx;
 }
 
-.header-title {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: #333333;
-    margin-bottom: 8rpx;
+.hero-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 46rpx;
 }
 
-.header-subtitle {
-    font-size: 26rpx;
-    color: #999999;
+.quota-pill {
+  display: flex;
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 22rpx;
+  background-color: rgba(216, 184, 120, 0.16);
+  align-items: center;
+  justify-content: center;
 }
 
-/* 2. 上传卡片 (精致虚线风格) */
+.quota-pill-text {
+  font-size: 21rpx;
+  font-weight: 600;
+  color: #D8B878;
+}
+
+.hero-desc {
+  font-size: 23rpx;
+  color: rgba(255, 255, 255, 0.64);
+  line-height: 36rpx;
+}
+
+/* 宣纸虚线上传卡 */
 .upload-card {
-    background-color: #FFFFFF;
-    border-radius: 16rpx;
-    padding: 40rpx;
-    margin-bottom: 24rpx;
-    border: 2rpx dashed #E0E0E0;
-    position: relative;
-    overflow: hidden;
-    transition: all 0.3s;
+  display: flex;
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 2rpx;
+  border-style: dashed;
+  border-color: #D8D4C9;
+  padding: 52rpx 32rpx;
+  margin-bottom: 28rpx;
+  align-items: center;
+  justify-content: center;
 }
 
-.upload-card.file-selected {
-    border-color: #00C28A;
-    background-color: rgba(0, 194, 138, 0.02);
+.upload-card--selected {
+  border-style: solid;
+  border-color: #D8B878;
+  background-color: #FCFBF7;
 }
 
-.upload-inner {
-    align-items: center;
-    justify-content: center;
+.upload-ico-box {
+  display: flex;
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50rpx;
+  background-color: #F4F3EF;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
 }
 
-.upload-icon-box {
-    width: 100rpx;
-    height: 100rpx;
-    background-color: #F7F8FA;
-    border-radius: 50rpx;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 24rpx;
+.upload-ico-box--selected {
+  background-color: #F6EFE0;
 }
 
-.file-selected .upload-icon-box {
-    background-color: rgba(0, 194, 138, 0.1);
-}
-
-.upload-icon-box .icon {
-    font-size: 44rpx;
-    color: #909399;
-}
-
-.file-selected .upload-icon-box .icon {
-    color: #00C28A;
-}
-
-.upload-text-area {
-    align-items: center;
+.upload-ico {
+  font-size: 40rpx;
+  color: #9A7836;
 }
 
 .upload-title {
-    font-size: 32rpx;
-    font-weight: 600;
-    color: #333333;
-    margin-bottom: 8rpx;
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #141821;
+  text-align: center;
+  margin-bottom: 10rpx;
+  word-break: break-all;
 }
 
 .upload-desc {
-    font-size: 24rpx;
-    color: #999999;
+  font-size: 23rpx;
+  color: #8E939E;
 }
 
-.upload-desc.active {
-    color: #00C28A;
+.rechoose-pill {
+  display: flex;
+  margin-top: 8rpx;
+  height: 48rpx;
+  padding: 0 22rpx;
+  border-radius: 24rpx;
+  background-color: #F4F3EF;
+  align-items: center;
+  justify-content: center;
 }
 
-.upload-bar {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 6rpx;
-    background: linear-gradient(90deg, transparent, #00C28A, transparent);
-    opacity: 0;
+.rechoose-text {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #5C616B;
 }
 
-.file-selected .upload-bar {
-    opacity: 0.5;
+.group-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #5C616B;
+  margin-left: 6rpx;
+  margin-bottom: 14rpx;
 }
 
-/* 3. 验证内容列表 */
-.section-container {
-    background-color: #FFFFFF;
-    border-radius: 16rpx;
-    padding: 32rpx;
-    margin-bottom: 20rpx;
-    box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.03);
-}
-
-.section-header-group {
-    margin-bottom: 28rpx;
-    padding-left: 8rpx;
-}
-
-.section-head {
-    font-size: 32rpx;
-    font-weight: 700;
-    color: #333333;
-    margin-bottom: 8rpx;
-}
-
-.section-desc {
-    font-size: 24rpx;
-    color: #999999;
-}
-
-.feature-list {
-    gap: 32rpx;
+/* 三重验证能力卡 */
+.feature-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 0 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .feature-row {
-    flex-direction: row;
-    align-items: flex-start;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 26rpx 0;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #F2F1EC;
 }
 
-.feature-icon {
-    width: 80rpx;
-    height: 80rpx;
-    border-radius: 20rpx;
-    align-items: center;
-    justify-content: center;
-    margin-right: 24rpx;
-    flex-shrink: 0;
+.feature-row--last {
+  border-bottom-width: 0;
 }
 
-.feature-icon.blue { background-color: #E6F7FF; }
-.feature-icon.green { background-color: #E6FFFB; }
-.feature-icon.orange { background-color: #FFF7E6; }
+.feature-ico-box {
+  display: flex;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 18rpx;
+  background-color: #F6EFE0;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
 
-.feature-icon.blue .icon { color: #1890FF; font-size: 32rpx; }
-.feature-icon.green .icon { color: #00C28A; font-size: 32rpx; }
-.feature-icon.orange .icon { color: #FAAD14; font-size: 32rpx; }
+.feature-ico {
+  font-size: 28rpx;
+  color: #9A7836;
+}
 
-.feature-text {
-    flex: 1;
-    justify-content: center;
+.feature-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .f-title {
-    font-size: 28rpx;
-    font-weight: 600;
-    color: #333333;
-    margin-bottom: 6rpx;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 6rpx;
 }
 
 .f-desc {
-    font-size: 24rpx;
-    color: #999999;
+  font-size: 22rpx;
+  color: #8E939E;
+  line-height: 32rpx;
 }
 
-/* 剩余次数 */
-.quota-info {
-    flex-direction: row;
-    justify-content: center;
-    margin-top: 24rpx;
+/* 结果总览卡 */
+.result-card {
+  display: flex;
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 40rpx 28rpx 26rpx;
+  margin-bottom: 26rpx;
+  align-items: center;
 }
 
-.quota-label {
-    font-size: 24rpx;
-    color: #999999;
+.result-ring {
+  display: flex;
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 54rpx;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
 }
 
-.quota-val {
-    font-size: 24rpx;
-    color: #00C28A;
-    font-weight: 600;
+.ring-ok { background-color: #EAF5F1; }
+.ring-err { background-color: #FCEEEE; }
+.ring-warn { background-color: #FBF4EB; }
+
+.result-ico {
+  font-size: 46rpx;
 }
 
-/* 4. 结果总览卡片 */
-.result-summary-card {
-    background-color: #FFFFFF;
-    border-radius: 16rpx;
-    padding: 40rpx;
-    align-items: center;
-    margin-bottom: 20rpx;
-    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
+.ico-ok { color: #2E7D6B; }
+.ico-err { color: #B83B3B; }
+.ico-warn { color: #B8742A; }
+
+.result-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 8rpx;
 }
 
-.status-badge {
-    width: 100rpx;
-    height: 100rpx;
-    border-radius: 50rpx;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 24rpx;
+.result-desc {
+  font-size: 24rpx;
+  color: #6B707B;
+  text-align: center;
+  margin-bottom: 24rpx;
 }
 
-.status-badge.is-success { background-color: rgba(0, 194, 138, 0.1); }
-.status-badge.is-error { background-color: rgba(245, 108, 108, 0.1); }
-.status-badge.is-warning { background-color: rgba(250, 173, 20, 0.1); }
-
-.status-badge .icon { font-size: 48rpx; }
-.is-success .icon { color: #00C28A; }
-.is-error .icon { color: #F56C6C; }
-.is-warning .icon { color: #FAAD14; }
-
-.summary-title {
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #333333;
-    margin-bottom: 12rpx;
+.result-meta {
+  display: flex;
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20rpx;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #F2F1EC;
 }
 
-.summary-desc {
-    font-size: 26rpx;
-    color: #666666;
-    text-align: center;
-    margin-bottom: 32rpx;
+.result-meta-label {
+  font-size: 23rpx;
+  color: #8E939E;
 }
 
-.summary-divider {
-    width: 100%;
-    height: 1rpx;
-    background-color: #F5F7FA;
-    margin-bottom: 24rpx;
+.result-meta-val {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #141821;
 }
 
-.verify-meta {
-    flex-direction: row;
-    align-items: center;
+/* 明细卡 */
+.detail-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 0 24rpx;
+  margin-bottom: 26rpx;
 }
 
-.meta-label {
-    font-size: 24rpx;
-    color: #999999;
-    margin-right: 12rpx;
+.detail-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 0;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #F2F1EC;
 }
 
-.meta-val {
-    font-size: 24rpx;
-    color: #666666;
-}
-
-/* 详情列表 */
-.detail-list {
-    gap: 20rpx;
-}
-
-.detail-item {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 20rpx 0;
-    border-bottom: 1rpx solid #F9FAFC;
-}
-
-.detail-item:last-child {
-    border-bottom: none;
-}
-
-.d-left {
-    flex-direction: row;
-    align-items: center;
-}
-
-.d-icon {
-    font-size: 32rpx;
-    color: #909399;
-    margin-right: 16rpx;
+.detail-row--last {
+  border-bottom-width: 0;
 }
 
 .d-label {
-    font-size: 28rpx;
-    color: #333333;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #141821;
 }
 
-.status-tag {
-    font-size: 24rpx;
-    padding: 4rpx 16rpx;
-    border-radius: 8rpx;
-    font-weight: 500;
+.status-chip {
+  display: flex;
+  height: 40rpx;
+  padding: 0 16rpx;
+  border-radius: 20rpx;
+  align-items: center;
+  justify-content: center;
 }
 
-.tag-success {
-    color: #00C28A;
-    background-color: rgba(0, 194, 138, 0.1);
+.chip-ok { background-color: #EAF5F1; }
+.chip-err { background-color: #FCEEEE; }
+
+.status-chip-text {
+  font-size: 21rpx;
+  font-weight: 600;
 }
 
-.tag-error {
-    color: #F56C6C;
-    background-color: rgba(245, 108, 108, 0.1);
-}
+.chip-text-ok { color: #2E7D6B; }
+.chip-text-err { color: #B83B3B; }
 
 /* 签署方 */
-.section-head-row {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 24rpx;
+.signer-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #F2F1EC;
 }
 
-.head-badge {
-    background-color: #F5F7FA;
-    font-size: 22rpx;
-    color: #606266;
-    padding: 2rpx 12rpx;
-    border-radius: 20rpx;
-    margin-left: 12rpx;
-}
-
-.signer-list {
-    gap: 20rpx;
-}
-
-.signer-block {
-    background-color: #F9FAFC;
-    border-radius: 16rpx;
-    padding: 24rpx;
-}
-
-.signer-header {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 16rpx;
+.signer-row--last {
+  border-bottom-width: 0;
 }
 
 .signer-avatar {
-    width: 72rpx;
-    height: 72rpx;
-    border-radius: 36rpx;
-    align-items: center;
-    justify-content: center;
-    margin-right: 20rpx;
+  display: flex;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 20rpx;
+  background-color: #F6EFE0;
+  align-items: center;
+  justify-content: center;
+  margin-right: 18rpx;
+  flex-shrink: 0;
 }
 
-.avatar-text {
-    font-size: 28rpx;
-    color: #FFFFFF;
-    font-weight: 600;
+.signer-char {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #9A7836;
 }
 
-.signer-basic {
-    flex: 1;
+.signer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.signer-name-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 6rpx;
 }
 
 .signer-name {
-    font-size: 28rpx;
-    font-weight: 600;
-    color: #333333;
-    margin-bottom: 4rpx;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-right: 10rpx;
 }
 
-.role-pill {
-    align-self: flex-start;
-    background-color: #FFFFFF;
-    padding: 2rpx 10rpx;
-    border-radius: 8rpx;
-    border: 1rpx solid #EBEEF5;
+.role-chip {
+  display: flex;
+  height: 34rpx;
+  padding: 0 12rpx;
+  border-radius: 10rpx;
+  background-color: #F4F3EF;
+  align-items: center;
+  justify-content: center;
 }
 
-.role-text {
-    font-size: 20rpx;
-    color: #606266;
+.role-chip-text {
+  font-size: 19rpx;
+  font-weight: 600;
+  color: #5C616B;
 }
 
-.signer-meta {
-    flex-direction: row;
-    justify-content: space-between;
+.signer-time {
+  font-size: 22rpx;
+  color: #8E939E;
 }
 
-.meta-key {
-    font-size: 24rpx;
-    color: #999999;
-}
-
-.meta-value {
-    font-size: 24rpx;
-    color: #666666;
-}
-
-/* 平台认证 */
 .platform-auth {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    margin-top: 32rpx;
-    opacity: 0.8;
+  display: flex;
+  background-color: #EAF5F1;
+  border-radius: 20rpx;
+  padding: 20rpx 24rpx;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24rpx;
 }
 
-.auth-icon {
-    font-size: 28rpx;
-    color: #00C28A;
-    margin-right: 10rpx;
+.auth-ico {
+  font-size: 24rpx;
+  color: #2E7D6B;
+  margin-right: 10rpx;
 }
 
 .auth-text {
-    font-size: 24rpx;
-    color: #606266;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #2E7D6B;
 }
 
-/* 底部按钮 */
+.footer-spacer {
+  height: calc(156rpx + env(safe-area-inset-bottom));
+}
+
+/* 底部固定操作栏 */
 .fixed-footer {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: #FFFFFF;
-    padding: 16rpx 24rpx;
-    padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
-    box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.05);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #E7E4DC;
+  padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+  z-index: 90;
 }
 
-.action-button {
-    height: 88rpx;
-    border-radius: 16rpx;
-    align-items: center;
-    justify-content: center;
+.action-btn {
+  display: flex;
+  height: 90rpx;
+  border-radius: 45rpx;
+  align-items: center;
+  justify-content: center;
 }
 
-.action-button.primary {
-    background-color: #00C28A;
-    box-shadow: 0 8rpx 20rpx rgba(0, 194, 138, 0.25);
+.action-btn--primary {
+  background-color: #141821;
 }
 
-.action-button.disabled {
-    background-color: #A0CFBE;
-    box-shadow: none;
+.action-btn--disabled {
+  background-color: #C9C7BF;
 }
 
-.action-button.secondary {
-    background-color: #F5F7FA;
-    border: 1rpx solid #DCDFE6;
+.action-btn--secondary {
+  background-color: #FFFFFF;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #E5E2D9;
 }
 
-.btn-text {
-    font-size: 30rpx;
-    font-weight: 600;
-    color: #FFFFFF;
+.action-btn-text {
+  font-size: 28rpx;
+  font-weight: 700;
 }
 
-.secondary-text {
-    color: #606266;
+.action-btn-text--primary {
+  color: #D8B878;
+}
+
+.action-btn-text--secondary {
+  color: #141821;
 }
 </style>

@@ -743,1149 +743,617 @@ export default {
 </script>
 
 <template>
-	<view class="seal-list-container">
-		<!-- 固定头部（入口已区分：个人中心→个人印章，企业印章→enterprise/seals） -->
-		<view class="fixed-header">
-			<!-- 状态筛选器 -->
-			<view class="status-filter">
-				<view 
-					class="filter-item" 
-					:class="{ active: statusFilter === null }"
-					@click="filterByStatus(null)"
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金个人印章总览卡 -->
+		<view class="hero-wrap">
+			<view class="seal-hero">
+				<view class="hero-left">
+					<text class="hero-eyebrow">个人签章管理</text>
+					<view class="hero-count-row">
+						<text class="hero-count-num">{{ personalSealList ? personalSealList.length : 0 }}</text>
+						<text class="hero-count-unit">枚个人印章</text>
+					</view>
+				</view>
+				<view
+					class="hero-add-btn v2-pressable"
+					:class="{ 'hero-add-btn--disabled': isPersonalSealLimitReached }"
+					@click="createPersonalSeal"
 				>
-					<text class="filter-text">全部</text>
-				</view>
-				<view 
-					class="filter-item" 
-					:class="{ active: statusFilter === 0 }"
-					@click="filterByStatus(0)"
-				>
-					<text class="filter-text">启用</text>
-					<view class="filter-dot status-active"></view>
-				</view>
-				<view 
-					class="filter-item" 
-					:class="{ active: statusFilter === 1 }"
-					@click="filterByStatus(1)"
-				>
-					<text class="filter-text">停用</text>
-					<view class="filter-dot status-disabled"></view>
-				</view>
-				<view 
-					class="filter-item" 
-					:class="{ active: statusFilter === 2 }"
-					@click="filterByStatus(2)"
-				>
-					<text class="filter-text">已作废</text>
-					<view class="filter-dot status-revoked"></view>
-				</view>
-		</view>
-	</view>
-	
-	<!-- 可滚动区域：个人印章列表 -->
-	<scroll-view
-		class="tab-content personal-content"
-		scroll-y
-		@scrolltolower="loadMore"
-		lower-threshold="50"
-		refresher-enabled="true"
-		:refresher-triggered="isRefreshing"
-		@refresherrefresh="handleRefresherRefresh"
-	>
-		<!-- 个人印章列表为空时显示 -->
-		<view class="empty-state" v-if="!loading && (!personalSealList || personalSealList.length === 0)">
-			<image class="empty-image" src="/static/images/empty-signature.png"></image>
-			<text class="empty-text">暂无个人印章</text>
-			<text class="empty-desc">创建个人印章，用于合同签署</text>
-		</view>
-		
-		<!-- 个人印章列表 -->
-		<view class="seal-list" v-else>
-			<view 
-				class="seal-item" 
-				v-for="item in personalSealList" 
-				:key="item.id"
-				:class="{ disabled: item.status !== 0 }"
-				@click="viewSealDetail(item)">
-				<view class="seal-image-wrapper">
-					<image class="seal-image" :src="getSealImageUrl(item)" mode="aspectFit"></image>
-					<!-- 禁用状态下隐藏右上角的状态标签 -->
-					<view class="status-badge" :class="getStatusClass(item.status)" v-if="item.status !== 0 && item.status !== 1">
-						<text class="status-text">{{ getStatusName(item.status) }}</text>
-					</view>
-					<!-- 🆕 底部禁用封条 -->
-					<view class="disabled-strip" v-if="item.status === 1">
-						<text class="disabled-strip-text">已禁用</text>
-					</view>
-				</view>
-				<view class="seal-info">
-					<view class="seal-name-row">
-						<text class="seal-name">{{ item.name }}</text>
-					</view>
-					<view class="seal-type-tag">
-						<text class="seal-type-text">{{ getSealTypeName(item.type) }}</text>
-					</view>
-					<text class="seal-time">创建时间: {{ formatDate(item.createTime) }}</text>
-				</view>
-				<view class="seal-actions">
-					<view class="action-delete" @click.stop="deleteSealItem(item)">
-						<text class="fa fa-trash action-icon"></text>
-					</view>
+					<text class="fa fa-plus hero-add-ico"></text>
+					<text class="hero-add-text">新增印章</text>
 				</view>
 			</view>
-			
-			<!-- 加载更多/没有更多了 -->
-			<view class="load-more-container" v-if="personalSealList.length > 0">
-				<text class="load-more-text" v-if="personalListPage.loading">加载中...</text>
-				<text class="load-more-text" v-else-if="isPersonalSealFinished">没有更多了</text>
-			</view>
-		</view>
-		
-		<!-- 悬浮按钮 -->
-		<view 
-			class="float-btn" 
-			:class="{ disabled: isPersonalSealLimitReached }"
-			@click="createPersonalSeal"
-		>
-			<text class="float-btn-icon icon icon-plus"></text>
-		</view>
-	</scroll-view>
 
-	<!-- 印章详情弹窗 -->
-	<view class="modal-overlay" v-if="showDetailModal" @click="closeDetailModal">
-		<view class="seal-detail-modal" @click.stop="">
-			<view class="modal-header">
-				<text class="modal-title">印章详情</text>
-				<view class="modal-close" @click="closeDetailModal">
-					<text class="close-icon icon icon-close"></text>
+			<!-- 暖瓷通透状态筛选胶囊 -->
+			<view class="filter-row">
+				<view class="filter-pill" :class="{ 'filter-pill--active': statusFilter === null }" @click="filterByStatus(null)">
+					<text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === null }">全部</text>
+				</view>
+				<view class="filter-pill" :class="{ 'filter-pill--active': statusFilter === 0 }" @click="filterByStatus(0)">
+					<text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 0 }">启用</text>
+				</view>
+				<view class="filter-pill" :class="{ 'filter-pill--active': statusFilter === 1 }" @click="filterByStatus(1)">
+					<text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 1 }">停用</text>
+				</view>
+				<view class="filter-pill" :class="{ 'filter-pill--active': statusFilter === 2 }" @click="filterByStatus(2)">
+					<text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 2 }">已作废</text>
 				</view>
 			</view>
-			<view class="modal-body" v-if="selectedSeal">
-				<view class="detail-image-container">
-					<image class="detail-seal-image" :src="getSealImageUrl(selectedSeal)" mode="aspectFit"></image>
-					<view class="status-badge" :class="getStatusClass(selectedSeal.status)">
-						<text class="status-text">{{ getStatusName(selectedSeal.status) }}</text>
+		</view>
+
+		<!-- 印章列表 -->
+		<scroll-view
+			class="list-scroll"
+			scroll-y="true"
+			:show-scrollbar="false"
+			:enhanced="true"
+			@scrolltolower="loadMore"
+			lower-threshold="50"
+			refresher-enabled="true"
+			:refresher-triggered="isRefreshing"
+			@refresherrefresh="handleRefresherRefresh"
+			refresher-background="#F4F3EF"
+		>
+			<view class="list-wrap">
+				<!-- 空状态 -->
+				<view class="empty-box" v-if="!loading && (!personalSealList || personalSealList.length === 0)">
+					<view class="empty-ring">
+						<text class="fa fa-stamp empty-fa"></text>
+					</view>
+					<text class="empty-title">暂无个人印章</text>
+					<text class="empty-desc">创建专属手写签名或个人印章，用于快速签署合同</text>
+					<view
+						class="empty-cta v2-pressable"
+						:class="{ 'hero-add-btn--disabled': isPersonalSealLimitReached }"
+						@click="createPersonalSeal"
+					>
+						<text class="empty-cta-text">立即创建印章</text>
 					</view>
 				</view>
-				<view class="detail-info">
-					<view class="detail-info-row">
-						<text class="detail-label">印章名称</text>
-						<text class="detail-value">{{ selectedSeal.name }}</text>
-					</view>
-					<view class="detail-info-row">
-						<text class="detail-label">印章类型</text>
-						<text class="detail-value">{{ getSealTypeName(selectedSeal.type) }}</text>
-					</view>
-					<view class="detail-info-row">
-						<text class="detail-label">创建时间</text>
-						<text class="detail-value">{{ formatDate(selectedSeal.createTime) }}</text>
-					</view>
-					<view class="detail-info-row">
-						<text class="detail-label">状态</text>
-						<view class="detail-status-value" :class="getStatusClass(selectedSeal.status)">
-							<view class="status-dot"></view>
-							<text>{{ getStatusName(selectedSeal.status) }}</text>
+
+				<!-- 印章卡片列表 -->
+				<view v-else>
+					<view
+						class="seal-card"
+						v-for="item in personalSealList"
+						:key="item.id"
+						:class="{ 'seal-card--disabled': item.status !== 0 }"
+						hover-class="seal-card-hover"
+						@click="viewSealDetail(item)"
+					>
+						<view class="seal-thumb-box">
+							<image class="seal-thumb-img" :src="getSealImageUrl(item)" mode="aspectFit"></image>
+							<view class="disabled-strip" v-if="item.status === 1">
+								<text class="disabled-strip-text">已停用</text>
+							</view>
+							<view class="disabled-strip disabled-strip--revoked" v-else-if="item.status === 2">
+								<text class="disabled-strip-text">已作废</text>
+							</view>
+						</view>
+
+						<view class="seal-body">
+							<view class="seal-name-row">
+								<text class="seal-name">{{ item.name }}</text>
+							</view>
+							<view class="seal-tags-row">
+								<view class="type-pill">
+									<text class="type-pill-text">{{ getSealTypeName(item.type) }}</text>
+								</view>
+								<view class="status-pill" :class="item.status === 0 ? 'status-pill--ok' : (item.status === 1 ? 'status-pill--warn' : 'status-pill--danger')">
+									<text class="status-pill-text" :class="item.status === 0 ? 'status-text--ok' : (item.status === 1 ? 'status-text--warn' : 'status-text--danger')">{{ getStatusName(item.status) }}</text>
+								</view>
+							</view>
+							<text class="seal-time">创建于 {{ formatDate(item.createTime) }}</text>
+						</view>
+
+						<view class="seal-del-btn v2-pressable" @click.stop="deleteSealItem(item)">
+							<text class="fa fa-trash seal-del-ico"></text>
 						</view>
 					</view>
+
+					<view class="load-more-box" v-if="personalSealList.length > 0">
+						<text class="load-more-text" v-if="personalListPage.loading">加载中...</text>
+						<text class="load-more-text" v-else-if="isPersonalSealFinished">已展示全部个人印章</text>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+
+		<!-- 印章详情暖瓷黑金贴底抽屉 -->
+		<view class="sheet-root" v-if="showDetailModal && selectedSeal">
+			<view class="sheet-mask" @click="closeDetailModal"></view>
+			<view class="sheet-panel" @click.stop>
+				<view class="sheet-handle-bar">
+					<view class="sheet-handle"></view>
+				</view>
+				<view class="sheet-header">
+					<view class="sheet-title-wrap">
+						<text class="sheet-title">{{ selectedSeal.name }}</text>
+						<text class="sheet-subtitle">{{ getSealTypeName(selectedSeal.type) }} · {{ getStatusName(selectedSeal.status) }}</text>
+					</view>
+					<view class="sheet-close" @click="closeDetailModal">
+						<text class="fa fa-times sheet-close-ico"></text>
+					</view>
+				</view>
+
+				<view class="detail-preview-box">
+					<image class="detail-preview-img" :src="getSealImageUrl(selectedSeal)" mode="aspectFit"></image>
+				</view>
+
+				<view class="detail-card">
+					<view class="detail-row">
+						<text class="detail-label">印章名称</text>
+						<text class="detail-val">{{ selectedSeal.name }}</text>
+					</view>
+					<view class="detail-row">
+						<text class="detail-label">印章类型</text>
+						<text class="detail-val">{{ getSealTypeName(selectedSeal.type) }}</text>
+					</view>
+					<view class="detail-row">
+						<text class="detail-label">当前状态</text>
+						<text class="detail-val" :class="selectedSeal.status === 0 ? 'detail-val--ok' : 'detail-val--muted'">{{ getStatusName(selectedSeal.status) }}</text>
+					</view>
+					<view class="detail-row detail-row--last">
+						<text class="detail-label">创建时间</text>
+						<text class="detail-val">{{ formatDate(selectedSeal.createTime) }}</text>
+					</view>
 				</view>
 			</view>
 		</view>
 	</view>
-</view>
 </template>
 
 <style>
-/* 页面全局布局：flex列，让内容填满屏幕 */
-page {
-	width: 100%;
-	height: 100%;
-	display: flex;
-	flex-direction: column;
-	overflow: hidden; /* 防止页面级别滚动 */
-}
-
-/* 印章列表容器：整个页面的根元素 */
-.seal-list-container {
-	width: 100%;
-	flex: 1; /* 占据page剩余空间 */
-	background-color: #F7F9FC;
-	display: flex;
-	flex-direction: column;
-}
-
-/* 固定头部区域（状态筛选器） */
-.fixed-header {
-	/* 固定大小，不收缩也不放大 */
-	flex-shrink: 0;
-	background-color: #FFFFFF;
-	border-bottom-width: 1rpx;
-	border-bottom-color: #EBEEF5;
-	z-index: 100;
-	padding-top: 20rpx;
-}
-
-/* 状态筛选器 */
-.status-filter {
-	height: 88rpx;
-	background-color: #FFFFFF;
-	flex-direction: row;
-	align-items: center;
-	padding: 0 30rpx;
-	border-bottom-width: 1rpx;
-	border-bottom-color: #EBEEF5;
-}
-
-.filter-item {
-	flex-direction: row;
-	align-items: center;
-	padding: 12rpx 24rpx;
-	margin-right: 16rpx;
-	border-radius: 20rpx;
-	background-color: #F5F7FA;
-	transition: all 0.3s;
-}
-
-.filter-item.active {
-	background-color: #E6F7FF;
-	border: 1rpx solid #1890FF;
-}
-
-.filter-text {
-	font-size: 26rpx;
-	color: #606266;
-	margin-right: 8rpx;
-}
-
-.filter-item.active .filter-text {
-	color: #1890FF;
-	font-weight: 500;
-}
-
-.filter-dot {
-	width: 16rpx;
-	height: 16rpx;
-	border-radius: 50%;
-}
-
-.filter-dot.status-active {
-	background-color: #00C28A;
-}
-
-.filter-dot.status-disabled {
-	background-color: #909399;
-}
-
-.filter-dot.status-revoked {
-	background-color: #F56C6C;
-}
-
-/* Tab内容区 - 占据剩余空间 */
-.tab-content {
-	flex: 1;
-	/* 确保可以滚动 */
-	overflow-y: auto;
-	/* 修复iOS上滚动条到底部无法再拉动的问题 */
-	-webkit-overflow-scrolling: touch;
-}
-
-/* 个人印章内容区 */
-.personal-content {
-	/* 继承 tab-content 的样式即可 */
-}
-
-/* 企业印章内容区 */
-.enterprise-content {
-	/* 继承 tab-content 的样式即可 */
-}
-
-/* 页面头部 */
-.page-header {
-	height: 88rpx;
-	background-color: #FFFFFF;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 0 30rpx;
-	border-bottom-width: 1rpx;
-	border-bottom-color: #EBEEF5;
-}
-
-.title-text {
-	font-size: 36rpx;
-	color: #303133;
-	font-weight: 600;
-}
-
-.create-btn {
-	height: 60rpx;
-	background-color: #F0F7FF;
-	border-radius: 12rpx;
-	padding: 0 20rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.btn-text {
-	font-size: 26rpx;
-	color: #1890FF;
-}
-
-/* 印章列表 */
-.seal-list {
-	padding: 30rpx;
-	/* 底部留出足够空间给悬浮按钮和“没有更多”提示 */
-	padding-bottom: 220rpx;
-}
-
-/* 空状态 */
-.empty-state {
-	flex: 1;
-	align-items: center;
-	justify-content: center;
-	padding: 120rpx 0;
-}
-
-.empty-image {
-	width: 200rpx;
-	height: 200rpx;
-	margin-bottom: 30rpx;
-}
-
-.empty-text {
-	font-size: 32rpx;
-	color: #909399;
-	font-weight: 600;
-	margin-bottom: 16rpx;
-}
-
-.empty-desc {
-	font-size: 28rpx;
-	color: #C0C4CC;
-	margin-bottom: 40rpx;
-}
-
-.empty-btn {
-	height: 80rpx;
-	width: 300rpx;
-	background-color: #00C28A;
-	border-radius: 12rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.empty-btn-text {
-	font-size: 28rpx;
-	color: #FFFFFF;
-	font-weight: 500;
-}
-
-/* 印章列表项 - 简约设计 */
-.seal-item {
-	background-color: #FFFFFF;
-	border-radius: 12rpx;
-	padding: 24rpx;
-	margin-bottom: 20rpx;
-	flex-direction: row;
-	align-items: center;
-	box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.02);
-	position: relative; /* 支持水印定位 */
-}
-
-.seal-info {
-	flex: 1;
-	margin-left: 24rpx;
-	justify-content: center;
-}
-
-.seal-item.disabled {
-	/* 保持白色背景，仅弱化文字颜色 */
-	background-color: #FFFFFF !important;
-	border: 1rpx solid #F2F3F5;
-}
-
-.seal-item.disabled .seal-name,
-.seal-item.disabled .seal-type-text,
-.seal-item.disabled .seal-time {
-	color: #999999 !important;
-}
-
-.seal-item.disabled .seal-image {
-	filter: grayscale(100%);
-	opacity: 0.8;
-}
-
-/* 禁用封条样式 */
-.disabled-strip {
-	position: absolute;
-	bottom: 0;
-	left: 0;
-	right: 0;
-	height: 36rpx;
-	background-color: rgba(0, 0, 0, 0.6);
-	border-bottom-left-radius: 8rpx;
-	border-bottom-right-radius: 8rpx;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	z-index: 10;
-}
-
-.disabled-strip-text {
-	font-size: 20rpx;
-	color: #FFFFFF;
-	font-weight: 500;
-	letter-spacing: 1rpx;
-}
-
-.seal-image-wrapper {
-	position: relative;
-	width: 100rpx;
-	height: 100rpx;
-	flex-shrink: 0;
-	/* 确保水印不会溢出 */
-	overflow: hidden; 
-}
-
-.seal-image {
-	width: 100rpx;
-	height: 100rpx;
-	border-radius: 8rpx;
-	background-color: #F5F7FA;
-}
-
-/* 状态标签 */
-.status-badge {
-	position: absolute;
-	bottom: -6rpx;
-	right: -6rpx;
-	padding: 3rpx 10rpx;
-	border-radius: 10rpx;
-	border: 2rpx solid #FFFFFF;
-	box-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.1);
-}
-
-.status-text {
-	font-size: 20rpx;
-	font-weight: 500;
-	color: #FFFFFF;
-}
-
-/* 启用状态 - 绿色 */
-.status-badge.status-active {
-	background-color: #00C28A;
-}
-
-/* 停用状态 - 灰色 */
-.status-badge.status-disabled {
-	background-color: #909399;
-}
-
-/* 已作废状态 - 红色 */
-.status-badge.status-revoked {
-	background-color: #F56C6C;
-}
-
-.seal-details {
-	margin-left: 20rpx;
-	flex: 1;
-}
-
-.seal-name-row {
-	flex-direction: row;
-	align-items: center;
-	margin-bottom: 8rpx;
-}
-
-.seal-name {
-	font-size: 30rpx;
-	color: #303133;
-	font-weight: 600;
-	margin-right: 10rpx;
-}
-
-/* 优化后的印章类型标签 */
-.seal-type-tag {
-	align-self: flex-start;
-	background-color: #E8FFEA;
-	border: 1rpx solid #00C28A;
-	padding: 2rpx 12rpx;
-	border-radius: 8rpx;
-	margin-bottom: 8rpx;
-	opacity: 0.9;
-}
-
-.seal-type-text {
-	font-size: 22rpx;
-	color: #00C28A;
-	font-weight: 500;
-}
-
-/* 禁用状态下，标签变灰 */
-.seal-item.disabled .seal-type-tag {
-	background-color: #F5F7FA !important;
-	border-color: #E4E7ED !important;
-}
-
-.seal-time {
-	font-size: 24rpx;
-	color: #909399;
-	margin-top: 4rpx;
-}
-
-.seal-actions {
-	flex-direction: row;
-	align-items: center;
-	margin-left: 16rpx;
-}
-
-.action-delete {
-	width: 60rpx;
-	height: 60rpx;
-	border-radius: 50%;
-	align-items: center;
-	justify-content: center;
-	background-color: #FFF0F0;
-	transition: all 0.2s;
-}
-
-.action-delete:active {
-	background-color: #FFE5E5;
-}
-
-.action-icon {
-	font-family: 'Font Awesome 6 Free';
-	font-size: 26rpx;
-	color: #F56C6C;
-	font-weight: 600;
-}
-
-/* 加载状态 */
-.loading-container {
-	padding: 30rpx 0;
-	align-items: center;
-	justify-content: center;
-}
-
-.loading-spinner {
-	width: 60rpx;
-	height: 60rpx;
-	border-width: 4rpx;
-	border-color: #E4E7ED;
-	border-top-color: #00C28A;
-	border-radius: 30rpx;
-	/* 添加动画 */
-}
-
-.loading-text {
-	font-size: 26rpx;
-	color: #909399;
-	margin-top: 16rpx;
-}
-
-/* 无更多数据 */
-.no-more {
-	padding: 30rpx 0;
-	align-items: center;
-	justify-content: center;
-}
-
-.no-more-text {
-	font-size: 26rpx;
-	color: #C0C4CC;
-}
-
-/* 加载更多提示 */
-.load-more-container {
-	padding: 30rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.load-more {
-	padding: 30rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.load-more-text {
-	font-size: 26rpx;
-	color: #909399;
-	text-align: center;
-}
-
-.load-more.loading .load-more-text {
-	color: #00C28A;
-}
-
-/* 底部提示 */
-.footer-tips {
-	padding: 30rpx;
-	align-items: center;
-}
-
-.tip-text {
-	font-size: 24rpx;
-	color: #909399;
-	margin-bottom: 8rpx;
-	text-align: center;
-}
-
-/* 浮动按钮（与合同管理页圆角一致） */
-.float-btn {
-	position: fixed;
-	right: 40rpx;
-	bottom: 100rpx;
-	width: 100rpx;
-	height: 100rpx;
-	border-radius: 50rpx;
-	background-color: #00C28A;
-	align-items: center;
-	justify-content: center;
-	box-shadow: 0 4rpx 16rpx rgba(0, 194, 138, 0.3);
-}
-
-.float-btn.disabled {
-	background-color: #C0C4CC;
-	box-shadow: 0 4rpx 16rpx rgba(192, 196, 204, 0.3);
-	opacity: 0.6;
-}
-
-.float-btn-icon {
-	font-size: 40rpx;
-	color: #FFFFFF;
-}
-
-.float-btn-icon:before {
-	content: "\f067";
-}
-
-/* 图标字体 */
-.fa {
-	font-family: 'Font Awesome 6 Free';
-	font-size: 26rpx;
-	font-style: normal;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
-	font-weight: 900;
-}
-
-.icon {
-	font-family: 'Font Awesome 6 Free';
-}
-
-.icon-plus:before { content: "\f067"; }
-.icon-close:before { content: "\f00d"; }
-.icon-edit-3:before { content: "\f303"; }
-.icon-upload:before { content: "\f093"; }
-.icon-magic:before { content: "\f0d0"; }
-.icon-image:before { content: "\f03e"; }
-
-/* 签名创建弹窗 - 简约设计 */
-.modal-overlay {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	background-color: rgba(0, 0, 0, 0.5);
-	z-index: 900;
-}
-
-.signature-modal {
-	position: fixed;
-	left: 50rpx;
-	right: 50rpx;
-	top: 15%;
-	background-color: #FFFFFF;
-	border-radius: 16rpx;
-	overflow: hidden;
-	z-index: 999;
-	box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
-}
-
-.modal-header {
-	height: 88rpx;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 0 30rpx;
-	border-bottom: 1rpx solid #EBEEF5;
-}
-
-.modal-title {
-	font-size: 32rpx;
-	color: #303133;
-	font-weight: 600;
-}
-
-.modal-close {
-	width: 60rpx;
-	height: 60rpx;
-	align-items: center;
-	justify-content: center;
-	border-radius: 50%;
-}
-
-.modal-close:active {
-	background-color: #F5F7FA;
-}
-
-.close-icon {
-	font-size: 28rpx;
-	color: #909399;
-}
-
-.modal-body {
-	padding: 30rpx;
-}
-
-.modal-footer {
-	height: 100rpx;
-	flex-direction: row;
-	align-items: center;
-	justify-content: flex-end;
-	padding: 0 30rpx;
-	border-top-width: 1rpx;
-	border-top-color: #EBEEF5;
-}
-
-.modal-btn {
-	min-width: 180rpx;
-	height: 72rpx;
-	border-radius: 12rpx;
-	align-items: center;
-	justify-content: center;
-	margin-left: 20rpx;
-}
-
-.modal-btn.cancel {
-	background-color: #F5F7FA;
-	border: 1rpx solid #DCDFE6;
-}
-
-.modal-btn.confirm {
-	background-color: #00C28A;
-}
-
-.modal-btn.danger {
-	background-color: #F56C6C;
-	width: 100%;
-	flex-direction: row;
-}
-
-.cancel .btn-text {
-	color: #606266;
-}
-
-.confirm .btn-text {
-	color: #FFFFFF;
-}
-
-.danger .btn-text {
-	color: #FFFFFF;
-}
-
-.btn-icon {
-	font-size: 28rpx;
-	margin-right: 8rpx;
-}
-
-.btn-text {
-	font-size: 28rpx;
-	font-weight: 500;
-}
-
-/* 签名类型选择器 */
-.signature-type-selector {
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	margin-bottom: 30rpx;
-}
-
-.type-item {
-	flex: 1;
-	height: 88rpx;
-	background-color: #F5F7FA;
-	border-radius: 16rpx;
-	margin: 0 10rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.type-item:first-child {
-	margin-left: 0;
-}
-
-.type-item:last-child {
-	margin-right: 0;
-}
-
-.type-item.active {
-	background-color: #E8F7F1;
-	border: 1rpx solid #00C28A;
-}
-
-.type-icon {
-	font-size: 32rpx;
-	color: #909399;
-	margin-bottom: 8rpx;
-}
-
-.type-item.active .type-icon {
-	color: #00C28A;
-}
-
-.type-text {
-	font-size: 24rpx;
-	color: #606266;
-}
-
-.type-item.active .type-text {
-	color: #00C28A;
-	font-weight: 500;
-}
-
-/* 输入框组 */
-.input-group {
-	margin-bottom: 24rpx;
-}
-
-.input-label {
-	font-size: 28rpx;
-	color: #303133;
-	margin-bottom: 12rpx;
-}
-
-.input-field {
-	height: 80rpx;
-	border: 1rpx solid #DCDFE6;
-	border-radius: 8rpx;
-	padding: 0 20rpx;
-	font-size: 28rpx;
-	color: #303133;
-	background-color: #FFFFFF;
-}
-
-/* 手写签名面板 */
-.signature-panel {
-	margin-top: 30rpx;
-}
-
-.signature-canvas-container {
-	height: 300rpx;
-	background-color: #F8F9FB;
-	border: 1rpx solid #E4E7ED;
-	border-radius: 8rpx;
-	align-items: center;
-	justify-content: center;
-	margin-bottom: 20rpx;
-}
-
-.canvas-guide {
-	font-size: 28rpx;
-	color: #909399;
-}
-
-.canvas-actions {
-	flex-direction: row;
-	justify-content: flex-end;
-}
-
-.canvas-action-btn {
-	width: 120rpx;
-	height: 60rpx;
-	border-radius: 12rpx;
-	background-color: #F5F7FA;
-	border: 1rpx solid #DCDFE6;
-	align-items: center;
-	justify-content: center;
-}
-
-/* 上传签名面板 */
-.upload-panel {
-	margin-top: 30rpx;
-}
-
-.upload-box {
-	height: 300rpx;
-	background-color: #F8F9FB;
-	border: 1rpx dashed #DCDFE6;
-	border-radius: 8rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.upload-icon {
-	font-size: 80rpx;
-	color: #DCDFE6;
-	margin-bottom: 20rpx;
-}
-
-.upload-text {
-	font-size: 28rpx;
-	color: #909399;
-}
-
-.preview-image {
-	width: 240rpx;
-	height: 240rpx;
-	border-radius: 8rpx;
-}
-
-/* 自动生成签名面板 */
-.auto-gen-panel {
-	margin-top: 30rpx;
-}
-
-.style-selector {
-	margin-top: 20rpx;
-	margin-bottom: 30rpx;
-}
-
-.style-label {
-	font-size: 28rpx;
-	color: #303133;
-	margin-bottom: 16rpx;
-}
-
-.style-options {
-	flex-direction: row;
-	flex-wrap: wrap;
-}
-
-.style-item {
-	width: 150rpx;
-	height: 70rpx;
-	border: 1rpx solid #DCDFE6;
-	border-radius: 8rpx;
-	margin-right: 20rpx;
-	margin-bottom: 20rpx;
-	align-items: center;
-	justify-content: center;
-}
-
-.style-item.active {
-	background-color: #E8F7F1;
-	border-color: #00C28A;
-}
-
-.style-name {
-	font-size: 28rpx;
-	color: #606266;
-}
-
-.style-item.active .style-name {
-	color: #00C28A;
-	font-weight: 500;
-}
-
-.preview-container {
-	margin-top: 30rpx;
-}
-
-.preview-label {
-	font-size: 28rpx;
-	color: #303133;
-	margin-bottom: 16rpx;
-}
-
-.signature-preview {
-	height: 100rpx;
-	background-color: #F8F9FB;
-	border: 1rpx solid #E4E7ED;
-	border-radius: 8rpx;
-	align-items: center;
-	justify-content: center;
-	padding: 0 30rpx;
-}
-
-.preview-text {
-	font-size: 32rpx;
-	color: #303133;
-	font-style: italic;
-}
-
-/* 企业印章分组样式 */
-.enterprise-seal-section {
-	padding: 30rpx;
-	/* 底部留出空间 */
-	padding-bottom: 60rpx;
-}
-
-.enterprise-group {
-	margin-bottom: 24rpx;
-}
-
-.enterprise-header {
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 24rpx 30rpx;
-	background-color: #F7F9FC;
-	border-radius: 16rpx;
-	margin-bottom: 16rpx;
-}
-
-.enterprise-info {
-	flex-direction: row;
-	align-items: center;
-}
-
-.enterprise-name {
-	font-size: 30rpx;
-	font-weight: 600;
-	color: #303133;
-}
-
-.enterprise-name-bar {
-	padding: 16rpx 24rpx;
-	background-color: #F7F9FC;
-	border-left: 3rpx solid #00C28A;
-	margin-bottom: 16rpx;
-}
-
-.seal-count {
-	font-size: 24rpx;
-	color: #909399;
-	margin-left: 8rpx;
-}
-
-.chevron {
-	font-size: 32rpx;
-	color: #909399;
-	transition: transform 0.3s;
-	transform: rotate(0deg);
-}
-
-.chevron.expanded {
-	transform: rotate(90deg);
-}
-
-.seals-container {
-	max-height: 0;
-	overflow: hidden;
-	transition: max-height 0.3s ease;
-}
-
-.seals-container.expanded {
-	max-height: 2000rpx;
-}
-
-/* 印章详情弹窗 - 简约设计 */
-.seal-detail-modal {
-	position: fixed;
-	left: 50rpx;
-	right: 50rpx;
-	top: 20%;
-	max-height: 70%;
-	background-color: #FFFFFF;
-	border-radius: 16rpx;
-	overflow: hidden;
-	z-index: 999;
-	box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
-}
-
-.detail-image-container {
-	padding: 40rpx;
-	align-items: center;
-	justify-content: center;
-	background-color: #F7F9FC;
-	position: relative;
-}
-
-.detail-seal-image {
-	width: 200rpx;
-	height: 200rpx;
-	border-radius: 8rpx;
-	background-color: #FFFFFF;
-}
-
-.detail-info {
-	padding: 30rpx;
-}
-
-.detail-info-row {
-	flex-direction: row;
-	align-items: center;
-	padding: 16rpx 0;
-	border-bottom: 1rpx solid #F2F6FC;
-}
-
-.detail-info-row:last-child {
-	border-bottom-width: 0;
-}
-
-.detail-label {
-	width: 160rpx;
-	font-size: 28rpx;
-	color: #909399;
-}
-
-.detail-value {
-	flex: 1;
-	font-size: 28rpx;
-	color: #303133;
-	font-weight: 500;
-}
-
-.detail-status-value {
-	flex-direction: row;
-	align-items: center;
-	flex: 1;
-	padding: 12rpx 20rpx;
-	border-radius: 8rpx;
-	background-color: #F5F7FA;
-}
-
-/* 启用状态的样式 */
-.detail-status-value.status-active {
-	background-color: rgba(0, 194, 138, 0.1);
-}
-
-.detail-status-value.status-active .status-dot {
-	background-color: #00C28A;
-}
-
-.detail-status-value.status-active text {
-	color: #00C28A;
-}
-
-/* 停用状态的样式 */
-.detail-status-value.status-disabled {
-	background-color: rgba(144, 147, 153, 0.1);
-}
-
-.detail-status-value.status-disabled .status-dot {
-	background-color: #909399;
-}
-
-.detail-status-value.status-disabled text {
-	color: #909399;
-}
-
-/* 已作废状态的样式 */
-.detail-status-value.status-revoked {
-	background-color: rgba(245, 108, 108, 0.1);
-}
-
-.detail-status-value.status-revoked .status-dot {
-	background-color: #F56C6C;
-}
-
-.detail-status-value.status-revoked text {
-	color: #F56C6C;
-}
-
-.status-dot {
-	width: 24rpx;
-	height: 24rpx;
-	border-radius: 50%;
-	margin-right: 12rpx;
-}
-
-.detail-status-value text {
-	font-size: 28rpx;
-	font-weight: 600;
-}
-</style> 
+	@import url("../../static/styles/fontawesome.css");
+
+	.fa {
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-style: normal;
+	}
+
+	.page-root {
+		flex: 1;
+		width: 100%;
+		background-color: #F4F3EF;
+	}
+
+	/* 顶部曜石墨黑金总览卡 */
+	.hero-wrap {
+		padding: 20rpx 28rpx 8rpx;
+	}
+
+	.seal-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 30rpx 28rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 20rpx;
+	}
+
+	.hero-left {
+		flex: 1;
+	}
+
+	.hero-eyebrow {
+		font-size: 21rpx;
+		font-weight: 600;
+		color: rgba(216, 184, 120, 0.8);
+		letter-spacing: 1rpx;
+		margin-bottom: 10rpx;
+	}
+
+	.hero-count-row {
+		flex-direction: row;
+		align-items: baseline;
+	}
+
+	.hero-count-num {
+		font-size: 46rpx;
+		font-weight: 700;
+		color: #D8B878;
+		line-height: 50rpx;
+		margin-right: 10rpx;
+	}
+
+	.hero-count-unit {
+		font-size: 24rpx;
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	.hero-add-btn {
+		flex-direction: row;
+		align-items: center;
+		background-color: #D8B878;
+		height: 68rpx;
+		padding: 0 28rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
+	}
+
+	.hero-add-btn--disabled {
+		opacity: 0.45;
+	}
+
+	.hero-add-ico {
+		font-size: 21rpx;
+		color: #141821;
+		margin-right: 8rpx;
+	}
+
+	.hero-add-text {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	/* 状态筛选胶囊 */
+	.filter-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8rpx;
+	}
+
+	.filter-pill {
+		padding: 10rpx 26rpx;
+		border-radius: 999rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-right: 14rpx;
+	}
+
+	.filter-pill--active {
+		background-color: #141821;
+		border-color: #141821;
+	}
+
+	.filter-pill-text {
+		font-size: 23rpx;
+		font-weight: 500;
+		color: #5A5F6B;
+	}
+
+	.filter-pill-text--active {
+		color: #D8B878;
+		font-weight: 700;
+	}
+
+	/* 列表区 */
+	.list-scroll {
+		flex: 1;
+		width: 100%;
+	}
+
+	.list-wrap {
+		padding: 12rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+	}
+
+	.seal-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 24rpx;
+		margin-bottom: 18rpx;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.seal-card--disabled {
+		opacity: 0.72;
+	}
+
+	.seal-card-hover {
+		background-color: #FAF9F6;
+	}
+
+	.seal-thumb-box {
+		width: 128rpx;
+		height: 128rpx;
+		border-radius: 20rpx;
+		background-color: #F8F7F3;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+		margin-right: 22rpx;
+		position: relative;
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+
+	.seal-thumb-img {
+		width: 100rpx;
+		height: 100rpx;
+	}
+
+	.disabled-strip {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		height: 34rpx;
+		background-color: rgba(20, 24, 33, 0.68);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.disabled-strip--revoked {
+		background-color: rgba(184, 59, 59, 0.8);
+	}
+
+	.disabled-strip-text {
+		font-size: 18rpx;
+		font-weight: 600;
+		color: #FFFFFF;
+	}
+
+	.seal-body {
+		flex: 1;
+		min-width: 0;
+		margin-right: 16rpx;
+	}
+
+	.seal-name-row {
+		margin-bottom: 10rpx;
+	}
+
+	.seal-name {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #141821;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.seal-tags-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 10rpx;
+	}
+
+	.type-pill {
+		background-color: #F7F2E6;
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-right: 10rpx;
+	}
+
+	.type-pill-text {
+		font-size: 19rpx;
+		font-weight: 600;
+		color: #9A7836;
+	}
+
+	.status-pill {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+	}
+
+	.status-pill--ok { background-color: #EEF6F4; }
+	.status-pill--warn { background-color: #FBF4EB; }
+	.status-pill--danger { background-color: #FBF0F0; }
+
+	.status-pill-text { font-size: 19rpx; font-weight: 600; }
+	.status-text--ok { color: #2E7D6B; }
+	.status-text--warn { color: #B8742A; }
+	.status-text--danger { color: #B83B3B; }
+
+	.seal-time {
+		font-size: 21rpx;
+		color: #8A8E99;
+	}
+
+	.seal-del-btn {
+		width: 64rpx;
+		height: 64rpx;
+		border-radius: 32rpx;
+		background-color: #FBF0F0;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.seal-del-ico {
+		font-size: 24rpx;
+		color: #B83B3B;
+	}
+
+	/* 空态与底栏 */
+	.empty-box {
+		padding: 120rpx 40rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.empty-ring {
+		width: 120rpx;
+		height: 120rpx;
+		border-radius: 60rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 24rpx;
+	}
+
+	.empty-fa { font-size: 46rpx; color: #9A7836; }
+
+	.empty-title {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 10rpx;
+	}
+
+	.empty-desc {
+		font-size: 24rpx;
+		color: #8A8E99;
+		margin-bottom: 30rpx;
+		text-align: center;
+	}
+
+	.empty-cta {
+		background-color: #141821;
+		padding: 18rpx 46rpx;
+		border-radius: 999rpx;
+	}
+
+	.empty-cta-text {
+		font-size: 26rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.load-more-box {
+		padding: 24rpx 0;
+		align-items: center;
+	}
+
+	.load-more-text {
+		font-size: 22rpx;
+		color: #A0A4AE;
+	}
+
+	/* 印章详情暖瓷黑金抽屉 */
+	.sheet-root {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 9999;
+	}
+
+	.sheet-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(20, 24, 33, 0.56);
+	}
+
+	.sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-top-left-radius: 36rpx;
+		border-top-right-radius: 36rpx;
+		padding: 16rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
+		box-shadow: 0 -12rpx 40rpx rgba(20, 24, 33, 0.16);
+	}
+
+	.sheet-handle-bar {
+		align-items: center;
+		justify-content: center;
+		padding-bottom: 18rpx;
+	}
+
+	.sheet-handle {
+		width: 68rpx;
+		height: 8rpx;
+		border-radius: 8rpx;
+		background-color: #D5D2C8;
+	}
+
+	.sheet-header {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		padding-bottom: 22rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
+		margin-bottom: 22rpx;
+	}
+
+	.sheet-title-wrap {
+		flex: 1;
+		padding-right: 20rpx;
+	}
+
+	.sheet-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 6rpx;
+	}
+
+	.sheet-subtitle {
+		font-size: 23rpx;
+		color: #8A8E99;
+	}
+
+	.sheet-close {
+		width: 58rpx;
+		height: 58rpx;
+		border-radius: 29rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.sheet-close-ico { font-size: 24rpx; color: #5A5F6B; }
+
+	.detail-preview-box {
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		height: 260rpx;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 20rpx;
+	}
+
+	.detail-preview-img {
+		width: 200rpx;
+		height: 200rpx;
+	}
+
+	.detail-card {
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 0 24rpx;
+	}
+
+	.detail-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 24rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.detail-row--last {
+		border-bottom-width: 0;
+	}
+
+	.detail-label { font-size: 25rpx; color: #8A8E99; }
+	.detail-val { font-size: 26rpx; font-weight: 600; color: #141821; }
+	.detail-val--ok { color: #2E7D6B; }
+	.detail-val--muted { color: #8A8E99; }
+</style>

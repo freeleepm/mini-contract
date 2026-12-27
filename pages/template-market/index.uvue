@@ -1,6 +1,6 @@
 <script>
-import { 
-  getTemplateList, 
+import {
+  getTemplateList,
   getFrequentlyUsedTemplates,
   getHotTemplates,
   recordTemplateUsage,
@@ -9,218 +9,153 @@ import {
 import type { Template, TemplateCategory, TemplateListParams } from '../../api/templates/index';
 import { getSealToken } from '../../utils/sealTokenManager';
 
+/**
+ * 合同模板中心（方案 B 左目右文 × 方案 A 法务典藏融合版）
+ *
+ * @author 小华同学AI
+ */
 export default {
   data() {
     return {
-      // 模板列表
       templateList: [] as Template[],
-      // 常用模板
       frequentTemplates: [] as Template[],
-      // 热门模板
       hotTemplates: [] as Template[],
-      // 分类列表（从数据库动态加载）
-      categories: [] as Array<{ id: string; name: string; icon: string; code: string; templateCount?: number }>,
-      // 当前选中的分类
+      categories: [] as Array<{ id: string; name: string; code: string; templateCount?: number }>,
       currentCategory: 'all' as TemplateCategory,
-      // 搜索关键字
       searchText: '',
-      // 加载状态
       isLoading: false,
-      // 分页
       page: 1,
-      pageSize: 10,
+      pageSize: 12,
       hasMore: true,
-      // 提示文本
-      loadingText: '加载中...',
-      // 二维码弹窗
       showQrcodeModal: false,
       qrcodeTemplateName: '' as string,
       qrcodeBaseTemplateId: '' as string
+    };
+  },
+
+  computed: {
+    spotlightTemplate(): Template | null {
+      if (this.hotTemplates.length > 0) return this.hotTemplates[0];
+      if (this.frequentTemplates.length > 0) return this.frequentTemplates[0];
+      if (this.templateList.length > 0) return this.templateList[0];
+      return null;
+    },
+    currentCategoryTitle(): string {
+      if (this.searchText.trim()) return `搜索“${this.searchText.trim()}”`;
+      const found = this.categories.find(c => c.id === this.currentCategory);
+      return found ? found.name : '全部范本';
     }
   },
+
   async onLoad() {
-    // 🔧 关键修复：先确保 sealToken 存在且有效，再发起API请求
-    // 参考 PC 端 SealTokenManager 实现：检查缓存、验证有效期、自动刷新
     try {
       await getSealToken();
-      console.log('[模板市场] ✅ sealToken 已就绪，开始加载数据');
     } catch (error) {
-      console.error('[模板市场] ❌ sealToken 获取失败:', error);
+      console.error('[模板市场] sealToken 获取失败:', error);
       uni.showToast({
         title: '请先登录',
         icon: 'none'
       });
       return;
     }
-    
-    // 并行加载分类列表、常用、热门、分类模板
+
     this.loadCategories();
     this.loadFrequentTemplates();
     this.loadHotTemplates();
     this.loadTemplates(true);
   },
-  onPullDownRefresh() {
-    // 下拉刷新
-    this.refreshList();
-  },
-  onReachBottom() {
-    // 上拉加载更多
-    if (this.hasMore && !this.isLoading) {
-      this.loadMoreTemplates();
-    }
-  },
+
   methods: {
-    // 新增：加载常用模板
     async loadFrequentTemplates(): Promise<void> {
       try {
-        const result = await getFrequentlyUsedTemplates(8);
+        const result = await getFrequentlyUsedTemplates(4);
         this.frequentTemplates = result || [];
-        console.log('常用模板加载成功:', this.frequentTemplates.length);
       } catch (error) {
         console.error('加载常用模板失败:', error);
-        // 失败时不影响其他功能
       }
     },
-    
-    // 新增：加载热门模板
+
     async loadHotTemplates(): Promise<void> {
       try {
-        const result = await getHotTemplates(6);
+        const result = await getHotTemplates(4);
         this.hotTemplates = result || [];
-        console.log('热门模板加载成功:', this.hotTemplates.length);
       } catch (error) {
         console.error('加载热门模板失败:', error);
-        // 失败时不影响其他功能
       }
     },
-    
-    // 新增：加载模板分类列表
+
     async loadCategories(): Promise<void> {
       try {
         const result = await getTemplateCategories();
-        
-        // 图标映射：根据分类code映射到对应的icon class
-        const iconMap: Record<string, string> = {
-          'loan': 'icon-dollar-sign',       // 借款合同
-          'employment': 'icon-user',        // 劳动合同
-          'lease': 'icon-building',         // 租赁合同
-          'purchase': 'icon-package',       // 采购合同
-          'sales': 'icon-chart-line',       // 销售合同
-          'service': 'icon-settings',       // 服务合同
-          'agency': 'icon-user-check',      // 代理合同
-          'cooperation': 'icon-users',      // 合作合同
-          'confidentiality': 'icon-shield', // 保密协议
-          'authorization': 'icon-key',      // 授权书
-          'other': 'icon-file'              // 其他
-        };
-        
-        // 转换分类数据，添加图标
         const categories = (result || []).map((item: any) => ({
-          id: item.code,  // 使用code作为id
+          id: item.code,
           name: item.name,
-          icon: iconMap[item.code] || 'icon-file',  // 使用映射的图标，默认为file图标
           code: item.code,
           templateCount: item.templateCount || 0
         }));
-        
-        // 在最前面添加"全部"分类
+
         this.categories = [
-          { id: 'all', name: '全部', icon: 'icon-file', code: 'all' },
+          { id: 'all', name: '全部范本', code: 'all' },
           ...categories
         ];
-        
-        console.log('分类列表加载成功:', this.categories.length);
       } catch (error) {
         console.error('加载分类列表失败:', error);
-        // 失败时使用默认的分类列表
         this.categories = [
-          { id: 'all', name: '全部', icon: 'icon-file', code: 'all' }
+          { id: 'all', name: '全部范本', code: 'all' }
         ];
       }
     },
-    
-    // 选择分类
+
     selectCategory(category: string): void {
-      if (this.currentCategory === category) {
-        return;
-      }
-      
+      if (this.currentCategory === category && !this.searchText) return;
       this.currentCategory = category as TemplateCategory;
       this.refreshList();
     },
-    
-    
-    // 搜索模板
+
     searchTemplates(): void {
-      if (!this.searchText.trim()) {
-        uni.showToast({
-          title: '请输入搜索关键词',
-          icon: 'none'
-        });
-        return;
-      }
-      
       this.refreshList();
     },
-    
-    // 刷新列表
+
+    clearSearch(): void {
+      this.searchText = '';
+      this.refreshList();
+    },
+
     refreshList(): void {
       this.page = 1;
       this.templateList = [];
       this.hasMore = true;
       this.loadTemplates(true);
-      
-      // 停止下拉刷新
-      uni.stopPullDownRefresh();
     },
-    
-    // 加载更多
+
     loadMoreTemplates(): void {
-      if (this.isLoading) return;
-      
+      if (this.isLoading || !this.hasMore) return;
       this.page++;
       this.loadTemplates(false);
     },
-    
-    // 加载模板列表
+
     async loadTemplates(showLoading: boolean): Promise<void> {
       if (this.isLoading) return;
-      
       this.isLoading = true;
-      
+
       if (showLoading) {
-        uni.showLoading({
-          title: '加载中'
-        });
+        uni.showLoading({ title: '加载中' });
       }
-      
+
       try {
-        // 构建请求参数
         const params: TemplateListParams = {
           category: this.currentCategory,
-          keyword: this.searchText,
+          keyword: this.searchText.trim(),
           page: this.page,
           pageSize: this.pageSize
         };
-        
-        console.log('加载模板列表参数:', params);
-        
-        // 使用真实API
+
         const result = await getTemplateList(params);
-        
-        // 追加数据
+
         if (result.list && result.list.length > 0) {
           this.templateList = [...this.templateList, ...result.list];
         }
-        
-        // 更新是否有更多数据
         this.hasMore = result.hasMore;
-        
-        // 如果没有更多数据且列表为空，显示空状态
-        if (!this.hasMore && this.templateList.length === 0) {
-          this.loadingText = '暂无模板';
-        }
-        
       } catch (error) {
         console.error('加载模板列表失败:', error);
         uni.showToast({
@@ -234,264 +169,199 @@ export default {
         }
       }
     },
-    
-    // 打开二维码弹窗
+
     openQrcodeModal(template: Template): void {
       this.qrcodeTemplateName = template.name;
       this.qrcodeBaseTemplateId = (template.baseTemplateId ?? template.id) as string;
       this.showQrcodeModal = true;
     },
-    
-    // 查看模板详情
+
     viewTemplateDetail(template: Template): void {
-      // 记录模板使用
       recordTemplateUsage(template.id).catch(err => {
         console.error('记录模板使用失败:', err);
       });
-      
-      // 跳转到模板详情页
+
       uni.navigateTo({
         url: `/pages/template-detail/index?id=${template.id}`
       });
     },
-    
-    
-    // 获取分类名称
-    getCategoryName(categoryId: string): string {
+
+    getCategoryShortName(categoryId: string): string {
       const category = this.categories.find(c => c.id === categoryId);
-      return category ? category.name : categoryId;
+      const name = category ? category.name : (categoryId || '通用');
+      if (name === '全部范本' || name === '全部') return '通用';
+      return name.length > 4 ? name.substring(0, 4) : name;
     },
-    
-    // 获取分类颜色
-    getTypeColor(categoryId: string): string {
-      const colorMap: Record<string, string> = {
-        'loan': '#4A6FE3',
-        'purchase': '#F56C6C',
-        'employment': '#E6A23C',
-        'lease': '#67C23A',
-        'service': '#909399',
-        'other': '#9254DE',
-        'all': '#00C28A'
-      };
-      return colorMap[categoryId] || '#909399';
+
+    formatIndex(idx: number): string {
+      const n = idx + 1;
+      return n < 10 ? `0${n}` : `${n}`;
     },
-    
-    // 获取分类颜色（别名方法）
-    getCategoryColor(categoryId: string): string {
-      return this.getTypeColor(categoryId);
-    },
-    
-    // 格式化数字
+
     formatNumber(num: number): string {
       if (num >= 10000) {
         return (num / 10000).toFixed(1) + 'w';
       }
       return num.toString();
-    },
-    
-    // 格式化日期
-    formatDate(dateStr: string): string {
-      if (!dateStr) return '';
-      
-      const date = new Date(dateStr);
-      const now = new Date();
-      const diff = now.getTime() - date.getTime();
-      
-      // 小于1天
-      if (diff < 86400000) {
-        const hours = Math.floor(diff / 3600000);
-        if (hours < 1) {
-          const minutes = Math.floor(diff / 60000);
-          return `${minutes}分钟前`;
-        }
-        return `${hours}小时前`;
-      }
-      
-      // 小于7天
-      if (diff < 604800000) {
-        const days = Math.floor(diff / 86400000);
-        return `${days}天前`;
-      }
-      
-      // 显示日期
-      const month = date.getMonth() + 1;
-      const day = date.getDate();
-      return `${month}月${day}日`;
     }
   }
-}
+};
 </script>
-  
+
 <template>
-  <view class="page">
-    <!-- 搜索栏 -->
-    <view class="search-bar">
-      <view class="search-input-box">
-        <text class="icon icon-search search-icon"></text>
+  <view class="workbench-root">
+    <!-- 顶部固定极简搜索条 -->
+    <view class="top-search-wrap">
+      <view class="search-pill">
+        <text class="fa fa-magnifying-glass search-ico"></text>
         <input
           class="search-input"
           type="text"
           v-model="searchText"
-          placeholder="搜索合同模板"
-          placeholder-class="search-placeholder"
+          placeholder="搜索合同名称或关键字"
+          placeholder-style="color: #9EA2AC;"
           confirm-type="search"
           @confirm="searchTemplates"
         />
-        <text v-if="searchText" class="icon icon-clear clear-icon" @click="searchText = ''"></text>
+        <view v-if="searchText" class="search-clear" @click="clearSearch">
+          <text class="fa fa-xmark search-clear-ico"></text>
         </view>
-      <text class="search-btn" @click="searchTemplates">搜索</text>
+      </view>
     </view>
-    
-    <!-- 内容区域 -->
-    <scroll-view 
-      scroll-y="true" 
-      class="content"
-      enable-back-to-top="true"
-      @scrolltolower="loadMoreTemplates"
-    >
-      <!-- 常用模板 -->
-      <view v-if="frequentTemplates.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">常用模板</text>
-          <text class="section-desc">为您推荐常用的合同模板</text>
-        </view>
-        <swiper
-          class="frequent-swiper"
-          :display-multiple-items="3"
-          duration="260"
-        >
-          <swiper-item
-            v-for="(template, index) in frequentTemplates"
-            :key="template.id"
-            class="frequent-swiper-item"
-            :class="{ 'frequent-swiper-item-last': index === frequentTemplates.length - 1 }"
-          >
-            <view class="frequent-item" @click="viewTemplateDetail(template)">
-              <view class="frequent-icon" :style="{ backgroundColor: getTypeColor(template.category) + '20' }">
-                <text class="icon icon-file" :style="{ color: getTypeColor(template.category) }"></text>
-              </view>
-              <text class="frequent-name">{{ template.name }}</text>
-              <text class="frequent-count">{{ formatNumber(template.useCount || 0) }}次</text>
-            </view>
-          </swiper-item>
-        </swiper>
-      </view>
-          
-      <!-- 热门模板 -->
-      <view v-if="hotTemplates.length > 0" class="section">
-        <view class="section-header">
-          <text class="section-title">热门推荐</text>
-          <text class="section-desc">大家都在用的合同模板</text>
-                </view>
-        <view class="hot-grid">
+
+    <!-- 主体：左目右文双栏分屏工作台 -->
+    <view class="split-body">
+      <!-- 左侧竖向行业目录轨 -->
+      <scroll-view
+        class="left-rail"
+        scroll-y="true"
+        :show-scrollbar="false"
+        :enhanced="true"
+      >
         <view
-            v-for="(template, index) in hotTemplates"
-          :key="index"
-            class="hot-item"
-          @click="viewTemplateDetail(template)"
+          v-for="cat in categories"
+          :key="cat.id"
+          class="rail-item"
+          :class="{ 'rail-item--active': currentCategory === cat.id }"
+          @click="selectCategory(cat.id)"
         >
-            <view class="hot-header">
-              <view class="hot-tag" :style="{ color: getTypeColor(template.category) }">
-                {{ getCategoryName(template.category) }}
-            </view>
-              <text v-if="template.isHot" class="icon icon-fire hot-badge"></text>
-              </view>
-            <text class="hot-name">{{ template.name }}</text>
-            <text class="hot-desc">{{ template.description }}</text>
-            <view class="hot-footer">
-              <text class="icon icon-chart hot-icon"></text>
-              <text class="hot-count">{{ formatNumber(template.useCount || 0) }}次使用</text>
-            </view>
-              </view>
-            </view>
+          <view v-if="currentCategory === cat.id" class="rail-indicator"></view>
+          <text class="rail-text" :class="{ 'rail-text--active': currentCategory === cat.id }">
+            {{ cat.name }}
+          </text>
+        </view>
+        <view class="rail-safe"></view>
+      </scroll-view>
+
+      <!-- 右侧典藏文书工作画布 -->
+      <scroll-view
+        class="right-pane"
+        scroll-y="true"
+        :show-scrollbar="false"
+        :enhanced="true"
+        @scrolltolower="loadMoreTemplates"
+      >
+        <view class="pane-inner">
+          <!-- 分类头 -->
+          <view class="pane-head">
+            <text class="pane-title">{{ currentCategoryTitle }}</text>
+            <text class="pane-count" v-if="templateList.length > 0">共 {{ templateList.length }} 份</text>
           </view>
-          
-      <!-- 分类选择 -->
-      <view class="section category-section">
-        <view class="section-header">
-          <text class="section-title">选择分类</text>
-          <text class="section-desc">快速查找您需要的合同模板</text>
-                </view>
-        <view class="category-grid">
+
+          <!-- 融合方案 A：严选黑金主推横幅（仅全部且未搜索时置顶） -->
           <view
-            v-for="(category, index) in categories"
-            :key="index"
-            class="category-card"
-            :class="{ active: currentCategory === category.id }"
-            @click="selectCategory(category.id)"
+            v-if="!searchText && currentCategory === 'all' && spotlightTemplate"
+            class="spotlight-card v2-pressable"
+            @click="viewTemplateDetail(spotlightTemplate)"
           >
-            <view class="category-card-icon" :style="{ backgroundColor: getCategoryColor(category.id) }">
-              <text :class="'icon ' + category.icon"></text>
+            <view class="spotlight-stamp">
+              <text class="stamp-char">严</text>
+              <text class="stamp-char">选</text>
+            </view>
+            <view class="spotlight-body">
+              <text class="spotlight-kicker">本周法务主推</text>
+              <text class="spotlight-name">{{ spotlightTemplate.name }}</text>
+            </view>
+            <view class="spotlight-btn">
+              <text class="spotlight-btn-text">起草</text>
+            </view>
+          </view>
+
+          <!-- 融合方案 A：拟真宣纸典藏合同档案卡 -->
+          <view v-if="templateList.length > 0" class="doc-list">
+            <view
+              v-for="(template, index) in templateList"
+              :key="template.id"
+              class="doc-card v2-pressable"
+              @click="viewTemplateDetail(template)"
+            >
+              <!-- 宣纸文书封面区 -->
+              <view class="doc-cover">
+                <view class="doc-cover-top">
+                  <text class="doc-code">
+                    {{ getCategoryShortName(template.category) }} · NO.{{ formatIndex(index) }}
+                  </text>
+                  <view v-if="template.isOfficial" class="doc-badge doc-badge--official">
+                    <text class="doc-badge-text doc-badge-text--official">官方</text>
+                  </view>
+                  <view v-else-if="template.isHot" class="doc-badge doc-badge--hot">
+                    <text class="doc-badge-text doc-badge-text--hot">热门</text>
+                  </view>
                 </view>
-            <text class="category-card-name">{{ category.name }}</text>
+
+                <text class="doc-title">{{ template.name }}</text>
+                <text class="doc-desc" v-if="template.description">{{ template.description }}</text>
+
+                <!-- 右下角朱砂「审」字印记 -->
+                <view class="doc-seal-mark">
+                  <text class="doc-seal-char">审</text>
+                </view>
+              </view>
+
+              <!-- 精装操作底座 -->
+              <view class="doc-foot">
+                <text class="doc-uses">{{ formatNumber(template.useCount || 0) }} 次使用</text>
+
+                <view class="doc-actions">
+                  <view
+                    v-if="template.qrcodeEnabled"
+                    class="qr-pill v2-pressable"
+                    @click.stop="openQrcodeModal(template)"
+                  >
+                    <text class="qr-pill-text">扫码签</text>
+                  </view>
+                  <view class="use-pill">
+                    <text class="use-pill-text">使用</text>
+                  </view>
+                </view>
               </view>
             </view>
           </view>
-          
-      <!-- 全部模板 -->
-      <view class="section">
-        <view v-if="currentCategory !== 'all'" class="section-header">
-          <text class="section-title">{{ getCategoryName(currentCategory) }}</text>
+
+          <!-- 空状态 -->
+          <view v-else-if="!isLoading" class="empty-box">
+            <view class="empty-ico-box">
+              <text class="fa fa-layer-group empty-ico"></text>
             </view>
-          
-        <view class="template-list">
-          <view
-            v-for="(template, index) in templateList"
-            :key="index"
-            class="template-item"
-            @click="viewTemplateDetail(template)"
-          >
-            <view class="template-header">
-              <view class="template-tag" :style="{ color: getTypeColor(template.category) }">
-                {{ getCategoryName(template.category) }}
-              </view>
-              <view class="template-badges">
-                <text v-if="template.isOfficial" class="badge official">官方</text>
-                <text v-if="template.isHot" class="badge hot">热门</text>
-              </view>
-            </view>
-            
-            <text class="template-name">{{ template.name }}</text>
-            <text class="template-desc">{{ template.description }}</text>
-            
-            <view class="template-footer">
-              <view class="template-meta">
-                <text class="icon icon-eye meta-icon"></text>
-                <text class="meta-text">{{ formatNumber(template.useCount || 0) }}</text>
-              </view>
-              <view class="template-footer-right">
-                <view v-if="template.qrcodeEnabled" class="qr-tag-btn" @click.stop="openQrcodeModal(template)">
-                  <text class="fa fa-qrcode qr-tag-icon"></text>
-                  <text class="qr-tag-text">二维码</text>
-                </view>
-                <text class="template-time">{{ formatDate(template.updateTime) }}</text>
-              </view>
-            </view>
+            <text class="empty-title">暂无匹配的范本</text>
+            <text class="empty-desc">可切换左侧分类或搜索其他关键词</text>
           </view>
+
+          <!-- 加载 / 到底提示 -->
+          <view v-if="isLoading && templateList.length === 0" class="foot-tip">
+            <text class="foot-tip-text">正在载入典藏范本...</text>
+          </view>
+          <view v-else-if="templateList.length > 0" class="foot-tip">
+            <text class="foot-tip-text">{{ hasMore ? '上拉加载更多范本' : '已展示当前分类全部范本' }}</text>
+          </view>
+
+          <view class="pane-safe"></view>
         </view>
-        
-        <!-- 空状态 -->
-        <view v-if="!isLoading && templateList.length === 0" class="empty">
-          <text class="icon icon-empty empty-icon"></text>
-          <text class="empty-text">暂无模板</text>
-          <text class="empty-desc">该分类下暂无合同模板</text>
-        </view>
-        
-        <!-- 加载中 -->
-        <view v-if="isLoading" class="loading">
-          <view class="loading-spinner"></view>
-          <text class="loading-text">加载中...</text>
-        </view>
-        
-        <!-- 到底了 -->
-        <view v-if="!isLoading && !hasMore && templateList.length > 0" class="bottom">
-          <text class="bottom-text">已显示全部</text>
-        </view>
-      </view>
-    </scroll-view>
-    
+      </scroll-view>
+    </view>
+
     <!-- 二维码弹窗 -->
-    <TemplateQrcodeModal 
+    <TemplateQrcodeModal
       :visible="showQrcodeModal"
       :templateName="qrcodeTemplateName"
       :baseTemplateId="qrcodeBaseTemplateId"
@@ -500,496 +370,436 @@ export default {
     />
   </view>
 </template>
-  
-<style>
-/* ========== 页面容器 ========== */
-.page {
-  flex: 1;
-  background-color: #F7F8FA;
+
+<style lang="scss">
+@import url("../../static/styles/fontawesome.css");
+
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
 }
 
-/* ========== 图标字体 ========== */
-/* 图标样式已在全局 App.uvue 中通过 fontawesome.css 引入 */
-/* 无需在页面内重复定义，直接使用全局图标类即可 */
-
-.empty-icon {
-  font-size: 120rpx;
-  color: #DDDDDD;
+.workbench-root {
+  height: 100vh;
+  background-color: #F4F3EF;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.hot-badge {
-  color: #FF6B6B;
-  font-size: 28rpx;
+/* 顶部固定搜索条 */
+.top-search-wrap {
+  padding: 16rpx 28rpx 20rpx;
+  background-color: #F4F3EF;
+  flex-shrink: 0;
 }
 
-.hot-icon {
-  font-size: 24rpx;
-  color: #999999;
-}
-
-.meta-icon {
-  font-size: 24rpx;
-  color: #999999;
-}
-
-/* ========== 搜索栏 ========== */
-.search-bar {
+.search-pill {
+  height: 76rpx;
   background-color: #FFFFFF;
-  padding: 20rpx 32rpx;
+  border: 1rpx solid #ECEAE3;
+  border-radius: 38rpx;
+  padding: 0 26rpx;
+  display: flex;
   flex-direction: row;
   align-items: center;
-  border-bottom: 1rpx solid #F0F0F0;
 }
 
-.search-input-box {
-  flex: 1;
-  height: 72rpx;
-  background-color: #F7F8FA;
-  border-radius: 36rpx;
-  flex-direction: row;
-  align-items: center;
-  padding: 0 24rpx;
-  margin-right: 20rpx;
+.search-ico {
+  font-size: 24rpx;
+  color: #9A7836;
+  margin-right: 14rpx;
+  flex-shrink: 0;
 }
 
 .search-input {
   flex: 1;
-  height: 72rpx;
-  font-size: 28rpx;
-  color: #1A1A1A;
-  margin-left: 16rpx;
+  min-width: 0;
+  font-size: 25rpx;
+  color: #141821;
 }
 
-.search-icon {
-  font-size: 28rpx;
-  color: #999999;
-}
-
-.clear-icon {
-  font-size: 32rpx;
-  color: #CCCCCC;
-}
-
-.search-placeholder {
-  color: #999999;
-}
-
-.search-btn {
-  font-size: 28rpx;
-  color: #00C28A;
-  font-weight: 500;
-}
-
-/* ========== 分类选择区域 ========== */
-.category-section {
-  margin-top: 24rpx;
-  padding-top: 4rpx; /* 增加顶部内边距，避免第一行选中时上边框被遮挡 */
-}
-
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20rpx;
-}
-
-.category-card {
-  flex-direction: column;
+.search-clear {
+  padding: 8rpx;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24rpx 16rpx;
-  background-color: #FFFFFF;
-  border-radius: 12rpx;
-  border: 2rpx solid #F0F0F0;
-  transition-property: border-color, background-color, box-shadow;
-  transition-duration: 0.2s;
-  transition-timing-function: ease;
 }
 
-.category-card.active {
-  background-color: #E6F7FF;
-  border-color: #00C28A;
-  box-shadow: 0 2rpx 12rpx rgba(0, 194, 138, 0.15); /* 用阴影代替transform，避免上边框被遮挡 */
-}
-
-.category-card-icon {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12rpx;
-}
-
-.category-card-icon .icon {
-  font-size: 32rpx;
-  color: #FFFFFF;
-}
-
-.category-card-name {
+.search-clear-ico {
   font-size: 24rpx;
-  color: #666666;
-  text-align: center;
-  font-weight: 500;
+  color: #9EA2AC;
 }
 
-.category-card.active .category-card-name {
-  color: #00C28A;
-  font-weight: 600;
-}
-
-/* ========== 内容区域 ========== */
-.content {
+/* 左目右文双栏主体 */
+.split-body {
   flex: 1;
-}
-
-/* ========== 区块容器 ========== */
-.section {
-  margin-top: 24rpx;
-  padding: 0 32rpx;
-}
-
-.section-header {
-  margin-bottom: 24rpx;
-}
-
-.section-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #1A1A1A;
-  margin-bottom: 8rpx;
-}
-
-.section-desc {
-  font-size: 24rpx;
-  color: #999999;
-}
-
-/* ========== 常用模板 ========== */
-.frequent-swiper {
-  height: 250rpx;
-  width: 100%;
-  touch-action: pan-x;
-}
-
-.frequent-swiper-item {
-  height: 238rpx;
-  padding-right: 16rpx;
-  box-sizing: border-box;
-}
-
-.frequent-swiper-item-last {
-  padding-right: 0;
-}
-
-.frequent-item {
+  height: 0;
   display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 238rpx;
-  background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 22rpx 20rpx 18rpx;
-  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.04);
-  box-sizing: border-box;
+  flex-direction: row;
+  border-top: 1rpx solid #E7E4DC;
+  overflow: hidden;
 }
 
-.frequent-icon {
+/* 左侧行业目录轨 */
+.left-rail {
+  width: 176rpx;
+  height: 100%;
+  background-color: #EEEDE7;
+  flex-shrink: 0;
+}
+
+.rail-item {
+  position: relative;
+  padding: 30rpx 14rpx;
   display: flex;
-  width: 68rpx;
-  height: 68rpx;
-  border-radius: 12rpx;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16rpx;
-  flex-shrink: 0;
 }
 
-.frequent-name {
-  font-size: 26rpx;
-  color: #1A1A1A;
-  font-weight: 600;
-  lines: 2;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  word-break: break-all;
-  line-height: 34rpx;
-  height: 68rpx;
-  flex-shrink: 0;
-}
-
-.frequent-count {
-  font-size: 22rpx;
-  color: #999999;
-  margin-top: auto;
-  line-height: 30rpx;
-  flex-shrink: 0;
-}
-
-/* ========== 热门模板 ========== */
-.hot-grid {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 20rpx; /* 使用 gap 属性统一设置间距 */
-  /* 左右边距由父容器 .section 提供，不需要重复设置 */
-}
-
-.hot-item {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: column; /* 垂直排列 */
-  width: 333rpx; /* 宽度计算：(750 - 32*2 - 20) / 2 = 333rpx，一行显示2个，中间间距20rpx */
-  flex-shrink: 0; /* 防止被压缩 */
+.rail-item--active {
   background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 24rpx;
-  margin-bottom: 0; /* 移除 margin-bottom，改用 gap */
-  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.04);
 }
 
-.hot-header {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
+.rail-indicator {
+  position: absolute;
+  left: 0;
+  top: 24rpx;
+  bottom: 24rpx;
+  width: 6rpx;
+  border-radius: 0 6rpx 6rpx 0;
+  background-color: #9A7836;
 }
 
-.hot-tag {
-  font-size: 22rpx;
-  font-weight: 500;
-}
-
-.hot-badge {
-  font-size: 28rpx;
-}
-
-.hot-name {
-  font-size: 28rpx;
-  color: #1A1A1A;
-  font-weight: 500;
-  margin-bottom: 12rpx;
-  lines: 2; /* 改为2行显示，与常用模板保持一致 */
-  text-overflow: ellipsis;
-  overflow: hidden;
-  word-break: break-all; /* 允许单词内换行 */
-  line-height: 1.4; /* 添加行高 */
-  max-height: 78rpx; /* 限制最大高度为2行 */
-}
-
-.hot-desc {
+.rail-text {
   font-size: 24rpx;
-  color: #666666;
-  margin-bottom: 16rpx;
-  lines: 2;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  line-height: 1.5;
-  max-height: 72rpx; /* 限制最大高度 */
+  font-weight: 500;
+  color: #5C616B;
+  text-align: center;
+  line-height: 32rpx;
 }
 
-.hot-footer {
-  flex-direction: row;
-  align-items: center;
+.rail-text--active {
+  color: #141821;
+  font-weight: 700;
 }
 
-.hot-icon {
-  margin-right: 8rpx;
+.rail-safe {
+  height: calc(40rpx + env(safe-area-inset-bottom));
 }
 
-.hot-count {
-  font-size: 22rpx;
-  color: #999999;
-}
-
-/* ========== 模板列表 ========== */
-.template-list {
-  margin-top: 16rpx;
-  /* 左右边距由父容器 .section 提供，不需要重复设置 */
-}
-
-.template-item {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: column; /* 垂直排列 */
+/* 右侧纯白典藏文书区 */
+.right-pane {
+  flex: 1;
+  height: 100%;
   background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 24rpx;
-  margin-bottom: 16rpx;
-  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.04);
 }
 
-.template-header {
-  display: flex; /* 添加 flex 布局 */
+.pane-inner {
+  padding: 24rpx 24rpx 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-head {
+  display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 16rpx;
+  padding-bottom: 18rpx;
+  margin-bottom: 20rpx;
+  border-bottom: 1rpx solid #F2F1EC;
 }
 
-.template-tag {
-  font-size: 22rpx;
-  font-weight: 500;
+.pane-title {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #141821;
 }
 
-.template-badges {
-  display: flex; /* 添加 flex 布局 */
+.pane-count {
+  font-size: 21rpx;
+  color: #9EA2AC;
+}
+
+/* 严选黑金主推条 */
+.spotlight-card {
+  background-color: #141821;
+  border-radius: 22rpx;
+  padding: 20rpx 18rpx;
+  margin-bottom: 22rpx;
+  display: flex;
   flex-direction: row;
   align-items: center;
 }
 
-.badge {
-  padding: 4rpx 12rpx;
-  border-radius: 4rpx;
-  font-size: 20rpx;
-  margin-left: 8rpx;
-}
-
-.badge.official {
-  background-color: #FFF7E6;
-  color: #FA8C16;
-}
-
-.badge.hot {
-  background-color: #FFF1F0;
-  color: #FF4D4F;
-}
-
-.template-name {
-  font-size: 30rpx;
-  color: #1A1A1A;
-  font-weight: 500;
-  margin-bottom: 12rpx;
-  lines: 2; /* 改为2行显示 */
-  text-overflow: ellipsis;
-  overflow: hidden;
-  word-break: break-all; /* 允许单词内换行 */
-  line-height: 1.4; /* 添加行高 */
-  max-height: 84rpx; /* 限制最大高度为2行 */
-}
-
-.template-desc {
-  font-size: 26rpx;
-  color: #666666;
-  margin-bottom: 16rpx;
-  lines: 2;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  line-height: 1.5;
-  max-height: 78rpx; /* 限制最大高度为2行 */
-}
-
-.template-footer {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: row;
+.spotlight-stamp {
+  width: 44rpx;
+  height: 72rpx;
+  border-radius: 10rpx;
+  border: 1rpx solid rgba(216, 184, 120, 0.45);
+  background-color: rgba(216, 184, 120, 0.12);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  margin-right: 16rpx;
+  flex-shrink: 0;
 }
 
-.template-meta {
-  display: flex; /* 添加 flex 布局 */
-  flex-direction: row;
-  align-items: center;
+.stamp-char {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #D8B878;
+  line-height: 24rpx;
 }
 
-.meta-icon {
-  margin-right: 8rpx;
-}
-
-.meta-text {
-  font-size: 22rpx;
-  color: #999999;
-}
-
-.template-footer-right {
-  flex-direction: row;
-  align-items: center;
-}
-
-.template-time {
-  font-size: 22rpx;
-  color: #CCCCCC;
-}
-
-.qr-tag-btn {
-  flex-direction: row;
-  align-items: center;
-  padding: 6rpx 16rpx;
-  background-color: rgba(24, 144, 255, 0.08);
-  border-radius: 20rpx;
+.spotlight-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   margin-right: 12rpx;
 }
 
-.qr-tag-icon {
-  font-family: FontAwesome;
-  font-size: 22rpx;
-  color: #1890FF;
-  margin-right: 6rpx;
-  font-style: normal;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+.spotlight-kicker {
+  font-size: 19rpx;
+  font-weight: 600;
+  color: #D8B878;
+  margin-bottom: 4rpx;
 }
 
-.qr-tag-text {
-  font-size: 22rpx;
-  color: #1890FF;
+.spotlight-name {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* ========== 空状态 ========== */
-.empty {
+.spotlight-btn {
+  height: 50rpx;
+  padding: 0 20rpx;
+  border-radius: 25rpx;
+  background-color: #D8B878;
+  display: flex;
   align-items: center;
-  padding: 120rpx 0;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.empty-icon {
-  margin-bottom: 24rpx;
+.spotlight-btn-text {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #141821;
 }
 
-.empty-text {
-  font-size: 28rpx;
-  color: #999999;
+/* 宣纸典藏合同卡 */
+.doc-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-card {
+  border-radius: 22rpx;
+  border: 1rpx solid #ECEAE3;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-cover {
+  background-color: #FAF8F2;
+  padding: 20rpx 20rpx 22rpx;
+  border-bottom: 1rpx solid #F0EDE5;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-cover-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 12rpx;
 }
 
-.empty-desc {
-  font-size: 24rpx;
-  color: #CCCCCC;
+.doc-code {
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #9A7836;
+  letter-spacing: 0.6rpx;
 }
 
-/* ========== 加载状态 ========== */
-.loading {
-  flex-direction: row;
+.doc-badge {
+  height: 32rpx;
+  padding: 0 12rpx;
+  border-radius: 8rpx;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40rpx 0;
 }
 
-.loading-spinner {
-  width: 40rpx;
-  height: 40rpx;
-  border: 3rpx solid #F0F0F0;
-  border-top-color: #00C28A;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.doc-badge--official { background-color: #141821; }
+.doc-badge--hot { background-color: #FCEEEE; }
+
+.doc-badge-text {
+  font-size: 18rpx;
+  font-weight: 700;
 }
 
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+.doc-badge-text--official { color: #D8B878; }
+.doc-badge-text--hot { color: #B83B3B; }
+
+.doc-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  line-height: 38rpx;
+  margin-bottom: 8rpx;
+  padding-right: 54rpx;
 }
 
-.loading-text {
-  font-size: 24rpx;
-  color: #999999;
-  margin-left: 16rpx;
+.doc-desc {
+  font-size: 22rpx;
+  color: #7A7F8A;
+  line-height: 32rpx;
+  padding-right: 54rpx;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-/* ========== 底部提示 ========== */
-.bottom {
-  padding: 48rpx 0;
+.doc-seal-mark {
+  position: absolute;
+  right: 18rpx;
+  bottom: 16rpx;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 22rpx;
+  border: 2rpx solid rgba(184, 59, 59, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-12deg);
+}
+
+.doc-seal-char {
+  font-size: 17rpx;
+  font-weight: 700;
+  color: rgba(184, 59, 59, 0.72);
+}
+
+.doc-foot {
+  background-color: #FFFFFF;
+  padding: 16rpx 20rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.doc-uses {
+  font-size: 21rpx;
+  color: #9EA2AC;
+}
+
+.doc-actions {
+  display: flex;
+  flex-direction: row;
   align-items: center;
 }
 
-.bottom-text {
-  font-size: 24rpx;
-  color: #CCCCCC;
+.qr-pill {
+  height: 46rpx;
+  padding: 0 18rpx;
+  border-radius: 23rpx;
+  background-color: #F4F3EF;
+  margin-right: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-pill-text {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #141821;
+}
+
+.use-pill {
+  height: 46rpx;
+  padding: 0 22rpx;
+  border-radius: 23rpx;
+  background-color: #141821;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.use-pill-text {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #D8B878;
+}
+
+/* 空状态 */
+.empty-box {
+  padding: 96rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-ico-box {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 46rpx;
+  background-color: #F4F3EF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18rpx;
+}
+
+.empty-ico {
+  font-size: 36rpx;
+  color: #9A7836;
+}
+
+.empty-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 8rpx;
+}
+
+.empty-desc {
+  font-size: 22rpx;
+  color: #8E939E;
+  text-align: center;
+}
+
+.foot-tip {
+  padding: 14rpx 0 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.foot-tip-text {
+  font-size: 21rpx;
+  color: #A0A4AE;
+}
+
+.pane-safe {
+  height: calc(40rpx + env(safe-area-inset-bottom));
 }
 </style>

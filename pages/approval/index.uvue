@@ -1,0 +1,1110 @@
+<script lang="uts">
+/**
+ * 企业审批中心（移动端）
+ *
+ * @author 小华同学 ai
+ */
+import {
+	getMyPendingApprovals,
+	getMyProcessedApprovals,
+	getMyInitiatedApprovals,
+	getApprovalDetail,
+	approveApproval,
+	rejectApproval,
+	ApprovalInstanceItem,
+	ApprovalRecordItem
+} from '../../api/approval/index';
+
+export default {
+	data() {
+		return {
+			activeTab: 'pending' as string,
+			loading: false as boolean,
+			list: [] as ApprovalInstanceItem[],
+			pageNo: 1 as number,
+			pageSize: 20 as number,
+			total: 0 as number,
+			showDetail: false as boolean,
+			currentDetail: null as ApprovalInstanceItem | null,
+			showActionModal: false as boolean,
+			actionType: 'approve' as string,
+			actionTargetId: '' as string,
+			actionComment: '' as string,
+			submitting: false as boolean
+		}
+	},
+	onLoad() {
+		this.loadList();
+	},
+	onPullDownRefresh() {
+		this.pageNo = 1;
+		this.loadList().finally(() => {
+			uni.stopPullDownRefresh();
+		});
+	},
+	methods: {
+		switchTab(tab: string): void {
+			if (this.activeTab === tab) return;
+			this.activeTab = tab;
+			this.pageNo = 1;
+			this.loadList();
+		},
+		getTabTitle(): string {
+			if (this.activeTab === 'pending') return '待我审批';
+			if (this.activeTab === 'processed') return '我已审批';
+			return '我提交的';
+		},
+		getEmptyDesc(): string {
+			if (this.activeTab === 'pending') return '当前没有需要您处理的合同或用章审批';
+			if (this.activeTab === 'processed') return '您处理过的审批记录将汇总展示在这里';
+			return '您发起的合同或用章申请将展示在这里';
+		},
+		async loadList(): Promise<void> {
+			this.loading = true;
+			try {
+				let res: any = null;
+				if (this.activeTab === 'pending') {
+					res = await getMyPendingApprovals(this.pageNo, this.pageSize);
+				} else if (this.activeTab === 'processed') {
+					res = await getMyProcessedApprovals(this.pageNo, this.pageSize);
+				} else {
+					res = await getMyInitiatedApprovals(this.pageNo, this.pageSize);
+				}
+				const data = res ?? {};
+				this.list = (data.list as ApprovalInstanceItem[] | null) ?? [];
+				this.total = (data.total as number | null) ?? 0;
+			} catch (err: any) {
+				console.error('[审批中心] 加载列表失败:', err);
+				uni.showToast({
+					title: (err?.message as string | null) ?? '加载审批列表失败',
+					icon: 'none'
+				});
+			} finally {
+				this.loading = false;
+			}
+		},
+		async openDetail(item: ApprovalInstanceItem): Promise<void> {
+			try {
+				uni.showLoading({ title: '加载中...' });
+				const detail = await getApprovalDetail(item.approvalInstanceId);
+				this.currentDetail = detail ?? item;
+				this.showDetail = true;
+			} catch (err: any) {
+				uni.showToast({
+					title: (err?.message as string | null) ?? '获取详情失败',
+					icon: 'none'
+				});
+			} finally {
+				uni.hideLoading();
+			}
+		},
+		closeDetail(): void {
+			this.showDetail = false;
+		},
+		openAction(item: ApprovalInstanceItem, type: string): void {
+			this.actionTargetId = item.approvalInstanceId;
+			this.actionType = type;
+			this.actionComment = '';
+			this.showActionModal = true;
+		},
+		closeActionModal(): void {
+			this.showActionModal = false;
+		},
+		async submitAction(): Promise<void> {
+			const comment = this.actionComment.trim();
+			if (this.actionType === 'reject' && comment.length === 0) {
+				uni.showToast({ title: '请填写驳回原因', icon: 'none' });
+				return;
+			}
+			this.submitting = true;
+			try {
+				if (this.actionType === 'approve') {
+					await approveApproval(this.actionTargetId, comment);
+					uni.showToast({ title: '审批已通过', icon: 'success' });
+				} else {
+					await rejectApproval(this.actionTargetId, comment);
+					uni.showToast({ title: '已驳回审批', icon: 'success' });
+				}
+				this.showActionModal = false;
+				this.showDetail = false;
+				this.loadList();
+			} catch (err: any) {
+				uni.showToast({
+					title: (err?.message as string | null) ?? '操作失败',
+					icon: 'none'
+				});
+			} finally {
+				this.submitting = false;
+			}
+		},
+		goContractDetail(item: ApprovalInstanceItem): void {
+			const taskId = item.taskId ?? 0;
+			if (taskId > 0) {
+				uni.navigateTo({
+					url: `/pages/contract-detail/index?id=${taskId}`
+				});
+			}
+		},
+		getDisplayTitle(item: ApprovalInstanceItem): string {
+			return item.contractName ?? item.title ?? '未命名合同';
+		},
+		getSealNamesText(item: ApprovalInstanceItem): string {
+			const names = item.sealNames ?? [];
+			return names.join('、');
+		},
+		getCurrentApproversText(item: ApprovalInstanceItem): string {
+			const names = item.currentApproverNames ?? [];
+			return names.join('、');
+		},
+		getBizTypeText(bizType: string): string {
+			return bizType === 'CONTRACT_INITIATE' ? '合同发起审批' : '企业用章审批';
+		},
+		getStatusText(status: number): string {
+			if (status === 0) return '审批中';
+			if (status === 1) return '已通过';
+			if (status === 2) return '已驳回';
+			if (status === 3) return '已撤销';
+			return '未知';
+		},
+		getRecordStatusText(status: number): string {
+			if (status === -1) return '等待前序';
+			if (status === 0) return '待审批';
+			if (status === 1) return '已同意';
+			if (status === 2) return '已驳回';
+			if (status === 3) return '已跳过';
+			if (status === 4) return '已撤销';
+			return '未知';
+		},
+		getRecords(): ApprovalRecordItem[] {
+			if (this.currentDetail == null) return [];
+			return this.currentDetail.records ?? [];
+		}
+	}
+}
+</script>
+
+<template>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金「审批工作台」头卡 -->
+		<view class="hero-card">
+			<view class="hero-top">
+				<view class="hero-title-wrap">
+					<text class="hero-eyebrow">ENTERPRISE APPROVAL</text>
+					<text class="hero-title">企业审批工作台</text>
+				</view>
+				<view class="hero-count-box">
+					<text class="hero-count-num">{{ total }}</text>
+					<text class="hero-count-label">{{ getTabTitle() }}</text>
+				</view>
+			</view>
+
+			<!-- 内嵌 3 段式黑金切换器 -->
+			<view class="seg-bar">
+				<view
+					class="seg-item"
+					:class="{ 'seg-item--active': activeTab === 'pending' }"
+					@click="switchTab('pending')"
+				>
+					<text class="seg-text" :class="{ 'seg-text--active': activeTab === 'pending' }">待我审批</text>
+				</view>
+				<view
+					class="seg-item"
+					:class="{ 'seg-item--active': activeTab === 'processed' }"
+					@click="switchTab('processed')"
+				>
+					<text class="seg-text" :class="{ 'seg-text--active': activeTab === 'processed' }">我已审批</text>
+				</view>
+				<view
+					class="seg-item"
+					:class="{ 'seg-item--active': activeTab === 'initiated' }"
+					@click="switchTab('initiated')"
+				>
+					<text class="seg-text" :class="{ 'seg-text--active': activeTab === 'initiated' }">我提交的</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 加载中 -->
+		<view v-if="loading && list.length === 0" class="state-card">
+			<text class="state-desc">正在加载审批单据...</text>
+		</view>
+
+		<!-- 空状态 -->
+		<view v-else-if="list.length === 0" class="state-card">
+			<view class="empty-ico-box">
+				<text class="fa fa-inbox empty-ico"></text>
+			</view>
+			<text class="empty-title">暂无{{ getTabTitle() }}记录</text>
+			<text class="empty-desc">{{ getEmptyDesc() }}</text>
+		</view>
+
+		<!-- 审批卷宗卡片列表 -->
+		<view v-else class="card-list">
+			<view
+				v-for="item in list"
+				:key="item.approvalInstanceId"
+				class="approval-card"
+				@click="openDetail(item)"
+			>
+				<view class="card-top">
+					<view class="biz-pill">
+						<text class="fa biz-ico" :class="item.bizType === 'SEAL_USE' ? 'fa-stamp' : 'fa-file-signature'"></text>
+						<text class="biz-text">{{ item.bizTypeName ?? getBizTypeText(item.bizType) }}</text>
+					</view>
+					<view class="status-pill" :class="'status-pill--' + item.status">
+						<text class="status-text" :class="'status-text--' + item.status">
+							{{ item.statusName ?? getStatusText(item.status) }}
+						</text>
+					</view>
+				</view>
+
+				<text class="card-title">{{ getDisplayTitle(item) }}</text>
+
+				<!-- 暖瓷结构化摘要块 -->
+				<view class="meta-panel">
+					<view class="meta-line">
+						<text class="meta-label">申请人</text>
+						<text class="meta-val">{{ item.initiatorName ?? '企业成员' }}</text>
+					</view>
+					<view v-if="item.bizType === 'SEAL_USE' && getSealNamesText(item) !== ''" class="meta-line">
+						<text class="meta-label">申请用章</text>
+						<text class="meta-val">{{ getSealNamesText(item) }}</text>
+					</view>
+					<view v-if="item.status === 0" class="meta-line">
+						<text class="meta-label">审批进度</text>
+						<text class="meta-val">
+							第 {{ item.currentLevel }}/{{ item.totalLevels }} 级{{ getCurrentApproversText(item) !== '' ? (' · 待 ' + getCurrentApproversText(item)) : '' }}
+						</text>
+					</view>
+					<view v-if="item.applyReason" class="meta-line">
+						<text class="meta-label">申请说明</text>
+						<text class="meta-val">{{ item.applyReason }}</text>
+					</view>
+				</view>
+
+				<!-- 底部操作行 -->
+				<view class="card-foot">
+					<view class="contract-link v2-pressable" @click.stop="goContractDetail(item)">
+						<text class="contract-link-text">查看合同</text>
+						<text class="fa fa-chevron-right contract-link-ico"></text>
+					</view>
+
+					<view v-if="activeTab === 'pending' && item.status === 0" class="foot-actions">
+						<view class="btn-reject v2-pressable" @click.stop="openAction(item, 'reject')">
+							<text class="btn-reject-text">驳回</text>
+						</view>
+						<view class="btn-approve v2-pressable" @click.stop="openAction(item, 'approve')">
+							<text class="btn-approve-text">同意</text>
+						</view>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 暖瓷黑金贴底「审批流转详情抽屉」 -->
+		<view v-if="showDetail && currentDetail != null" class="sheet-mask" @click="closeDetail">
+			<view class="sheet-panel" @click.stop>
+				<view class="sheet-handle"></view>
+
+				<view class="sheet-header">
+					<view class="sheet-title-col">
+						<text class="sheet-title">审批流转详情</text>
+						<text class="sheet-sub">{{ currentDetail.bizTypeName ?? getBizTypeText(currentDetail.bizType) }}</text>
+					</view>
+					<view class="sheet-close v2-pressable" @click="closeDetail">
+						<text class="fa fa-xmark sheet-close-ico"></text>
+					</view>
+				</view>
+
+				<scroll-view class="sheet-scroll" scroll-y="true" :show-scrollbar="false" :enhanced="true">
+					<!-- 基础信息纯白卡 -->
+					<view class="detail-card">
+						<view class="detail-row">
+							<text class="detail-label">合同名称</text>
+							<text class="detail-value">{{ getDisplayTitle(currentDetail) }}</text>
+						</view>
+						<view class="detail-row">
+							<text class="detail-label">申请人</text>
+							<text class="detail-value">{{ currentDetail.initiatorName ?? '企业成员' }}</text>
+						</view>
+						<view v-if="currentDetail.bizType === 'SEAL_USE' && getSealNamesText(currentDetail) !== ''" class="detail-row">
+							<text class="detail-label">申请用章</text>
+							<text class="detail-value">{{ getSealNamesText(currentDetail) }}</text>
+						</view>
+						<view class="detail-row">
+							<text class="detail-label">当前状态</text>
+							<view class="status-pill status-pill--dot" :class="'status-pill--' + currentDetail.status">
+								<view class="status-dot" :class="'status-dot--' + currentDetail.status"></view>
+								<text class="status-text" :class="'status-text--' + currentDetail.status">
+									{{ currentDetail.statusName ?? getStatusText(currentDetail.status) }}
+								</text>
+							</view>
+						</view>
+						<view class="detail-row detail-row--last">
+							<text class="detail-label">申请说明</text>
+							<text class="detail-value">{{ currentDetail.applyReason ?? '无' }}</text>
+						</view>
+					</view>
+
+					<!-- 审批节点时间轴 -->
+					<text class="timeline-heading">审批节点进度</text>
+					<view class="timeline-card">
+						<view
+							v-for="(rec, idx) in getRecords()"
+							:key="rec.id"
+							class="node-item"
+							:class="{ 'node-item--last': idx === getRecords().length - 1 }"
+						>
+							<view class="node-axis">
+								<view
+									class="node-dot"
+									:class="{
+										'node-dot--ok': rec.status === 1,
+										'node-dot--reject': rec.status === 2,
+										'node-dot--pending': rec.status === 0
+									}"
+								></view>
+								<view v-if="idx < getRecords().length - 1" class="node-line"></view>
+							</view>
+							<view class="node-content">
+								<view class="node-head">
+									<text class="node-name">
+										{{ rec.nodeName ?? ('第' + rec.level + '级审批') }} · {{ rec.approveMode === 'ALL' ? '会签' : '或签' }}
+									</text>
+									<view
+										class="node-status-pill"
+										:class="{
+											'node-status-pill--ok': rec.status === 1,
+											'node-status-pill--reject': rec.status === 2,
+											'node-status-pill--pending': rec.status === 0
+										}"
+									>
+										<text
+											class="node-status-text"
+											:class="{
+												'node-status-text--ok': rec.status === 1,
+												'node-status-text--reject': rec.status === 2,
+												'node-status-text--pending': rec.status === 0
+											}"
+										>
+											{{ rec.statusName ?? getRecordStatusText(rec.status) }}
+										</text>
+									</view>
+								</view>
+								<text class="node-approver">审批人：{{ rec.approverName ?? '企业成员' }}</text>
+								<view v-if="rec.comment" class="node-comment-box">
+									<text class="node-comment">审批意见：{{ rec.comment }}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+
+		<!-- 暖瓷黑金贴底「同意/驳回意见抽屉」 -->
+		<view v-if="showActionModal" class="sheet-mask" @click="closeActionModal">
+			<view class="sheet-panel" @click.stop>
+				<view class="sheet-handle"></view>
+
+				<view class="sheet-header">
+					<view class="sheet-title-col">
+						<text class="sheet-title">{{ actionType === 'approve' ? '同意该审批' : '驳回该审批' }}</text>
+						<text class="sheet-sub">
+							{{ actionType === 'approve' ? '审批通过后将自动流转至下一环节' : '请说明驳回原因，便于发起人修改重提' }}
+						</text>
+					</view>
+					<view class="sheet-close v2-pressable" @click="closeActionModal">
+						<text class="fa fa-xmark sheet-close-ico"></text>
+					</view>
+				</view>
+
+				<view class="comment-box">
+					<textarea
+						v-model="actionComment"
+						class="comment-input"
+						:placeholder="actionType === 'approve' ? '填写审批意见（选填）' : '请输入驳回原因（必填）'"
+						placeholder-style="color: #9EA2AC;"
+						maxlength="300"
+					/>
+				</view>
+
+				<view class="dialog-btns">
+					<view class="dialog-cancel v2-pressable" @click="closeActionModal">
+						<text class="dialog-cancel-text">取消</text>
+					</view>
+					<view
+						class="dialog-confirm v2-pressable"
+						:class="{ 'dialog-confirm--reject': actionType === 'reject' }"
+						@click="submitAction"
+					>
+						<text
+							class="dialog-confirm-text"
+							:class="{ 'dialog-confirm-text--reject': actionType === 'reject' }"
+						>
+							{{ submitting ? '提交中...' : (actionType === 'approve' ? '确认同意' : '确认驳回') }}
+						</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<style>
+@import url("../../static/styles/fontawesome.css");
+
+.fa {
+	font-family: 'Font Awesome 6 Free';
+	font-weight: 900;
+	font-style: normal;
+}
+
+.page-root {
+	display: flex;
+	min-height: 100vh;
+	background-color: #F4F3EF;
+	padding: 20rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
+	flex-direction: column;
+}
+
+/* 顶部曜石墨黑金审批工作台头卡 */
+.hero-card {
+	background-color: #141821;
+	border-radius: 30rpx;
+	padding: 28rpx 26rpx 24rpx;
+	margin-bottom: 24rpx;
+}
+
+.hero-top {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	margin-bottom: 24rpx;
+}
+
+.hero-title-wrap {
+	display: flex;
+	flex-direction: column;
+}
+
+.hero-eyebrow {
+	font-size: 18rpx;
+	font-weight: 700;
+	color: #D8B878;
+	letter-spacing: 2rpx;
+	margin-bottom: 6rpx;
+}
+
+.hero-title {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+	line-height: 46rpx;
+}
+
+.hero-count-box {
+	display: flex;
+	align-items: flex-end;
+}
+
+.hero-count-num {
+	font-size: 42rpx;
+	font-weight: 700;
+	color: #D8B878;
+	line-height: 46rpx;
+}
+
+.hero-count-label {
+	font-size: 21rpx;
+	color: rgba(255, 255, 255, 0.56);
+	margin-top: 4rpx;
+}
+
+/* 内嵌 3 段式切换器 */
+.seg-bar {
+	display: flex;
+	flex-direction: row;
+	background-color: rgba(255, 255, 255, 0.08);
+	border-radius: 22rpx;
+	padding: 6rpx;
+}
+
+.seg-item {
+	display: flex;
+	flex: 1;
+	height: 64rpx;
+	border-radius: 18rpx;
+	align-items: center;
+	justify-content: center;
+}
+
+.seg-item--active {
+	background-color: #D8B878;
+}
+
+.seg-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: rgba(255, 255, 255, 0.72);
+}
+
+.seg-text--active {
+	color: #141821;
+	font-weight: 700;
+}
+
+/* 空状态 / 加载态卡片 */
+.state-card {
+	display: flex;
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 84rpx 40rpx;
+	align-items: center;
+	justify-content: center;
+}
+
+.state-desc {
+	font-size: 26rpx;
+	color: #8E939E;
+}
+
+.empty-ico-box {
+	display: flex;
+	width: 108rpx;
+	height: 108rpx;
+	border-radius: 54rpx;
+	background-color: #F4F3EF;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 22rpx;
+}
+
+.empty-ico {
+	font-size: 42rpx;
+	color: #9A7836;
+}
+
+.empty-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 10rpx;
+}
+
+.empty-desc {
+	font-size: 24rpx;
+	color: #8E939E;
+	text-align: center;
+	line-height: 36rpx;
+}
+
+/* 审批卷宗卡片 */
+.card-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.approval-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 26rpx 24rpx 22rpx;
+	margin-bottom: 20rpx;
+}
+
+.card-top {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 16rpx;
+}
+
+.biz-pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 40rpx;
+	padding: 0 16rpx;
+	border-radius: 20rpx;
+	background-color: #F6EFE0;
+}
+
+.biz-ico {
+	font-size: 20rpx;
+	color: #9A7836;
+	margin-right: 8rpx;
+}
+
+.biz-text {
+	font-size: 21rpx;
+	font-weight: 600;
+	color: #9A7836;
+}
+
+.status-pill {
+	display: flex;
+	height: 40rpx;
+	padding: 0 16rpx;
+	border-radius: 20rpx;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	background-color: #F0EFEA;
+}
+
+.status-pill--0 { background-color: #FBF4EB; }
+.status-pill--1 { background-color: #EAF5F1; }
+.status-pill--2 { background-color: #FCEEEE; }
+
+.status-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 5rpx;
+	background-color: #8E939E;
+	margin-right: 8rpx;
+}
+
+.status-dot--0 { background-color: #B8742A; }
+.status-dot--1 { background-color: #2E7D6B; }
+.status-dot--2 { background-color: #B83B3B; }
+
+.status-text {
+	font-size: 21rpx;
+	font-weight: 600;
+	color: #5C616B;
+}
+
+.status-text--0 { color: #B8742A; }
+.status-text--1 { color: #2E7D6B; }
+.status-text--2 { color: #B83B3B; }
+
+.card-title {
+	font-size: 31rpx;
+	font-weight: 700;
+	color: #141821;
+	line-height: 44rpx;
+	margin-bottom: 18rpx;
+}
+
+.meta-panel {
+	background-color: #F8F7F4;
+	border-radius: 18rpx;
+	padding: 18rpx 20rpx;
+	margin-bottom: 20rpx;
+}
+
+.meta-line {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	margin-bottom: 10rpx;
+}
+
+.meta-line:last-child {
+	margin-bottom: 0;
+}
+
+.meta-label {
+	width: 120rpx;
+	font-size: 23rpx;
+	color: #8E939E;
+	flex-shrink: 0;
+}
+
+.meta-val {
+	flex: 1;
+	font-size: 23rpx;
+	color: #2B303A;
+	font-weight: 500;
+	line-height: 34rpx;
+}
+
+.card-foot {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding-top: 18rpx;
+	border-top-width: 1rpx;
+	border-top-style: solid;
+	border-top-color: #F2F1EC;
+}
+
+.contract-link {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 8rpx 0;
+}
+
+.contract-link-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #5C616B;
+	margin-right: 8rpx;
+}
+
+.contract-link-ico {
+	font-size: 20rpx;
+	color: #9EA2AC;
+}
+
+.foot-actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.btn-reject {
+	display: flex;
+	height: 62rpx;
+	padding: 0 28rpx;
+	border-radius: 31rpx;
+	background-color: #FFFFFF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #F2DFDF;
+	align-items: center;
+	justify-content: center;
+	margin-right: 14rpx;
+}
+
+.btn-reject-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #B83B3B;
+}
+
+.btn-approve {
+	display: flex;
+	height: 62rpx;
+	padding: 0 32rpx;
+	border-radius: 31rpx;
+	background-color: #141821;
+	align-items: center;
+	justify-content: center;
+}
+
+.btn-approve-text {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #D8B878;
+}
+
+/* 暖瓷黑金贴底抽屉 */
+.sheet-mask {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background-color: rgba(20, 24, 33, 0.52);
+	z-index: 999;
+}
+
+.sheet-panel {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background-color: #F4F3EF;
+	border-radius: 36rpx 36rpx 0 0;
+	padding: 20rpx 28rpx calc(32rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
+	z-index: 1000;
+}
+
+.sheet-handle {
+	width: 72rpx;
+	height: 8rpx;
+	border-radius: 4rpx;
+	background-color: #D8D4C9;
+	margin: 0 auto 22rpx;
+}
+
+.sheet-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 22rpx;
+}
+
+.sheet-title-col {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.sheet-title {
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 4rpx;
+}
+
+.sheet-sub {
+	font-size: 22rpx;
+	color: #8E939E;
+}
+
+.sheet-close {
+	display: flex;
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 30rpx;
+	background-color: #FFFFFF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	align-items: center;
+	justify-content: center;
+	margin-left: 16rpx;
+}
+
+.sheet-close-ico {
+	font-size: 26rpx;
+	color: #5C616B;
+}
+
+.sheet-scroll {
+	max-height: 760rpx;
+}
+
+.detail-card {
+	background-color: #FFFFFF;
+	border-radius: 24rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 0 24rpx;
+	margin-bottom: 24rpx;
+}
+
+.detail-row {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	justify-content: space-between;
+	padding: 22rpx 0;
+	border-bottom-width: 1rpx;
+	border-bottom-style: solid;
+	border-bottom-color: #F2F1EC;
+}
+
+.detail-row--last {
+	border-bottom-width: 0;
+}
+
+.detail-label {
+	width: 140rpx;
+	font-size: 24rpx;
+	color: #8E939E;
+	flex-shrink: 0;
+}
+
+.detail-value {
+	flex: 1;
+	font-size: 25rpx;
+	font-weight: 600;
+	color: #141821;
+	text-align: right;
+	line-height: 36rpx;
+}
+
+.timeline-heading {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #5C616B;
+	margin-left: 6rpx;
+	margin-bottom: 14rpx;
+}
+
+.timeline-card {
+	background-color: #FFFFFF;
+	border-radius: 24rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 24rpx;
+	margin-bottom: 12rpx;
+}
+
+.node-item {
+	display: flex;
+	flex-direction: row;
+	padding-bottom: 24rpx;
+}
+
+.node-item--last {
+	padding-bottom: 0;
+}
+
+.node-axis {
+	display: flex;
+	width: 32rpx;
+	align-items: center;
+	margin-right: 16rpx;
+}
+
+.node-dot {
+	width: 18rpx;
+	height: 18rpx;
+	border-radius: 9rpx;
+	background-color: #C9C7BF;
+	margin-top: 8rpx;
+}
+
+.node-dot--ok { background-color: #2E7D6B; }
+.node-dot--reject { background-color: #B83B3B; }
+.node-dot--pending { background-color: #D8B878; }
+
+.node-line {
+	width: 2rpx;
+	flex: 1;
+	background-color: #ECEAE3;
+	margin-top: 8rpx;
+}
+
+.node-content {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.node-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 6rpx;
+}
+
+.node-name {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #141821;
+}
+
+.node-status-pill {
+	display: flex;
+	height: 36rpx;
+	padding: 0 14rpx;
+	border-radius: 18rpx;
+	background-color: #F0EFEA;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.node-status-pill--ok { background-color: #EAF5F1; }
+.node-status-pill--reject { background-color: #FCEEEE; }
+.node-status-pill--pending { background-color: #FBF4EB; }
+
+.node-status-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #8E939E;
+}
+
+.node-status-text--ok { color: #2E7D6B; }
+.node-status-text--reject { color: #B83B3B; }
+.node-status-text--pending { color: #B8742A; }
+
+.node-approver {
+	font-size: 23rpx;
+	color: #5C616B;
+	margin-bottom: 6rpx;
+}
+
+.node-comment-box {
+	background-color: #F8F7F4;
+	border-radius: 14rpx;
+	padding: 12rpx 16rpx;
+	margin-top: 4rpx;
+}
+
+.node-comment {
+	font-size: 22rpx;
+	color: #5C616B;
+	line-height: 32rpx;
+}
+
+/* 审批意见抽屉 */
+.comment-box {
+	background-color: #FFFFFF;
+	border-radius: 22rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 22rpx;
+	margin-bottom: 24rpx;
+}
+
+.comment-input {
+	width: 100%;
+	height: 180rpx;
+	font-size: 26rpx;
+	color: #141821;
+	line-height: 38rpx;
+}
+
+.dialog-btns {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.dialog-cancel {
+	display: flex;
+	flex: 1;
+	height: 88rpx;
+	border-radius: 44rpx;
+	background-color: #FFFFFF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #E5E2D9;
+	align-items: center;
+	justify-content: center;
+}
+
+.dialog-cancel-text {
+	font-size: 28rpx;
+	font-weight: 600;
+	color: #5C616B;
+}
+
+.dialog-confirm {
+	display: flex;
+	flex: 2;
+	height: 88rpx;
+	border-radius: 44rpx;
+	background-color: #141821;
+	align-items: center;
+	justify-content: center;
+}
+
+.dialog-confirm--reject {
+	background-color: #B83B3B;
+}
+
+.dialog-confirm-text {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #D8B878;
+}
+
+.dialog-confirm-text--reject {
+	color: #FFFFFF;
+}
+</style>

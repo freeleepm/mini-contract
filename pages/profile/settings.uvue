@@ -1,91 +1,114 @@
 <script>
-	import { APP_VERSION } from '../../config/app.config';
+	import { APP_NAME, APP_EN_NAME, APP_VERSION } from '../../config/app.config';
 
 	/**
-	 * 设置页面
+	 * 系统设置页面
+	 *
+	 * @author 小华同学AI
 	 */
 	export default {
 		data() {
 			return {
+				appName: APP_NAME,
+				appEnName: APP_EN_NAME,
 				appVersion: APP_VERSION,
-				// 是否显示退出登录确认框
 				showLogoutConfirm: false
 			}
 		},
 		methods: {
-			// 返回上一页
 			goBack(): void {
 				uni.navigateBack();
 			},
-			
-			// 跳转到关于页面
-			goToAbout(): void {
-				uni.navigateTo({
-					url: '/pages/profile/about'
-				});
-			},
-			
-			// 跳转到帮助中心
-			goToHelp(): void {
-				uni.navigateTo({
-					url: '/pages/profile/help'
-				});
-			},
-			
-			// 跳转到用户协议
-			goToUserAgreement(): void {
-				uni.navigateTo({
-					url: '/pages/agreement/user'
-				});
-			},
-			
-			// 跳转到隐私政策
-			goToPrivacyPolicy(): void {
-				uni.navigateTo({
-					url: '/pages/agreement/privacy'
-				});
-			},
-			
-			// 跳转到修改密码页面
+
 			goToChangePassword(): void {
 				uni.navigateTo({
 					url: '/pages/profile/change-password'
 				});
 			},
-			
-			// 显示退出登录确认框
+
+			goToChangePhone(): void {
+				uni.navigateTo({
+					url: '/pages/profile/change-phone'
+				});
+			},
+
+			clearLocalCache(): void {
+				uni.showModal({
+					title: '清除临时缓存',
+					content: '将清理本地临时缓存数据，不会影响您的登录状态及云端合同与印章。',
+					confirmColor: '#141821',
+					success: (res) => {
+						if (res.confirm) {
+							try {
+								const info = uni.getStorageInfoSync();
+								const keepKeys = ['token', 'refreshToken', 'userInfo', 'currentEnterprise', 'sealToken', 'privacyAgreed'];
+								(info.keys || []).forEach((k: string) => {
+									if (!keepKeys.includes(k)) {
+										uni.removeStorageSync(k);
+									}
+								});
+							} catch (e) {
+								console.warn('清理缓存异常:', e);
+							}
+							uni.showToast({
+								title: '缓存已清理',
+								icon: 'success'
+							});
+						}
+					}
+				});
+			},
+
+			goToAbout(): void {
+				uni.navigateTo({
+					url: '/pages/profile/about'
+				});
+			},
+
+			goToHelp(): void {
+				uni.navigateTo({
+					url: '/pages/profile/help'
+				});
+			},
+
+			goToUserAgreement(): void {
+				uni.navigateTo({
+					url: '/pages/agreement/user'
+				});
+			},
+
+			goToPrivacyPolicy(): void {
+				uni.navigateTo({
+					url: '/pages/agreement/privacy'
+				});
+			},
+
 			showLogoutConfirmation(): void {
 				this.showLogoutConfirm = true;
 			},
-			
-			// 取消退出登录
+
 			cancelLogout(): void {
 				this.showLogoutConfirm = false;
 			},
-			
-			// 确认退出登录
+
 			confirmLogout(): void {
 				this.showLogoutConfirm = false;
-				
+
 				uni.showLoading({
 					title: '退出中...'
 				});
-				
-				// 清除用户登录状态和缓存
+
 				try {
 					uni.clearStorageSync();
-					console.log('清除缓存成功');
 				} catch (e) {
 					console.error('清除缓存失败:', e);
 				}
-				
-				// 跳转到登录页
+
 				try {
 					uni.reLaunch({
 						url: '/pages/login/index',
 						success: () => {
 							uni.hideLoading();
-							console.log('成功跳转到登录页');
 						},
 						fail: (err) => {
 							uni.hideLoading();
@@ -102,82 +125,122 @@
 </script>
 
 <template>
-	<view class="container">
-		<!-- 设置列表 -->
-		<scroll-view class="content-section" scroll-y="true">
-			<view class="setting-group">
-				<!-- 安全设置 -->
-				<view class="setting-section">
-					<view class="section-title">
-						<text class="title-text">安全设置</text>
-					</view>
-					
-					<!-- 修改密码 -->
-					<view class="setting-item" @click="goToChangePassword">
-						<text class="item-label">修改密码</text>
-						<text class="icon icon-chevron-right"></text>
-					</view>
-					
+	<view class="page-root">
+		<!-- 账号与安全 -->
+		<text class="group-label">账号与安全</text>
+		<view class="card-group">
+			<view class="row-item" hover-class="row-item--hover" @click="goToChangePassword">
+				<view class="row-ico-box">
+					<text class="fa fa-lock row-ico"></text>
 				</view>
-				
-				<!-- 通用设置 -->
-				<view class="setting-section">
-					<view class="section-title">
-						<text class="title-text">通用</text>
-					</view>
-					
-					<!-- 关于我们 -->
-					<view class="setting-item" @click="goToAbout">
-						<text class="item-label">关于我们</text>
-						<view class="item-right">
-							<text class="item-value">{{appVersion}}</text>
-							<text class="icon icon-chevron-right"></text>
-						</view>
-					</view>
-					
-					<!-- 帮助中心 -->
-					<view class="setting-item" @click="goToHelp">
-						<text class="item-label">帮助中心</text>
-						<text class="icon icon-chevron-right"></text>
-					</view>
-					
-					<!-- 用户协议 -->
-					<view class="setting-item" @click="goToUserAgreement">
-						<text class="item-label">用户协议</text>
-						<text class="icon icon-chevron-right"></text>
-					</view>
-					
-					<!-- 隐私政策 -->
-					<view class="setting-item" @click="goToPrivacyPolicy">
-						<text class="item-label">隐私政策</text>
-						<text class="icon icon-chevron-right"></text>
-					</view>
+				<view class="row-body">
+					<text class="row-title">修改登录密码</text>
+					<text class="row-desc">定期更新密码，保障电子签章账号安全</text>
 				</view>
-				
-				<!-- 退出登录 -->
-				<view class="logout-button-container">
-					<button class="logout-button" @click="showLogoutConfirmation">
-						<text class="button-text">退出登录</text>
-					</button>
-				</view>
+				<text class="fa fa-chevron-right row-arrow"></text>
 			</view>
-		</scroll-view>
-		
-		<!-- 退出登录确认弹窗 -->
-		<view v-if="showLogoutConfirm" class="modal-overlay">
-			<view class="modal-container">
-				<view class="modal-header">
-					<text class="modal-title">确认退出</text>
+
+			<view class="row-item" hover-class="row-item--hover" @click="goToChangePhone">
+				<view class="row-ico-box">
+					<text class="fa fa-mobile-screen row-ico"></text>
 				</view>
-				<view class="modal-body">
-					<text class="modal-message">确定要退出登录吗？</text>
+				<view class="row-body">
+					<text class="row-title">更换绑定手机</text>
+					<text class="row-desc">用于短信验证码登录与合同签署通知</text>
 				</view>
-				<view class="modal-footer">
-					<view class="modal-button cancel" @click="cancelLogout">
-						<text class="button-text">取消</text>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+
+			<view class="row-item row-item--last" hover-class="row-item--hover" @click="clearLocalCache">
+				<view class="row-ico-box">
+					<text class="fa fa-broom row-ico"></text>
+				</view>
+				<view class="row-body">
+					<text class="row-title">清除临时缓存</text>
+					<text class="row-desc">释放本地空间，不影响云端合同与印章</text>
+				</view>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+		</view>
+
+		<!-- 关于与合规 -->
+		<text class="group-label">关于与合规</text>
+		<view class="card-group">
+			<view class="row-item" hover-class="row-item--hover" @click="goToAbout">
+				<view class="row-ico-box">
+					<text class="fa fa-circle-info row-ico"></text>
+				</view>
+				<view class="row-body">
+					<text class="row-title">关于我们</text>
+					<text class="row-desc">平台简介、CA 资质与版本信息</text>
+				</view>
+				<text class="row-val">{{ appVersion }}</text>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+
+			<view class="row-item" hover-class="row-item--hover" @click="goToHelp">
+				<view class="row-ico-box">
+					<text class="fa fa-circle-question row-ico"></text>
+				</view>
+				<view class="row-body">
+					<text class="row-title">帮助中心</text>
+					<text class="row-desc">常见问题解答与签署操作指南</text>
+				</view>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+
+			<view class="row-item" hover-class="row-item--hover" @click="goToUserAgreement">
+				<view class="row-ico-box">
+					<text class="fa fa-file-lines row-ico"></text>
+				</view>
+				<view class="row-body">
+					<text class="row-title">用户服务协议</text>
+					<text class="row-desc">电子签章平台服务条款与权利义务</text>
+				</view>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+
+			<view class="row-item row-item--last" hover-class="row-item--hover" @click="goToPrivacyPolicy">
+				<view class="row-ico-box">
+					<text class="fa fa-shield-halved row-ico"></text>
+				</view>
+				<view class="row-body">
+					<text class="row-title">隐私保护政策</text>
+					<text class="row-desc">个人信息收集、加密与合规保护说明</text>
+				</view>
+				<text class="fa fa-chevron-right row-arrow"></text>
+			</view>
+		</view>
+
+		<!-- 统一风格全宽危险操作胶囊 -->
+		<view class="logout-zone">
+			<view class="logout-btn v2-pressable" @click="showLogoutConfirmation">
+				<text class="fa fa-right-from-bracket logout-ico"></text>
+				<text class="logout-text">退出当前账号</text>
+			</view>
+		</view>
+
+		<!-- 同源暖瓷黑金贴底「退出登录确认抽屉」 -->
+		<view v-if="showLogoutConfirm" class="sheet-mask" @click="cancelLogout">
+			<view class="sheet-panel" @click.stop>
+				<view class="sheet-handle"></view>
+
+				<view class="sheet-header">
+					<view class="sheet-title-col">
+						<text class="sheet-title">确认退出当前账号</text>
+						<text class="sheet-sub">退出后需重新验证手机号或密码才能查看合同与印章</text>
 					</view>
-					<view class="modal-button confirm" @click="confirmLogout">
-						<text class="button-text">确定</text>
+					<view class="sheet-close v2-pressable" @click="cancelLogout">
+						<text class="fa fa-xmark sheet-close-ico"></text>
+					</view>
+				</view>
+
+				<view class="sheet-footer">
+					<view class="sheet-btn sheet-btn--cancel v2-pressable" @click="cancelLogout">
+						<text class="sheet-btn-text sheet-btn-text--cancel">暂不退出</text>
+					</view>
+					<view class="sheet-btn sheet-btn--danger v2-pressable" @click="confirmLogout">
+						<text class="sheet-btn-text sheet-btn-text--danger">确认退出</text>
 					</view>
 				</view>
 			</view>
@@ -186,179 +249,254 @@
 </template>
 
 <style>
-	.container {
-		flex: 1;
-		background-color: #F7F9FC;
-	}
-	
-	/* 设置列表 */
-	.content-section {
-		flex: 1;
-		padding: 32rpx;
-	}
-	
-	/* 设置区块 */
-	.setting-section {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		margin-bottom: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-		overflow: hidden;
-	}
-	
-	.section-title {
-		padding: 24rpx 32rpx;
-		border-bottom: 1rpx solid #F0F0F0;
-	}
-	
-	.section-title .title-text {
-		font-size: 30rpx;
-		font-weight: bold;
-		color: #333333;
-	}
-	
-	/* 设置项样式 */
-	.setting-item {
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-		padding: 24rpx 32rpx;
-		border-bottom: 1rpx solid #F0F0F0;
-	}
-	
-	.setting-item:last-child {
-		border-bottom: none;
-	}
-	
-	.item-label {
-		font-size: 28rpx;
-		color: #333333;
-	}
-	
-	.item-right {
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.item-value {
-		font-size: 28rpx;
-		color: #999999;
-		margin-right: 12rpx;
-	}
-	
-	.icon-chevron-right {
-		font-size: 26rpx;
-		color: #BBBBBB;
-	}
-	
-	.icon {
+	@import url("../../static/styles/fontawesome.css");
+
+	.fa {
 		font-family: 'Font Awesome 6 Free';
 		font-weight: 900;
 		font-style: normal;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
 	}
-	
-	/* 退出登录按钮 */
-	.logout-button-container {
-		padding: 0 32rpx 24rpx 32rpx;
+
+	.page-root {
+		display: flex;
+		min-height: 100vh;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		flex-direction: column;
 	}
-	
-	.logout-button {
-		background-color: #F56C6C;
-		height: 90rpx;
-		border-radius: 12rpx;
-		box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
+
+	/* 分组标签 */
+	.group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8E939E;
+		margin-left: 8rpx;
+		margin-bottom: 14rpx;
+	}
+
+	/* 纯白卡片组 */
+	.card-group {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-bottom: 28rpx;
+		overflow: hidden;
+	}
+
+	.row-item {
 		display: flex;
 		flex-direction: row;
 		align-items: center;
+		padding: 26rpx 24rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.row-item--last {
+		border-bottom-width: 0;
+	}
+
+	.row-item--hover {
+		background-color: #FAF9F6;
+	}
+
+	.row-ico-box {
+		display: flex;
+		width: 64rpx;
+		height: 64rpx;
+		border-radius: 18rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+	}
+
+	.row-ico {
+		font-size: 26rpx;
+		color: #141821;
+	}
+
+	.row-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+	}
+
+	.row-title {
+		font-size: 28rpx;
+		font-weight: 600;
+		color: #141821;
+		line-height: 38rpx;
+	}
+
+	.row-desc {
+		font-size: 22rpx;
+		color: #8E939E;
+		margin-top: 4rpx;
+	}
+
+	.row-val {
+		font-size: 24rpx;
+		color: #8E939E;
+		margin-right: 12rpx;
+	}
+
+	.row-arrow {
+		font-size: 20rpx;
+		color: #C4C7CE;
+	}
+
+	/* 统一风格全宽危险操作胶囊 */
+	.logout-zone {
+		margin-top: 8rpx;
+	}
+
+	.logout-btn {
+		display: flex;
+		height: 92rpx;
+		border-radius: 46rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #F2DFDF;
+		flex-direction: row;
+		align-items: center;
 		justify-content: center;
 	}
-	
-	.logout-button .button-text {
-		font-size: 32rpx;
-		color: #FFFFFF;
-		text-align: center;
+
+	.logout-ico {
+		font-size: 26rpx;
+		color: #B83B3B;
+		margin-right: 12rpx;
 	}
-	
-	/* 弹窗 */
-	.modal-overlay {
+
+	.logout-text {
+		font-size: 28rpx;
+		font-weight: 600;
+		color: #B83B3B;
+	}
+
+	/* 同源暖瓷黑金贴底抽屉 */
+	.sheet-mask {
 		position: fixed;
 		top: 0;
+		left: 0;
 		right: 0;
 		bottom: 0;
-		left: 0;
-		background-color: rgba(0, 0, 0, 0.5);
-		align-items: center;
-		justify-content: center;
+		background-color: rgba(20, 24, 33, 0.52);
 		z-index: 999;
 	}
-	
-	.modal-container {
-		width: 620rpx;
-		background-color: #FFFFFF;
-		border-radius: 20rpx;
-		overflow: hidden;
-		box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.15);
+
+	.sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-radius: 36rpx 36rpx 0 0;
+		padding: 20rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		z-index: 1000;
 	}
-	
-	.modal-header {
-		padding: 40rpx 32rpx 32rpx 32rpx;
-		align-items: center;
-		justify-content: center;
-		border-bottom: none;
+
+	.sheet-handle {
+		width: 72rpx;
+		height: 8rpx;
+		border-radius: 4rpx;
+		background-color: #D8D4C9;
+		margin: 0 auto 24rpx;
 	}
-	
-	.modal-title {
-		font-size: 36rpx;
-		font-weight: 600;
-		color: #333333;
-		text-align: center;
-	}
-	
-	.modal-body {
-		padding: 32rpx 32rpx 48rpx 32rpx;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.modal-message {
-		font-size: 28rpx;
-		color: #666666;
-		text-align: center;
-		line-height: 1.5;
-	}
-	
-	.modal-footer {
+
+	.sheet-header {
+		display: flex;
 		flex-direction: row;
-		padding: 0;
-		border-top: 1rpx solid #F0F0F0;
+		align-items: flex-start;
+		justify-content: space-between;
+		margin-bottom: 32rpx;
 	}
-	
-	.modal-button {
+
+	.sheet-title-col {
+		display: flex;
 		flex: 1;
-		height: 100rpx;
-		justify-content: center;
-		align-items: center;
-		background-color: #FFFFFF;
-		transition: background-color 0.2s;
+		flex-direction: column;
+		padding-right: 16rpx;
 	}
-	
-	.modal-button.cancel {
-		border-right: 1rpx solid #F0F0F0;
-	}
-	
-	.modal-button .button-text {
+
+	.sheet-title {
 		font-size: 32rpx;
-		font-weight: 500;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 8rpx;
 	}
-	
-	.modal-button.cancel .button-text {
-		color: #666666;
+
+	.sheet-sub {
+		font-size: 24rpx;
+		color: #8E939E;
+		line-height: 36rpx;
 	}
-	
-	.modal-button.confirm .button-text {
-		color: #F56C6C;
-		font-weight: 600;
+
+	.sheet-close {
+		display: flex;
+		width: 60rpx;
+		height: 60rpx;
+		border-radius: 30rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.sheet-close-ico {
+		font-size: 26rpx;
+		color: #5C616B;
+	}
+
+	.sheet-footer {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 16rpx;
+	}
+
+	.sheet-btn {
+		display: flex;
+		height: 88rpx;
+		border-radius: 44rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.sheet-btn--cancel {
+		flex: 1;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E5E2D9;
+	}
+
+	.sheet-btn--danger {
+		flex: 1;
+		background-color: #B83B3B;
+	}
+
+	.sheet-btn-text {
+		font-size: 28rpx;
+		font-weight: 700;
+	}
+
+	.sheet-btn-text--cancel {
+		color: #5C616B;
+	}
+
+	.sheet-btn-text--danger {
+		color: #FFFFFF;
 	}
 </style>

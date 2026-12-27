@@ -460,7 +460,7 @@ export default {
 }
 
 .ocr-button:active {
-	background-color: #F7F9FC;
+	background-color: #F4F3EF;
 }
 
 .button-icon-wrapper {
@@ -519,7 +519,7 @@ export default {
 
 .result-icon {
 	font-size: 32rpx;
-	color: #00C28A;
+	color: #141821;
 	margin-right: 12rpx;
 }
 

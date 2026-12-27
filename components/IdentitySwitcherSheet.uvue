@@ -1,0 +1,647 @@
+<script lang="uts">
+/**
+ * Contract.Pro V2 统一身份切换底部抽屉组件
+ * 曜石墨 × 香槟金 × 暖瓷画布体系，复用于首页、个人中心等页面
+ *
+ * @author 小华同学AI
+ */
+export default {
+	name: 'IdentitySwitcherSheet',
+	props: {
+		visible: {
+			type: Boolean,
+			default: false
+		},
+		currentIdentity: {
+			type: Object,
+			default: () => ({
+				type: 'personal',
+				id: '',
+				name: '个人',
+				verified: false,
+				role: ''
+			})
+		},
+		userInfo: {
+			type: Object,
+			default: () => ({
+				id: '',
+				name: '',
+				isVerified: false
+			})
+		},
+		enterprises: {
+			type: Array,
+			default: () => []
+		},
+		quotaEnabled: {
+			type: Boolean,
+			default: true
+		},
+		personalQuota: {
+			type: Number,
+			default: 0
+		},
+		enterpriseQuotaMap: {
+			type: Object,
+			default: () => ({})
+		}
+	},
+	emits: ['close', 'select', 'add-enterprise'],
+	methods: {
+		handleClose(): void {
+			this.$emit('close');
+		},
+		handleSelectPersonal(): void {
+			this.$emit('select', { type: 'personal', enterprise: null });
+		},
+		handleSelectEnterprise(enterprise: any): void {
+			this.$emit('select', { type: 'enterprise', enterprise });
+		},
+		handleAddEnterprise(): void {
+			this.$emit('add-enterprise');
+		},
+		getEnterpriseQuota(enterpriseId: any): number {
+			if (enterpriseId == null) return 0;
+			const map = this.enterpriseQuotaMap as Record<string, number>;
+			return map[String(enterpriseId)] || 0;
+		},
+		isEnterpriseActive(enterprise: any): boolean {
+			const cur = this.currentIdentity as any;
+			return cur && cur.type === 'enterprise' && String(cur.id) === String(enterprise.id);
+		},
+		getEnterpriseInitial(name: any): string {
+			const text = String(name || '企').trim();
+			return text.length > 0 ? text.substring(0, 1) : '企';
+		}
+	}
+}
+</script>
+
+<template>
+	<view v-if="visible" class="id-sheet-root">
+		<view class="id-sheet-mask" @click="handleClose"></view>
+		<view class="id-sheet-panel" @click.stop>
+			<!-- 顶部拖拽条 -->
+			<view class="id-sheet-handle-bar">
+				<view class="id-sheet-handle"></view>
+			</view>
+
+			<!-- 标题栏 -->
+			<view class="id-sheet-header">
+				<view class="id-sheet-title-wrap">
+					<text class="id-sheet-title">切换签署空间</text>
+					<text class="id-sheet-subtitle">个人与企业空间独立核算合同、印章与签署配额</text>
+				</view>
+				<view class="id-sheet-close" @click="handleClose">
+					<text class="fa fa-times id-sheet-close-icon"></text>
+				</view>
+			</view>
+
+			<scroll-view scroll-y="true" :show-scrollbar="false" :enhanced="true" class="id-sheet-scroll">
+				<!-- 个人空间 -->
+				<view class="id-group-label-row">
+					<text class="id-group-label">个人空间</text>
+				</view>
+				<view
+					class="id-option-card"
+					:class="{ 'id-option-card--active': currentIdentity.type === 'personal' }"
+					@click="handleSelectPersonal"
+				>
+					<view
+						class="id-option-avatar"
+						:class="currentIdentity.type === 'personal' ? 'id-option-avatar--active' : 'id-option-avatar--personal'"
+					>
+						<text
+							class="fa fa-user id-option-avatar-icon"
+							:class="currentIdentity.type === 'personal' ? 'id-option-avatar-icon--active' : 'id-option-avatar-icon--personal'"
+						></text>
+					</view>
+					<view class="id-option-body">
+						<view class="id-option-name-row">
+							<text
+								class="id-option-name"
+								:class="{ 'id-option-name--active': currentIdentity.type === 'personal' }"
+							>{{ userInfo.name || '个人空间' }}</text>
+							<view
+								v-if="currentIdentity.type === 'personal'"
+								class="id-active-badge"
+							>
+								<text class="id-active-badge-text">当前使用</text>
+							</view>
+						</view>
+						<view class="id-option-meta-row">
+							<view
+								v-if="userInfo.isVerified"
+								class="id-meta-chip"
+								:class="currentIdentity.type === 'personal' ? 'id-meta-chip--dark-ok' : 'id-meta-chip--ok'"
+							>
+								<text
+									class="fa fa-check-circle id-meta-icon"
+									:class="currentIdentity.type === 'personal' ? 'id-meta-icon--dark-gold' : 'id-meta-icon--ok'"
+								></text>
+								<text
+									class="id-meta-text"
+									:class="currentIdentity.type === 'personal' ? 'id-meta-text--dark-gold' : 'id-meta-text--ok'"
+								>个人已实名</text>
+							</view>
+							<view
+								v-else
+								class="id-meta-chip"
+								:class="currentIdentity.type === 'personal' ? 'id-meta-chip--dark-warn' : 'id-meta-chip--warn'"
+							>
+								<text
+									class="fa fa-exclamation-circle id-meta-icon"
+									:class="currentIdentity.type === 'personal' ? 'id-meta-icon--dark-warn' : 'id-meta-icon--warn'"
+								></text>
+								<text
+									class="id-meta-text"
+									:class="currentIdentity.type === 'personal' ? 'id-meta-text--dark-warn' : 'id-meta-text--warn'"
+								>未实名</text>
+							</view>
+							<view
+								v-if="quotaEnabled"
+								class="id-meta-chip"
+								:class="currentIdentity.type === 'personal' ? 'id-meta-chip--dark-quota' : (personalQuota <= 5 ? 'id-meta-chip--low' : 'id-meta-chip--quota')"
+							>
+								<text
+									class="id-meta-text"
+									:class="currentIdentity.type === 'personal' ? 'id-meta-text--dark-muted' : (personalQuota <= 5 ? 'id-meta-text--low' : 'id-meta-text--quota')"
+								>余 {{ personalQuota }} 份</text>
+							</view>
+						</view>
+					</view>
+					<view class="id-option-check-wrap">
+						<view v-if="currentIdentity.type === 'personal'" class="id-check-circle">
+							<text class="fa fa-check id-check-icon"></text>
+						</view>
+						<view v-else class="id-uncheck-circle"></view>
+					</view>
+				</view>
+
+				<!-- 企业空间 -->
+				<view v-if="enterprises.length > 0" class="id-group-label-row">
+					<text class="id-group-label">企业空间</text>
+					<text class="id-group-count">{{ enterprises.length }} 家</text>
+				</view>
+				<view v-if="enterprises.length > 0">
+					<view
+						v-for="(enterprise, index) in enterprises"
+						:key="index"
+						class="id-option-card"
+						:class="{ 'id-option-card--active': isEnterpriseActive(enterprise) }"
+						@click="handleSelectEnterprise(enterprise)"
+					>
+						<view
+							class="id-option-avatar"
+							:class="isEnterpriseActive(enterprise) ? 'id-option-avatar--active' : 'id-option-avatar--enterprise'"
+						>
+							<text
+								class="id-ent-initial"
+								:class="{ 'id-ent-initial--active': isEnterpriseActive(enterprise) }"
+							>{{ getEnterpriseInitial(enterprise.name) }}</text>
+						</view>
+						<view class="id-option-body">
+							<view class="id-option-name-row">
+								<text
+									class="id-option-name"
+									:class="{ 'id-option-name--active': isEnterpriseActive(enterprise) }"
+								>{{ enterprise.name }}</text>
+								<view
+									v-if="enterprise.role"
+									class="id-role-tag"
+									:class="{ 'id-role-tag--active': isEnterpriseActive(enterprise) }"
+								>
+									<text
+										class="id-role-tag-text"
+										:class="{ 'id-role-tag-text--active': isEnterpriseActive(enterprise) }"
+									>{{ enterprise.role }}</text>
+								</view>
+							</view>
+							<view class="id-option-meta-row">
+								<view
+									v-if="enterprise.verified"
+									class="id-meta-chip"
+									:class="isEnterpriseActive(enterprise) ? 'id-meta-chip--dark-ok' : 'id-meta-chip--gold'"
+								>
+									<text
+										class="fa fa-shield-halved id-meta-icon"
+										:class="isEnterpriseActive(enterprise) ? 'id-meta-icon--dark-gold' : 'id-meta-icon--gold'"
+									></text>
+									<text
+										class="id-meta-text"
+										:class="isEnterpriseActive(enterprise) ? 'id-meta-text--dark-gold' : 'id-meta-text--gold'"
+									>企业已认证</text>
+								</view>
+								<view
+									v-else
+									class="id-meta-chip"
+									:class="isEnterpriseActive(enterprise) ? 'id-meta-chip--dark-warn' : 'id-meta-chip--warn'"
+								>
+									<text
+										class="fa fa-exclamation-circle id-meta-icon"
+										:class="isEnterpriseActive(enterprise) ? 'id-meta-icon--dark-warn' : 'id-meta-icon--warn'"
+									></text>
+									<text
+										class="id-meta-text"
+										:class="isEnterpriseActive(enterprise) ? 'id-meta-text--dark-warn' : 'id-meta-text--warn'"
+									>待认证</text>
+								</view>
+								<view
+									v-if="quotaEnabled"
+									class="id-meta-chip"
+									:class="isEnterpriseActive(enterprise) ? 'id-meta-chip--dark-quota' : (getEnterpriseQuota(enterprise.id) <= 5 ? 'id-meta-chip--low' : 'id-meta-chip--quota')"
+								>
+									<text
+										class="id-meta-text"
+										:class="isEnterpriseActive(enterprise) ? 'id-meta-text--dark-muted' : (getEnterpriseQuota(enterprise.id) <= 5 ? 'id-meta-text--low' : 'id-meta-text--quota')"
+									>余 {{ getEnterpriseQuota(enterprise.id) }} 份</text>
+								</view>
+							</view>
+						</view>
+						<view class="id-option-check-wrap">
+							<view v-if="isEnterpriseActive(enterprise)" class="id-check-circle">
+								<text class="fa fa-check id-check-icon"></text>
+							</view>
+							<view v-else class="id-uncheck-circle"></view>
+						</view>
+					</view>
+				</view>
+
+				<!-- 添加新企业 -->
+				<view class="id-add-btn" @click="handleAddEnterprise">
+					<view class="id-add-icon-wrap">
+						<text class="fa fa-plus id-add-icon"></text>
+					</view>
+					<text class="id-add-text">添加或认证新企业</text>
+					<text class="fa fa-chevron-right id-add-arrow"></text>
+				</view>
+			</scroll-view>
+		</view>
+	</view>
+</template>
+
+<style>
+	@import url("../static/styles/fontawesome.css");
+
+	.id-sheet-root {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 1000;
+	}
+
+	.id-sheet-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(20, 24, 33, 0.56);
+	}
+
+	.id-sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-top-left-radius: 36rpx;
+		border-top-right-radius: 36rpx;
+		padding: 16rpx 28rpx calc(32rpx + env(safe-area-inset-bottom));
+		max-height: 80vh;
+		box-shadow: 0 -12rpx 40rpx rgba(20, 24, 33, 0.16);
+	}
+
+	.id-sheet-handle-bar {
+		align-items: center;
+		justify-content: center;
+		padding-bottom: 18rpx;
+	}
+
+	.id-sheet-handle {
+		width: 68rpx;
+		height: 8rpx;
+		border-radius: 8rpx;
+		background-color: #D5D2C8;
+	}
+
+	.id-sheet-header {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		padding-bottom: 22rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
+	}
+
+	.id-sheet-title-wrap {
+		flex: 1;
+		padding-right: 20rpx;
+	}
+
+	.id-sheet-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 6rpx;
+	}
+
+	.id-sheet-subtitle {
+		font-size: 23rpx;
+		color: #8A8E99;
+		line-height: 32rpx;
+	}
+
+	.id-sheet-close {
+		width: 58rpx;
+		height: 58rpx;
+		border-radius: 29rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.id-sheet-close-icon {
+		font-size: 24rpx;
+		color: #5A5F6B;
+	}
+
+	.id-sheet-scroll {
+		max-height: 58vh;
+		padding-top: 16rpx;
+	}
+
+	.id-group-label-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 18rpx;
+		margin-bottom: 12rpx;
+		padding: 4rpx 6rpx 0;
+	}
+
+	.id-group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		letter-spacing: 0.5rpx;
+	}
+
+	.id-group-count {
+		font-size: 22rpx;
+		color: #8A8E99;
+	}
+
+	/* 身份卡片：默认纯白，选中态曜石墨黑金高亮 */
+	.id-option-card {
+		flex-direction: row;
+		align-items: center;
+		padding: 26rpx 24rpx;
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		margin-bottom: 16rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+	}
+
+	.id-option-card--active {
+		background-color: #141821;
+		border-color: #141821;
+	}
+
+	.id-option-avatar {
+		width: 76rpx;
+		height: 76rpx;
+		border-radius: 20rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 22rpx;
+		flex-shrink: 0;
+	}
+
+	.id-option-avatar--personal {
+		background-color: #F4F3EF;
+	}
+
+	.id-option-avatar--enterprise {
+		background-color: #F7F2E6;
+	}
+
+	.id-option-avatar--active {
+		background-color: rgba(216, 184, 120, 0.16);
+	}
+
+	.id-option-avatar-icon {
+		font-size: 30rpx;
+	}
+
+	.id-option-avatar-icon--personal {
+		color: #141821;
+	}
+
+	.id-option-avatar-icon--active {
+		color: #D8B878;
+	}
+
+	.id-ent-initial {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #9A7836;
+	}
+
+	.id-ent-initial--active {
+		color: #D8B878;
+	}
+
+	.id-option-body {
+		flex: 1;
+		min-width: 0;
+		margin-right: 16rpx;
+	}
+
+	.id-option-name-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 10rpx;
+	}
+
+	.id-option-name {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #141821;
+		flex: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.id-option-name--active {
+		color: #FFFFFF;
+	}
+
+	.id-active-badge {
+		background-color: #D8B878;
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-left: 12rpx;
+		flex-shrink: 0;
+	}
+
+	.id-active-badge-text {
+		font-size: 19rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	.id-role-tag {
+		background-color: #F4F3EF;
+		padding: 4rpx 12rpx;
+		border-radius: 8rpx;
+		margin-left: 12rpx;
+		flex-shrink: 0;
+	}
+
+	.id-role-tag--active {
+		background-color: rgba(255, 255, 255, 0.10);
+	}
+
+	.id-role-tag-text {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: #5A5F6B;
+	}
+
+	.id-role-tag-text--active {
+		color: rgba(255, 255, 255, 0.78);
+	}
+
+	.id-option-meta-row {
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.id-meta-chip {
+		flex-direction: row;
+		align-items: center;
+		padding: 4rpx 12rpx;
+		border-radius: 999rpx;
+		margin-right: 10rpx;
+	}
+
+	.id-meta-chip--ok { background-color: #EEF6F4; }
+	.id-meta-chip--gold { background-color: #F7F2E6; }
+	.id-meta-chip--warn { background-color: #FBF4EB; }
+	.id-meta-chip--quota { background-color: #F4F3EF; }
+	.id-meta-chip--low { background-color: #FBF0F0; }
+
+	.id-meta-chip--dark-ok { background-color: rgba(216, 184, 120, 0.14); }
+	.id-meta-chip--dark-warn { background-color: rgba(255, 196, 102, 0.14); }
+	.id-meta-chip--dark-quota { background-color: rgba(255, 255, 255, 0.08); }
+
+	.id-meta-icon {
+		font-size: 18rpx;
+		margin-right: 6rpx;
+	}
+
+	.id-meta-icon--ok { color: #2E7D6B; }
+	.id-meta-icon--gold { color: #9A7836; }
+	.id-meta-icon--warn { color: #B8742A; }
+	.id-meta-icon--dark-gold { color: #D8B878; }
+	.id-meta-icon--dark-warn { color: #F0B45B; }
+
+	.id-meta-text {
+		font-size: 20rpx;
+		font-weight: 600;
+	}
+
+	.id-meta-text--ok { color: #2E7D6B; }
+	.id-meta-text--gold { color: #9A7836; }
+	.id-meta-text--warn { color: #B8742A; }
+	.id-meta-text--quota { color: #5A5F6B; }
+	.id-meta-text--low { color: #B83B3B; }
+	.id-meta-text--dark-gold { color: #D8B878; }
+	.id-meta-text--dark-warn { color: #F0B45B; }
+	.id-meta-text--dark-muted { color: rgba(255, 255, 255, 0.72); }
+
+	.id-option-check-wrap {
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.id-check-circle {
+		width: 44rpx;
+		height: 44rpx;
+		border-radius: 22rpx;
+		background-color: #D8B878;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.id-check-icon {
+		font-size: 20rpx;
+		color: #141821;
+	}
+
+	.id-uncheck-circle {
+		width: 40rpx;
+		height: 40rpx;
+		border-radius: 20rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #D5D2C8;
+		background-color: transparent;
+	}
+
+	/* 底部添加企业按钮 */
+	.id-add-btn {
+		margin-top: 12rpx;
+		margin-bottom: 12rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: dashed;
+		border-color: #D5D2C8;
+		border-radius: 24rpx;
+		padding: 24rpx 26rpx;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.id-add-icon-wrap {
+		width: 48rpx;
+		height: 48rpx;
+		border-radius: 14rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 18rpx;
+	}
+
+	.id-add-icon {
+		font-size: 22rpx;
+		color: #141821;
+	}
+
+	.id-add-text {
+		flex: 1;
+		font-size: 27rpx;
+		font-weight: 600;
+		color: #141821;
+	}
+
+	.id-add-arrow {
+		font-size: 20rpx;
+		color: #8A8E99;
+	}
+</style>

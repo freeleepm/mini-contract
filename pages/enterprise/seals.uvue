@@ -1,152 +1,242 @@
 <template>
-  <view class="container">
-    <!-- 顶部背景装饰 -->
-    <view class="header-bg"></view>
-    
-    <!-- 企业信息卡片 -->
-    <view class="enterprise-section">
-      <view class="enterprise-card">
-        <view class="enterprise-logo">
-          <image class="enterprise-logo-img" :src="enterpriseLogo" mode="aspectFill"></image>
+  <view class="page-root">
+    <!-- 顶部曜石墨黑金「印章保险库」头卡 -->
+    <view class="vault-hero">
+      <view class="vault-top">
+        <view class="vault-status-pill" :class="isVerified ? 'vault-status-pill--ok' : 'vault-status-pill--warn'">
+          <text class="fa" :class="isVerified ? 'fa-shield-halved vault-status-ico--ok' : 'fa-clock vault-status-ico--warn'"></text>
+          <text class="vault-status-text" :class="isVerified ? 'vault-status-text--ok' : 'vault-status-text--warn'">
+            {{ isVerified ? '已认证企业' : '未认证企业' }}
+          </text>
         </view>
-        <view class="enterprise-info">
-          <view class="name-row">
-            <text class="enterprise-name">{{ enterpriseName }}</text>
-            <view class="enterprise-status" v-if="isVerified">
-              <text class="status-icon fa fa-circle-check"></text>
-              <text class="status-text">已认证</text>
-            </view>
+        <view class="vault-refresh-btn v2-pressable" @click="loadSealList(true)">
+          <text class="fa fa-arrows-rotate vault-refresh-ico"></text>
+        </view>
+      </view>
+
+      <!-- 通栏完整显示企业全称，不截断 -->
+      <text class="vault-ent-name">{{ enterpriseName }}</text>
+      <text class="vault-credit" v-if="enterpriseCreditCode">{{ enterpriseCreditCode }}</text>
+
+      <!-- 底部统计 + 新增印章主入口（彻底替代右下角悬浮黑球） -->
+      <view class="vault-foot">
+        <view class="vault-metrics">
+          <view class="metric-pair">
+            <text class="metric-num">{{ total }}</text>
+            <text class="metric-unit">枚印章</text>
           </view>
-          <text class="enterprise-credit-code" v-if="enterpriseCreditCode">社会信用代码：{{ enterpriseCreditCode }}</text>
+          <view class="metric-sep"></view>
+          <view class="metric-pair">
+            <text class="metric-num metric-num--sub">{{ activeSealCount }}</text>
+            <text class="metric-unit">启用中</text>
+          </view>
+        </view>
+
+        <view class="vault-add-btn v2-pressable" @click="createSeal">
+          <text class="fa fa-plus vault-add-ico"></text>
+          <text class="vault-add-text">新增印章</text>
         </view>
       </view>
     </view>
-    
-    <!-- 内容区域 -->
-    <scroll-view class="content-section" scroll-y="true" @scrolltolower="loadMore">
-      <!-- 统计与操作栏 -->
-      <view class="action-bar">
-        <view class="stat-info">
-          <text class="stat-label">全部印章</text>
-          <text class="stat-count">{{ total }}</text>
-        </view>
-        
-        <!-- 已移除顶部的“新建印章”按钮，改用右下角悬浮按钮 -->
+
+    <!-- 状态筛选胶囊条（仅在有印章时展示） -->
+    <view class="filter-bar" v-if="sealList.length > 0">
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': statusFilter === 'all' }"
+        @click="setFilter('all')"
+      >
+        <text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 'all' }">
+          全部 {{ sealList.length }}
+        </text>
       </view>
-      
-      <!-- 印章列表 -->
-      <view class="seal-list" v-if="sealList.length > 0">
-        <view class="seal-item" v-for="(seal, index) in sealList" :key="seal.id">
-          <!-- 动态添加 disabled 类 -->
-          <view class="seal-card" :class="{'seal-card-default': seal.isDefault, 'seal-card-disabled': seal.status === 1}">
-            <!-- 卡片主体 -->
-            <view class="card-main">
-              <!-- 左侧图片 -->
-              <view class="seal-img-wrapper">
-                <view class="seal-img-box">
-                  <image 
-                    class="seal-img" 
-                    :src="seal.image" 
-                    mode="aspectFit"
-                    @error="handleImageError(seal)"
-                    @load="handleImageLoad(seal)"
-                  ></image>
-                  <!-- 🆕 禁用状态底部封条 -->
-                  <view class="disabled-strip" v-if="seal.status === 1">
-                    <text class="disabled-strip-text">已禁用</text>
-                  </view>
-                </view>
-                <!-- 禁用状态下，可以考虑隐藏类型标签，或者保持显示但颜色变灰。目前保持显示 -->
-                <view class="seal-type-badge" :class="getSealTypeClass(seal.type)">
-                  <text class="type-badge-text">{{ getSealTypeText(seal.type) }}</text>
-                </view>
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': statusFilter === 'active' }"
+        @click="setFilter('active')"
+      >
+        <text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 'active' }">
+          启用中 {{ activeSealCount }}
+        </text>
+      </view>
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': statusFilter === 'disabled' }"
+        @click="setFilter('disabled')"
+      >
+        <text class="filter-pill-text" :class="{ 'filter-pill-text--active': statusFilter === 'disabled' }">
+          已停用 {{ disabledSealCount }}
+        </text>
+      </view>
+    </view>
+
+    <!-- 印章档案列表（上下双区优雅陈列卡） -->
+    <view class="seal-list" v-if="filteredSealList.length > 0">
+      <view
+        class="seal-card"
+        :class="{ 'seal-card--disabled': seal.status === 1 }"
+        v-for="seal in filteredSealList"
+        :key="seal.id"
+      >
+        <!-- 上半区：大画框印章图 + 完整名称与档案信息 -->
+        <view class="seal-card-top">
+          <view class="seal-frame" @click="previewSeal(seal)">
+            <image
+              class="seal-img"
+              :class="{ 'seal-img--muted': seal.status === 1 }"
+              :src="seal.image"
+              mode="aspectFit"
+              @error="handleImageError(seal)"
+              @load="handleImageLoad(seal)"
+            ></image>
+          </view>
+
+          <view class="seal-body" @click="openSealSheet(seal)">
+            <text class="seal-name">{{ seal.name }}</text>
+
+            <view class="seal-tags-row">
+              <view class="type-chip">
+                <text class="type-chip-text">{{ getSealTypeText(seal.type) }}</text>
               </view>
-              
-              <!-- 右侧信息 -->
-              <view class="seal-details">
-                <view class="seal-header">
-                  <text class="seal-title">{{ seal.name }}</text>
-                  <!-- 移除重复的状态标签，使用水印代替 -->
-                </view>
-                
-                <view class="seal-meta-row">
-                  <view class="meta-item">
-                    <text class="meta-label">授权人数</text>
-                    <text class="meta-value-highlight">{{ seal.grantCount || 0 }}</text>
-                  </view>
-                  <view class="meta-item" style="align-items: flex-end;">
-                    <text class="meta-label">创建时间</text>
-                    <text class="meta-value">{{ formatDate(seal.createTime) }}</text>
-                  </view>
-                </view>
+              <view class="status-pill" :class="seal.status === 1 ? 'status-pill--off' : 'status-pill--on'">
+                <view class="status-dot" :class="seal.status === 1 ? 'status-dot--off' : 'status-dot--on'"></view>
+                <text class="status-label" :class="seal.status === 1 ? 'status-label--off' : 'status-label--on'">
+                  {{ seal.status === 1 ? '已停用' : '启用中' }}
+                </text>
               </view>
-              
-              <!-- 已移除外部的水印 -->
             </view>
-            
-            <!-- 底部操作栏 -->
-            <view class="card-actions">
-              <view 
-                class="action-item"
-                @click="toggleSealStatus(seal, seal.status === 1 ? 0 : 1)"
-              >
-                <view class="action-content">
-                  <text class="action-icon fa" :class="[seal.status === 1 ? 'fa-circle-check' : 'fa-ban', seal.status === 1 ? 'text-primary' : 'text-danger']"></text>
-                  <text class="action-text" :class="seal.status === 1 ? 'text-primary' : 'text-danger'">{{ seal.status === 1 ? '启用' : '禁用' }}</text>
-                </view>
-              </view>
-              
-              <view class="action-line"></view>
-              
-              <view class="action-item" @click="authSeal(seal)">
-                <view class="action-content">
-                  <text class="action-icon fa fa-user-gear text-gray-dark"></text>
-                  <text class="action-text text-gray-dark">授权管理</text>
-                </view>
-              </view>
-              
-              <view class="action-line"></view>
-              
-              <view class="action-item" @click="deleteSeal(seal)">
-                <view class="action-content">
-                  <text class="action-icon fa fa-trash-can text-gray-dark"></text>
-                  <text class="action-text text-gray-dark">删除</text>
-                </view>
-              </view>
+
+            <text class="seal-date">创建于 {{ formatDate(seal.createTime) || '—' }}</text>
+          </view>
+        </view>
+
+        <!-- 下半区：授权人数 + 统一轻胶囊操作 -->
+        <view class="seal-card-foot">
+          <view class="foot-grant-info" @click="authSeal(seal)">
+            <text class="foot-grant-text">已授权 {{ seal.grantCount || 0 }} 位成员</text>
+          </view>
+
+          <view class="seal-right">
+            <view class="auth-chip v2-pressable" @click.stop="authSeal(seal)">
+              <text class="auth-chip-text">授权管理</text>
+            </view>
+            <view class="more-btn v2-pressable" @click.stop="openSealSheet(seal)">
+              <text class="fa fa-ellipsis-h more-ico"></text>
             </view>
           </view>
         </view>
       </view>
-      
-      <!-- 无印章提示 -->
-      <view class="empty-state" v-if="sealList.length === 0 && !loading">
-        <image class="empty-image" src="/static/icons/template.png" mode="aspectFit"></image>
-        <text class="empty-title">暂无企业印章</text>
-        <text class="empty-desc">创建企业印章，在合同签署时使用</text>
-        <!-- 已移除空状态下的按钮 -->
+    </view>
+
+    <!-- 筛选结果为空 -->
+    <view class="empty-card" v-else-if="sealList.length > 0 && !loading">
+      <view class="empty-ico-box">
+        <text class="fa fa-stamp empty-ico"></text>
       </view>
-      
-      <!-- 加载中提示 -->
-      <view class="loading-state" v-if="loading">
-        <view class="loading-spinner"></view>
+      <text class="empty-title">当前筛选下暂无印章</text>
+      <text class="empty-desc">可切换上方状态查看全部企业印章</text>
+    </view>
+
+    <!-- 暂无印章空状态 -->
+    <view class="empty-card" v-else-if="!loading">
+      <view class="empty-ico-box">
+        <text class="fa fa-stamp empty-ico"></text>
       </view>
-      
-      <!-- 底部安全距离 -->
-      <view class="safe-area-bottom"></view>
-    </scroll-view>
-    
-    <!-- 右下角悬浮创建按钮 -->
-    <view class="fab-btn" @click="createSeal">
-      <text class="fa fa-plus fab-icon"></text>
+      <text class="empty-title">暂无企业印章</text>
+      <text class="empty-desc">创建企业电子公章、合同章或财务章，授权团队成员用于合同签署</text>
+      <view class="empty-cta v2-pressable" @click="createSeal">
+        <text class="fa fa-plus empty-cta-ico"></text>
+        <text class="empty-cta-text">立即新增印章</text>
+      </view>
+    </view>
+
+    <!-- 加载中状态 -->
+    <view class="loading-box" v-if="loading && sealList.length === 0">
+      <text class="loading-text">正在加载企业印章...</text>
+    </view>
+
+    <!-- 加载更多提示 -->
+    <view class="list-foot" v-if="filteredSealList.length > 0">
+      <text class="list-foot-text">{{ hasMore ? '上拉加载更多印章' : '已展示全部企业印章' }}</text>
+    </view>
+
+    <!-- 暖瓷黑金贴底「印章管理抽屉」 -->
+    <view class="sheet-mask" v-if="showSealSheet && activeSeal" @click="closeSealSheet">
+      <view class="sheet-panel" @click.stop>
+        <view class="sheet-handle"></view>
+
+        <!-- 抽屉头部：印章预览 + 基本信息 + 关闭钮 -->
+        <view class="sheet-header">
+          <view class="sheet-seal-thumb" @click="previewSeal(activeSeal)">
+            <image class="sheet-seal-img" :src="activeSeal.image" mode="aspectFit"></image>
+          </view>
+          <view class="sheet-title-col">
+            <view class="sheet-name-row">
+              <text class="sheet-title">{{ activeSeal.name }}</text>
+              <view class="type-chip">
+                <text class="type-chip-text">{{ getSealTypeText(activeSeal.type) }}</text>
+              </view>
+            </view>
+            <text class="sheet-sub">
+              {{ activeSeal.status === 1 ? '已停用' : '启用中' }} · 已授权 {{ activeSeal.grantCount || 0 }} 人 · {{ formatDate(activeSeal.createTime) }}
+            </text>
+          </view>
+          <view class="sheet-close v2-pressable" @click="closeSealSheet">
+            <text class="fa fa-xmark sheet-close-ico"></text>
+          </view>
+        </view>
+
+        <!-- 抽屉操作项 -->
+        <view class="sheet-actions">
+          <view class="sheet-item v2-pressable" @click="handleSheetAuth">
+            <view class="sheet-ico-box sheet-ico-box--gold">
+              <text class="fa fa-user-gear sheet-item-ico sheet-item-ico--gold"></text>
+            </view>
+            <view class="sheet-item-body">
+              <text class="sheet-item-title">用章授权管理</text>
+              <text class="sheet-item-desc">配置有权调用此印章的企业成员</text>
+            </view>
+            <text class="fa fa-chevron-right sheet-arrow"></text>
+          </view>
+
+          <view class="sheet-item v2-pressable" @click="handleSheetToggle">
+            <view class="sheet-ico-box" :class="activeSeal.status === 1 ? 'sheet-ico-box--ok' : 'sheet-ico-box--warn'">
+              <text
+                class="fa sheet-item-ico"
+                :class="activeSeal.status === 1 ? 'fa-circle-check sheet-item-ico--ok' : 'fa-ban sheet-item-ico--warn'"
+              ></text>
+            </view>
+            <view class="sheet-item-body">
+              <text class="sheet-item-title">{{ activeSeal.status === 1 ? '启用此印章' : '停用此印章' }}</text>
+              <text class="sheet-item-desc">
+                {{ activeSeal.status === 1 ? '恢复正常签署调用与授权使用' : '停用后所有成员将暂不可使用此印章' }}
+              </text>
+            </view>
+            <text class="fa fa-chevron-right sheet-arrow"></text>
+          </view>
+
+          <view class="sheet-item sheet-item--danger v2-pressable" @click="handleSheetDelete">
+            <view class="sheet-ico-box sheet-ico-box--danger">
+              <text class="fa fa-trash-can sheet-item-ico sheet-item-ico--danger"></text>
+            </view>
+            <view class="sheet-item-body">
+              <text class="sheet-item-title sheet-item-title--danger">删除印章</text>
+              <text class="sheet-item-desc">永久移除此企业印章，删除后不可恢复</text>
+            </view>
+            <text class="fa fa-chevron-right sheet-arrow"></text>
+          </view>
+        </view>
+      </view>
     </view>
   </view>
 </template>
 
 <script>
-import { 
-  getEnterpriseSealPage, 
+import {
+  getEnterpriseSealPage,
   deleteEnterpriseSeal,
   getEnterpriseDetail,
+  getSealGrantList,
   updateSeal
 } from '../../api/enterprise/index';
 
@@ -154,182 +244,186 @@ export default {
   data() {
     return {
       enterpriseId: 0,
-      enterpriseName: "企业名称",
-      enterpriseCreditCode: "", // 统一社会信用代码
-      enterpriseLogo: "/static/icons/blue-icon.png",
-      isVerified: false, // 企业认证状态
+      enterpriseName: '企业名称',
+      enterpriseCreditCode: '',
+      enterpriseLogo: '/static/icons/blue-icon.png',
+      isVerified: false,
       searchText: '',
+      statusFilter: 'all', // 'all' | 'active' | 'disabled'
       loading: true,
       sealList: [] as any[],
       pageNo: 1,
       pageSize: 20,
       hasMore: false,
       total: 0,
-      shouldRefresh: false
+      showSealSheet: false,
+      activeSeal: null as any
     };
   },
+
+  computed: {
+    activeSealCount(): number {
+      return this.sealList.filter((s: any) => s.status !== 1).length;
+    },
+    disabledSealCount(): number {
+      return this.sealList.filter((s: any) => s.status === 1).length;
+    },
+    filteredSealList(): any[] {
+      if (this.statusFilter === 'active') {
+        return this.sealList.filter((s: any) => s.status !== 1);
+      }
+      if (this.statusFilter === 'disabled') {
+        return this.sealList.filter((s: any) => s.status === 1);
+      }
+      return this.sealList;
+    }
+  },
+
   async onLoad(options) {
-    console.log('[企业印章] ========== onLoad 开始 ==========');
-    console.log('[企业印章] onLoad options:', JSON.stringify(options));
-    
-    // 🔧 兼容多种参数名：id、enterpriseId
     let enterpriseIdFromOptions: number = 0;
-    
+
     if (options) {
-      // 优先使用 id 参数（主要跳转方式）
       if (options.id) {
         enterpriseIdFromOptions = Number(options.id);
-        console.log('[企业印章] 从 options.id 获取企业ID:', enterpriseIdFromOptions);
-      }
-      // 兼容 enterpriseId 参数
-      else if (options.enterpriseId) {
+      } else if (options.enterpriseId) {
         enterpriseIdFromOptions = Number(options.enterpriseId);
-        console.log('[企业印章] 从 options.enterpriseId 获取企业ID:', enterpriseIdFromOptions);
       }
     }
-    
+
     if (enterpriseIdFromOptions > 0) {
       this.enterpriseId = enterpriseIdFromOptions;
-      console.log('[企业印章] ✅ 使用URL参数的企业ID:', this.enterpriseId);
-      // 加载企业详情
       await this.loadEnterpriseDetail();
     } else {
-      // 如果没有传入企业ID，则从缓存或全局状态获取
-      console.log('[企业印章] URL参数中无有效企业ID，尝试从缓存获取...');
       const currentEnterprise = uni.getStorageSync('currentEnterprise');
-      console.log('[企业印章] Storage currentEnterprise:', currentEnterprise);
-      
       if (currentEnterprise) {
         try {
-          const enterpriseData = typeof currentEnterprise === 'string' 
-            ? JSON.parse(currentEnterprise) 
+          const enterpriseData = typeof currentEnterprise === 'string'
+            ? JSON.parse(currentEnterprise)
             : currentEnterprise;
-            
-          console.log('[企业印章] 解析后的企业数据:', JSON.stringify(enterpriseData));
-          
+
           if (enterpriseData && enterpriseData.id) {
             this.enterpriseId = enterpriseData.id;
-            this.enterpriseName = enterpriseData.name || "企业名称";
-            this.enterpriseCreditCode = enterpriseData.creditCode || "";
-            this.enterpriseLogo = enterpriseData.logo || "/static/icons/blue-icon.png";
-            this.isVerified = enterpriseData.status === 2; // 2=已认证(VERIFIED)
-            console.log('[企业印章] ✅ 从缓存获取企业ID:', this.enterpriseId);
-          } else {
-            console.warn('[企业印章] ⚠️ 缓存中的企业数据无效');
+            this.enterpriseName = enterpriseData.name || '企业名称';
+            this.enterpriseCreditCode = enterpriseData.creditCode || '';
+            this.enterpriseLogo = enterpriseData.logo || '/static/icons/blue-icon.png';
+            this.isVerified = enterpriseData.status === 2;
+            await this.loadEnterpriseDetail();
           }
         } catch (e) {
-          console.error('[企业印章] ❌ 解析企业信息失败:', e);
+          console.error('[企业印章] 解析企业信息失败:', e);
         }
-      } else {
-        console.warn('[企业印章] ⚠️ 缓存中无企业信息');
       }
     }
-    
-    console.log('[企业印章] ========== onLoad 结束，最终 enterpriseId:', this.enterpriseId, '==========');
   },
-  
+
   onShow() {
-    // 页面显示时自动刷新列表
-    console.log('[企业印章] ========== onShow ==========');
-    console.log('[企业印章] onShow enterpriseId:', this.enterpriseId);
-    
     if (!this.enterpriseId || this.enterpriseId <= 0) {
-      console.error('[企业印章] ❌ onShow 时 enterpriseId 无效，无法加载列表');
       uni.showToast({
         title: '企业信息获取失败',
         icon: 'none'
       });
       return;
     }
-    
     this.loadSealList(true);
   },
-  
+
   onPullDownRefresh() {
-    // 下拉刷新
     this.loadSealList(true).then(() => {
       uni.stopPullDownRefresh();
     });
   },
-  
+
+  onReachBottom() {
+    this.loadMore();
+  },
+
   mounted() {
-    // 监听印章创建成功的全局事件
     uni.$on('refreshEnterpriseSealList', this.handleRefreshEvent);
-    console.log('[企业印章] 已注册刷新事件监听');
   },
-  
+
   beforeUnmount() {
-    // 页面销毁前移除事件监听
     uni.$off('refreshEnterpriseSealList', this.handleRefreshEvent);
-    console.log('[企业印章] 已移除刷新事件监听');
   },
-  
+
   methods: {
-    // 处理印章列表刷新事件
     handleRefreshEvent() {
-      console.log('[企业印章] 收到刷新事件标记');
-      // 这里不直接调用加载，因为返回页面时会触发 onShow
-      // 如果需要可以在这里设置一个标记，但目前 onShow 每次都刷，所以不用额外处理
+      // 返回页面时 onShow 会自动刷新
     },
-    
-    // 加载企业详情
+
+    setFilter(type: string) {
+      this.statusFilter = type;
+    },
+
+    openSealSheet(seal: any) {
+      this.activeSeal = seal;
+      this.showSealSheet = true;
+    },
+
+    closeSealSheet() {
+      this.showSealSheet = false;
+      this.activeSeal = null;
+    },
+
+    previewSeal(seal: any) {
+      if (!seal || !seal.image) return;
+      uni.previewImage({
+        urls: [seal.image],
+        current: seal.image
+      });
+    },
+
+    handleSheetAuth() {
+      const target = this.activeSeal;
+      this.closeSealSheet();
+      if (target) {
+        this.authSeal(target);
+      }
+    },
+
+    handleSheetToggle() {
+      const target = this.activeSeal;
+      this.closeSealSheet();
+      if (target) {
+        this.toggleSealStatus(target, target.status === 1 ? 0 : 1);
+      }
+    },
+
+    handleSheetDelete() {
+      const target = this.activeSeal;
+      this.closeSealSheet();
+      if (target) {
+        this.deleteSeal(target);
+      }
+    },
+
     async loadEnterpriseDetail() {
       try {
-        console.log('[企业印章] 开始加载企业详情, enterpriseId:', this.enterpriseId);
-        
-        // request 函数已经自动解包，返回的直接就是 Enterprise 对象
         const enterprise = await getEnterpriseDetail(this.enterpriseId);
-        
-        console.log('[企业印章] 获取到企业数据:', JSON.stringify(enterprise));
-        
         if (enterprise) {
-          // 直接使用 enterprise，不需要 .data
-          this.enterpriseName = enterprise.name || "企业名称";
-          this.enterpriseCreditCode = enterprise.creditCode || "";
-          this.enterpriseLogo = enterprise.logo || "/static/icons/blue-icon.png";
-          this.isVerified = enterprise.status === 2; // 2表示已认证(VERIFIED)
-          
-          console.log('[企业印章] 数据已赋值:', {
-            name: this.enterpriseName,
-            creditCode: this.enterpriseCreditCode,
-            logo: this.enterpriseLogo,
-            isVerified: this.isVerified
-          });
-          
-          // 强制刷新视图
+          this.enterpriseName = enterprise.name || '企业名称';
+          this.enterpriseCreditCode = enterprise.creditCode || '';
+          this.enterpriseLogo = enterprise.logo || '/static/icons/blue-icon.png';
+          this.isVerified = enterprise.status === 2;
           this.$forceUpdate();
-        } else {
-          console.error('[企业印章] 企业数据为空');
         }
       } catch (error) {
         console.error('[企业印章] 获取企业详情失败:', error);
-        uni.showToast({
-          title: '获取企业信息失败',
-          icon: 'none'
-        });
       }
     },
-    
-    // 加载印章列表
+
     async loadSealList(isRefresh = false) {
-      console.log('[企业印章] ========== loadSealList 开始 ==========');
-      console.log('[企业印章] isRefresh:', isRefresh, ', enterpriseId:', this.enterpriseId);
-      
-      // 🔧 安全检查：确保 enterpriseId 有效
       if (!this.enterpriseId || this.enterpriseId <= 0) {
-        console.error('[企业印章] ❌ enterpriseId 无效，跳过加载');
         this.loading = false;
         this.sealList = [];
         return;
       }
-      
+
       if (isRefresh) {
         this.pageNo = 1;
-        // 注意：这里不清空 sealList，避免闪烁，等到数据回来再替换
       }
-      
+
       this.loading = true;
-      
+
       try {
         const params: { enterpriseId: number; pageNo: number; pageSize: number; name?: string } = {
           enterpriseId: this.enterpriseId,
@@ -337,101 +431,119 @@ export default {
           pageSize: this.pageSize
         };
 
-        console.log('[企业印章] loadSealList 请求参数:', JSON.stringify(params));
-        
         if (this.searchText) {
           params.name = this.searchText;
         }
-        
-        // 获取印章列表
+
         const response = await getEnterpriseSealPage(params);
 
-        console.log('[企业印章] loadSealList 响应:', JSON.stringify(response));
-        
         if (response && Array.isArray(response.list)) {
-          console.log('[企业印章] ✅ 获取到数据: list.length=', response.list.length, ', total=', response.total);
-          // 数据映射
-          const mappedList = response.list.map(seal => {
-            const imageUrl = seal.sealData || seal.image;
-            return {
-              ...seal,
-              image: imageUrl
-            };
-          });
-          
+          const mappedList = response.list.map((seal: any) => ({
+            ...seal,
+            image: seal.sealData || seal.image
+          }));
+
           if (isRefresh) {
             this.sealList = mappedList;
           } else {
-            // 合并列表
             this.sealList = [...this.sealList, ...mappedList];
           }
-          
+
           this.total = response.total || 0;
           this.hasMore = this.sealList.length < this.total;
-          
-          console.log(`[企业印章] 加载成功：当前页 ${mappedList.length} 条，列表总数 ${this.sealList.length} 条，总记录 ${this.total} 条`);
-          
-          // 只有在确实还有更多数据时，才增加页码
+
           if (this.hasMore) {
             this.pageNo++;
           }
+
+          // 并行校准每枚印章的真实授权人数，避免分页接口未聚合 grantCount 时显示为 0
+          this.syncSealGrantCounts(mappedList);
         } else {
-            console.warn('[企业印章] ⚠️ 响应数据格式异常或为空');
-            // 处理空数据情况
-            if (isRefresh) {
-                this.sealList = [];
-            }
-            this.hasMore = false;
+          if (isRefresh) {
+            this.sealList = [];
+          }
+          this.hasMore = false;
         }
       } catch (error) {
-        console.error('[企业印章] ❌ 获取印章列表失败:', error);
+        console.error('[企业印章] 获取印章列表失败:', error);
         uni.showToast({
           title: '获取印章列表失败',
           icon: 'none'
         });
       } finally {
         this.loading = false;
-        console.log('[企业印章] ========== loadSealList 结束 ==========');
       }
     },
-    
-    // 加载更多
+
+    // 兜底查询每枚印章的真实授权列表数量，确保与授权管理页完全一致
+    async syncSealGrantCounts(seals: any[]) {
+      if (!seals || seals.length === 0) return;
+      try {
+        const results = await Promise.all(
+          seals.map(async (seal: any) => {
+            try {
+              const res = await getSealGrantList(seal.id) as any;
+              let count = 0;
+              if (Array.isArray(res)) {
+                count = res.length;
+              } else if (res && Array.isArray(res.list)) {
+                count = res.list.length;
+              } else if (res && typeof res.total === 'number') {
+                count = res.total;
+              } else if (res && typeof res === 'object' && res.id && res.userId) {
+                count = 1;
+              }
+              return { id: seal.id, count };
+            } catch (e) {
+              return { id: seal.id, count: seal.grantCount || 0 };
+            }
+          })
+        );
+
+        const countMap: Record<number, number> = {};
+        results.forEach((item: { id: number; count: number }) => {
+          countMap[item.id] = item.count;
+        });
+
+        this.sealList = this.sealList.map((seal: any) => {
+          if (countMap[seal.id] !== undefined) {
+            return { ...seal, grantCount: countMap[seal.id] };
+          }
+          return seal;
+        });
+      } catch (e) {
+        console.warn('[企业印章] 同步授权数量失败:', e);
+      }
+    },
+
     loadMore() {
       if (this.hasMore && !this.loading) {
         this.loadSealList();
       }
     },
-    
-    // 处理搜索
-    handleSearch() {
-      this.loadSealList(true);
-    },
-    
-    // 创建印章
+
     createSeal() {
-      // 🔐 检查企业认证状态
       if (!this.isVerified) {
-        // 从缓存获取认证状态详情
         let verifyStatus = 0;
         try {
           const currentEnterprise = uni.getStorageSync('currentEnterprise');
           if (currentEnterprise) {
-            const enterpriseData = (typeof currentEnterprise === 'string' 
-              ? JSON.parse(currentEnterprise) 
+            const enterpriseData = (typeof currentEnterprise === 'string'
+              ? JSON.parse(currentEnterprise)
               : currentEnterprise) as UTSJSONObject | null;
             verifyStatus = enterpriseData != null ? ((enterpriseData['status'] as number | null) ?? 0) : 0;
           }
         } catch (e) {
           console.warn('[企业印章] 获取认证状态失败:', e);
         }
-        
+
         let content = '创建企业印章需要先完成企业认证，请先完成认证后再创建印章。';
         if (verifyStatus === 1) {
           content = '企业认证正在审核中，请耐心等待审核通过后再创建印章。';
         } else if (verifyStatus === 3) {
           content = '企业认证被拒绝，请重新提交认证后再创建印章。';
         }
-        
+
         uni.showModal({
           title: '需要企业认证',
           content: content,
@@ -440,57 +552,52 @@ export default {
           success: (res) => {
             if (res.confirm && verifyStatus !== 1) {
               uni.navigateTo({
-                url: '/pages/kyc/enterprise/index'
+                url: `/pages/kyc/enterprise/index?id=${this.enterpriseId}&name=${encodeURIComponent(this.enterpriseName)}`
               });
             }
           }
         });
         return;
       }
-      
+
       uni.navigateTo({
         url: `/pages/enterprise/seal-create?enterpriseId=${this.enterpriseId}&enterpriseName=${encodeURIComponent(this.enterpriseName)}`
       });
     },
-    
-    // 授权印章
-    authSeal(seal) {
-      // 传递 enterpriseId 参数给授权管理页面
+
+    authSeal(seal: any) {
       uni.navigateTo({
         url: `/pages/enterprise/seal-authorize?id=${seal.id}&enterpriseId=${this.enterpriseId}`
       });
     },
-    
-    // 切换印章状态（启用/禁用）
-    async toggleSealStatus(seal, newStatus) {
-      const statusText = newStatus === 0 ? '启用' : '禁用';
-      const confirmText = newStatus === 0 
+
+    async toggleSealStatus(seal: any, newStatus: number) {
+      const statusText = newStatus === 0 ? '启用' : '停用';
+      const confirmText = newStatus === 0
         ? `确定要启用印章"${seal.name}"吗？启用后将可以正常使用和授权。`
-        : `确定要禁用印章"${seal.name}"吗？禁用后将无法使用，已授权的用户也无法使用此印章。`;
-      
+        : `确定要停用印章"${seal.name}"吗？停用后将无法使用，已授权的用户也无法使用此印章。`;
+
       uni.showModal({
         title: `${statusText}印章`,
         content: confirmText,
-        confirmColor: newStatus === 0 ? '#00C28A' : '#FF4D4F',
+        confirmColor: newStatus === 0 ? '#141821' : '#B83B3B',
         success: async (res) => {
           if (res.confirm) {
             try {
-              // 调用 updateSeal API 更新印章状态
               await updateSeal({
                 id: seal.id,
                 name: seal.name,
                 type: seal.type,
-                sealData: seal.sealData, // 后端字段名为 sealData
+                sealData: seal.sealData,
                 status: newStatus,
                 enterpriseId: seal.enterpriseId
               });
-              
+
               uni.showToast({
                 title: `${statusText}成功`,
                 icon: 'success'
               });
-              
-              // 重新加载印章列表
+
               this.loadSealList(true);
             } catch (error) {
               console.error(`${statusText}印章失败:`, error);
@@ -503,26 +610,21 @@ export default {
         }
       });
     },
-    
-    // 删除印章
-    deleteSeal(seal) {
+
+    deleteSeal(seal: any) {
       uni.showModal({
         title: '删除印章',
         content: `确定要删除印章"${seal.name}"吗？删除后不可恢复。`,
-        confirmColor: '#FF4D4F',
+        confirmColor: '#B83B3B',
         success: async (res) => {
           if (res.confirm) {
             try {
-              // deleteEnterpriseSeal 返回 Promise<boolean>
               const success = await deleteEnterpriseSeal(seal.id);
-              
               if (success) {
                 uni.showToast({
                   title: '删除成功',
                   icon: 'success'
                 });
-                
-                // 重新加载印章列表
                 this.loadSealList(true);
               } else {
                 uni.showToast({
@@ -541,17 +643,15 @@ export default {
         }
       });
     },
-    
-    // 格式化日期
-    formatDate(timestamp) {
+
+    formatDate(timestamp: any): string {
       if (!timestamp) return '';
-      
       const date = new Date(timestamp);
+      if (isNaN(date.getTime())) return '';
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     },
-    
-    // 获取印章类型文本
-    getSealTypeText(type) {
+
+    getSealTypeText(type: number): string {
       switch (type) {
         case 1: return '公章';
         case 2: return '财务章';
@@ -559,548 +659,730 @@ export default {
         case 4: return '法人章';
         case 11: return '个人签名';
         case 12: return '个人印章';
-        default: return '其他';
+        default: return '印章';
       }
     },
-    
-    getSealTypeClass(type) {
-      switch (type) {
-        case 1: return 'tag-official';
-        case 2: return 'tag-finance';
-        case 3: return 'tag-contract';
-        case 4: return 'tag-legal';
-        case 11: return 'tag-personal';
-        case 12: return 'tag-personal';
-        default: return 'tag-other';
-      }
-    },
-    
-    // 处理图片加载错误
-    handleImageError(seal) {
+
+    handleImageError(seal: any) {
       console.error(`[企业印章] 图片加载失败: ${seal.name}, URL: ${seal.image}`);
     },
-    
-    // 处理图片加载成功
-    handleImageLoad(seal) {
-      // console.log(`[企业印章] 图片加载成功: ${seal.name}`);
+
+    handleImageLoad() {
+      // loaded
     }
   }
 };
 </script>
 
 <style lang="scss">
-/* 根容器 */
-.container {
-  flex: 1;
-  background-color: #F7F8FA;
+@import url("../../static/styles/fontawesome.css");
+
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
+}
+
+.page-root {
+  min-height: 100vh;
+  background-color: #F4F3EF;
+  padding: 20rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
 }
 
-/* 企业信息卡片区域 - 白色背景 */
-.enterprise-section {
-  background-color: #FFFFFF;
-  padding: 30rpx 30rpx 30rpx; /* 增加顶部 padding */
-  border-bottom: 1rpx solid #F0F2F5;
-  margin-top: 20rpx; /* 增加顶部 margin，拉开与导航栏距离 */
+/* 顶部曜石墨黑金「印章保险库」头卡 */
+.vault-hero {
+  background-color: #141821;
+  border-radius: 30rpx;
+  padding: 28rpx 28rpx 26rpx;
+  margin-bottom: 24rpx;
 }
 
-.enterprise-card {
+.vault-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.vault-status-pill {
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 22rpx;
   display: flex;
   flex-direction: row;
   align-items: center;
 }
 
-.enterprise-logo {
-  width: 100rpx;
-  height: 100rpx;
-  border-radius: 12rpx; /* 稍微减小圆角 */
-  overflow: hidden;
-  background-color: #F5F7FA;
-  border: 1rpx solid #EEF0F4;
-  margin-right: 24rpx;
+.vault-status-pill--ok {
+  background-color: rgba(46, 125, 107, 0.22);
 }
 
-.enterprise-logo-img {
-  width: 100rpx;
-  height: 100rpx;
+.vault-status-pill--warn {
+  background-color: rgba(216, 184, 120, 0.16);
 }
 
-.enterprise-info {
-  flex: 1;
+.vault-status-ico--ok {
+  font-size: 20rpx;
+  color: #6CD4B8;
+  margin-right: 8rpx;
+}
+
+.vault-status-ico--warn {
+  font-size: 20rpx;
+  color: #D8B878;
+  margin-right: 8rpx;
+}
+
+.vault-status-text {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.vault-status-text--ok {
+  color: #6CD4B8;
+}
+
+.vault-status-text--warn {
+  color: #D8B878;
+}
+
+.vault-refresh-btn {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 28rpx;
+  background-color: rgba(255, 255, 255, 0.08);
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
 }
 
-.name-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 10rpx;
-  flex-wrap: wrap;
-}
-
-.enterprise-name {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #1D2129;
-  line-height: 1.4;
-  margin-right: 12rpx;
-}
-
-.enterprise-status {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  background-color: #E8FFEA;
-  padding: 2rpx 10rpx;
-  border-radius: 6rpx;
-}
-
-.status-icon {
-  font-size: 18rpx;
-  color: #00C28A;
-  margin-right: 6rpx;
-}
-
-.status-text {
-  font-size: 20rpx;
-  color: #00C28A;
-  font-weight: 500;
-}
-
-.enterprise-credit-code {
+.vault-refresh-ico {
   font-size: 24rpx;
-  color: #86909C;
-  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.72);
 }
 
-/* 内容区域 */
-.content-section {
-  flex: 1;
+.vault-ent-name {
+  display: block;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 46rpx;
 }
 
-.action-bar {
+.vault-credit {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.52);
+  letter-spacing: 1rpx;
+}
+
+.vault-foot {
+  margin-top: 24rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.09);
   display: flex;
   flex-direction: row;
-  justify-content: space-between;
   align-items: center;
-  padding: 24rpx 30rpx;
+  justify-content: space-between;
 }
 
-.stat-info {
+.vault-metrics {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.metric-pair {
   display: flex;
   flex-direction: row;
   align-items: baseline;
 }
 
-.stat-label {
-  font-size: 28rpx;
-  color: #4E5969;
-  font-weight: 500;
-  margin-right: 12rpx;
-}
-
-.stat-count {
-  font-size: 32rpx;
-  color: #1D2129;
+.metric-num {
+  font-size: 40rpx;
   font-weight: 700;
+  color: #D8B878;
+  line-height: 44rpx;
+  margin-right: 6rpx;
 }
 
-.create-btn {
+.metric-num--sub {
+  font-size: 32rpx;
+  color: #FFFFFF;
+}
+
+.metric-unit {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.metric-sep {
+  width: 1rpx;
+  height: 26rpx;
+  background-color: rgba(255, 255, 255, 0.16);
+  margin: 0 22rpx;
+}
+
+.vault-add-btn {
+  height: 68rpx;
+  padding: 0 28rpx;
+  border-radius: 34rpx;
+  background-color: #D8B878;
   display: flex;
   flex-direction: row;
   align-items: center;
-  background-color: #00C28A; /* 回归品牌绿 */
-  padding: 14rpx 30rpx;
-  border-radius: 10rpx; /* 改为小圆角，更商务 */
-  box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.15); /* 轻微阴影 */
+  justify-content: center;
 }
 
-.create-icon {
-  color: #FFFFFF;
+.vault-add-ico {
   font-size: 24rpx;
-  margin-right: 8rpx;
+  color: #141821;
+  margin-right: 10rpx;
 }
 
-.create-text {
+.vault-add-text {
   font-size: 26rpx;
-  color: #FFFFFF;
+  font-weight: 700;
+  color: #141821;
+}
+
+/* 状态筛选胶囊 */
+.filter-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.filter-pill {
+  height: 58rpx;
+  padding: 0 24rpx;
+  border-radius: 29rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  margin-right: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filter-pill--active {
+  background-color: #141821;
+  border-color: #141821;
+}
+
+.filter-pill-text {
+  font-size: 24rpx;
   font-weight: 500;
+  color: #5C616B;
 }
 
-/* 印章列表 */
+.filter-pill-text--active {
+  color: #D8B878;
+  font-weight: 600;
+}
+
+/* 印章档案卡 */
 .seal-list {
-  padding: 0 30rpx 30rpx;
-}
-
-.seal-item {
-  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
 }
 
 .seal-card {
   background-color: #FFFFFF;
-  border-radius: 12rpx; /* 减小圆角 */
-  overflow: hidden;
-  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.02);
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 26rpx 24rpx 22rpx;
+  margin-bottom: 20rpx;
   display: flex;
   flex-direction: column;
-  border: 1rpx solid #F2F3F5;
 }
 
-.seal-card-default {
-  border: 1rpx solid #00C28A; /* 默认印章用绿色边框 */
-  background-color: #F0FDF9;
+.seal-card--disabled {
+  background-color: #FAF9F6;
 }
 
-/* 禁用状态卡片样式 */
-.seal-card-disabled {
-  /* 保持白色背景，不再变灰 */
-  background-color: #FFFFFF !important;
-}
-
-/* 文字颜色统一弱化，但不像之前那么淡 */
-.seal-card-disabled .seal-title,
-.seal-card-disabled .meta-value,
-.seal-card-disabled .meta-value-highlight,
-.seal-card-disabled .type-badge-text {
-  color: #999999 !important;
-}
-
-/* 禁用状态下的状态标签 */
-.seal-card-disabled .status-badge {
-  background-color: #F5F5F5;
-  border-color: #E0E0E0;
-}
-.seal-card-disabled .status-badge-text {
-  color: #999999;
-}
-
-/* 水印印章样式 */
-.seal-watermark {
-  position: absolute;
-  right: 20rpx; /* 移到右上角 */
-  top: 20rpx;  /* 移到右上角 */
-  transform: rotate(-25deg); /* 移除 translateY，直接旋转 */
-  width: 110rpx; /* 稍微减小尺寸，避免太抢眼 */
-  height: 110rpx;
-  border: 4rpx solid #D9D9D9;
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  opacity: 0.6;
-  z-index: 1;
-  pointer-events: none; /* 确保不阻挡点击 */
-}
-
-/* 水印内圈（可选，增加质感） */
-.seal-watermark::after {
-  content: "";
-  position: absolute;
-  width: 94rpx; /* 对应调整 */
-  height: 94rpx;
-  border: 2rpx dashed #D9D9D9;
-  border-radius: 50%;
-}
-
-.watermark-text {
-  font-size: 28rpx;
-  color: #C0C0C0;
-  font-weight: 700;
-  letter-spacing: 2rpx;
-}
-
-.card-main {
-  padding: 24rpx;
+.seal-card-top {
   display: flex;
   flex-direction: row;
-  border-bottom: 1rpx solid #F2F3F5;
-  background-color: #FFFFFF;
-  position: relative; /* 为水印定位 */
-}
-
-.seal-img-wrapper {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  margin-right: 24rpx;
-  width: 140rpx;
 }
 
-.seal-img-box {
-  width: 140rpx;
-  height: 140rpx;
-  background-color: #F7F8FA;
-  border-radius: 8rpx;
+.seal-frame {
+  width: 124rpx;
+  height: 124rpx;
+  border-radius: 22rpx;
+  background-color: #F7F5F0;
+  border: 1rpx solid #ECEAE3;
+  padding: 12rpx;
+  box-sizing: border-box;
+  margin-right: 24rpx;
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1rpx solid #F2F3F5;
-  margin-bottom: 12rpx;
-  position: relative; /* 确保水印相对于此盒子定位 */
-  overflow: hidden; /* 确保封条不溢出圆角 */
 }
 
 .seal-img {
-  width: 110rpx;
-  height: 110rpx;
+  width: 100rpx;
+  height: 100rpx;
 }
 
-/* 禁用封条样式 */
-.disabled-strip {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 40rpx; /* 稍微高一点点 */
-  background-color: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  border-radius: 0 0 8rpx 8rpx; /* 加上圆角 */
+.seal-img--muted {
+  opacity: 0.42;
 }
 
-.disabled-strip-text {
-  font-size: 22rpx;
-  color: #FFFFFF;
-  font-weight: 500;
-  letter-spacing: 1rpx;
-}
-
-.seal-type-badge {
-  padding: 4rpx 16rpx;
-  border-radius: 6rpx; /* 小圆角 */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #F2F3F5;
-}
-
-.type-badge-text {
-  font-size: 20rpx;
-  color: #4E5969;
-  font-weight: 500;
-}
-
-/* 标签颜色优化 */
-.tag-official .type-badge-text { color: #165DFF; }
-.tag-official { background-color: #E8F3FF; }
-
-.tag-finance .type-badge-text { color: #F53F3F; }
-.tag-finance { background-color: #FFECE8; }
-
-.tag-contract .type-badge-text { color: #00C28A; }
-.tag-contract { background-color: #E8FFEA; }
-
-.tag-legal .type-badge-text { color: #FF7D00; }
-.tag-legal { background-color: #FFF7E8; }
-
-.tag-personal .type-badge-text { color: #722ED1; }
-.tag-personal { background-color: #F9F0FF; }
-
-.tag-other .type-badge-text { color: #86909C; }
-.tag-other { background-color: #F2F3F5; }
-
-.seal-details {
+.seal-body {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
 }
 
-.seal-header {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 12rpx;
-}
-
-.seal-title {
-  flex: 1;
+.seal-name {
   font-size: 30rpx;
-  font-weight: 600;
-  color: #1D2129;
-  lines: 1;
-  text-overflow: ellipsis;
+  font-weight: 700;
+  color: #141821;
+  line-height: 42rpx;
+  margin-bottom: 12rpx;
+  word-break: break-all;
 }
 
-.status-badge {
-  padding: 2rpx 8rpx;
-  border-radius: 4rpx;
-  background-color: #F2F3F5;
-  margin-left: 12rpx;
-  border: 1rpx solid #E5E6EB;
-}
-
-.status-badge-text {
-  font-size: 20rpx;
-  color: #86909C;
-}
-
-/* 元数据网格 */
-.seal-meta-row {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  margin-top: 12rpx;
-}
-
-.meta-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.meta-label {
-  font-size: 22rpx;
-  color: #86909C;
-  margin-bottom: 4rpx;
-}
-
-.meta-value {
-  font-size: 26rpx;
-  color: #1D2129;
-}
-
-.meta-value-highlight {
-  font-size: 28rpx;
-  color: #00C28A; /* 统一用绿色高亮 */
-  font-weight: 600;
-}
-
-/* 底部操作栏 */
-.card-actions {
+.seal-tags-row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: 0;
-  height: 80rpx; /* 稍微减小高度 */
-  background-color: #FFFFFF;
+  flex-wrap: wrap;
+  margin-bottom: 10rpx;
 }
 
-.action-item {
-  flex: 1;
+.type-chip {
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: 10rpx;
+  background-color: #F6EFE0;
   display: flex;
-  flex-direction: row;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  margin-right: 12rpx;
+  flex-shrink: 0;
 }
 
-.action-content {
+.type-chip-text {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #9A7836;
+}
+
+.status-pill {
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: 19rpx;
   display: flex;
   flex-direction: row;
   align-items: center;
 }
 
-.action-icon {
-  font-size: 28rpx;
+.status-pill--on {
+  background-color: #EAF5F1;
+}
+
+.status-pill--off {
+  background-color: #F0EFEA;
+}
+
+.status-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 5rpx;
   margin-right: 8rpx;
 }
 
-.action-text {
-  font-size: 26rpx;
-  font-weight: 400;
+.status-dot--on {
+  background-color: #2E7D6B;
 }
 
-.text-primary { color: #00C28A; }
-.text-danger { color: #F53F3F; }
-.text-gray { color: #86909C; }
-.text-gray-dark { color: #4E5969; }
+.status-dot--off {
+  background-color: #A0A4AE;
+}
 
-.action-line {
-  width: 1rpx;
-  height: 24rpx;
-  background-color: #E5E6EB;
+.status-label {
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.status-label--on {
+  color: #2E7D6B;
+}
+
+.status-label--off {
+  color: #8E939E;
+}
+
+.seal-date {
+  font-size: 22rpx;
+  color: #9EA2AC;
+}
+
+.seal-card-foot {
+  margin-top: 22rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #F2F1EC;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.foot-grant-info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.foot-grant-text {
+  font-size: 24rpx;
+  color: #5C616B;
+  font-weight: 500;
+}
+
+.seal-right {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.auth-chip {
+  height: 60rpx;
+  padding: 0 26rpx;
+  border-radius: 30rpx;
+  background-color: #F4F3EF;
+  border: 1rpx solid #E5E2D9;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
+}
+
+.auth-chip-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #141821;
+}
+
+.more-btn {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 30rpx;
+  background-color: #F4F3EF;
+  border: 1rpx solid #E5E2D9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.more-ico {
+  font-size: 26rpx;
+  color: #5C616B;
 }
 
 /* 空状态 */
-.empty-state {
+.empty-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 72rpx 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 160rpx 0;
 }
 
-.empty-image {
-  width: 280rpx;
-  height: 280rpx;
-  margin-bottom: 40rpx;
-  opacity: 0.6;
+.empty-ico-box {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 56rpx;
+  background-color: #F4F3EF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24rpx;
+}
+
+.empty-ico {
+  font-size: 46rpx;
+  color: #9A7836;
 }
 
 .empty-title {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #1D2129;
-  margin-bottom: 16rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 10rpx;
 }
 
 .empty-desc {
+  font-size: 24rpx;
+  color: #8E939E;
+  text-align: center;
+  line-height: 36rpx;
+  margin-bottom: 32rpx;
+}
+
+.empty-cta {
+  height: 76rpx;
+  padding: 0 40rpx;
+  border-radius: 38rpx;
+  background-color: #141821;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-cta-ico {
+  font-size: 24rpx;
+  color: #D8B878;
+  margin-right: 10rpx;
+}
+
+.empty-cta-text {
   font-size: 26rpx;
-  color: #86909C;
-  margin-bottom: 48rpx;
+  font-weight: 600;
+  color: #D8B878;
 }
 
-.empty-btn {
-  background-color: #00C28A;
-  color: #FFFFFF;
-  font-size: 28rpx;
-  padding: 0 60rpx;
-  height: 72rpx;
-  line-height: 72rpx;
-  border-radius: 8rpx; /* 小圆角 */
-  width: 280rpx;
-}
-
-/* 加载中 */
-.loading-state {
-  padding: 40rpx;
+.loading-box {
+  padding: 80rpx 0;
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
 }
 
-.loading-spinner {
-  width: 36rpx;
-  height: 36rpx;
-  border: 3rpx solid #E5E6EB;
-  border-top-color: #00C28A;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.loading-text {
+  font-size: 26rpx;
+  color: #8E939E;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+.list-foot {
+  padding: 16rpx 0 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.safe-area-bottom {
-  height: env(safe-area-inset-bottom);
+.list-foot-text {
+  font-size: 22rpx;
+  color: #A0A4AE;
 }
 
-/* 右下角悬浮按钮 */
-.fab-btn {
+/* 暖瓷黑金贴底印章管理抽屉 */
+.sheet-mask {
   position: fixed;
-  right: 40rpx;
-  bottom: calc(40rpx + env(safe-area-inset-bottom));
-  width: 110rpx;
-  height: 110rpx;
-  background-color: #00C28A;
-  border-radius: 50%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 8rpx 20rpx rgba(0, 194, 138, 0.35);
-  z-index: 99;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(20, 24, 33, 0.52);
+  z-index: 999;
 }
 
-.fab-icon {
-  color: #FFFFFF;
-  font-size: 48rpx;
+.sheet-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 20rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  z-index: 1000;
+}
+
+.sheet-handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background-color: #D8D4C9;
+  margin: 0 auto 24rpx;
+}
+
+.sheet-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 24rpx;
+  margin-bottom: 22rpx;
+  border-bottom: 1rpx solid #E7E4DC;
+}
+
+.sheet-seal-thumb {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 18rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  padding: 8rpx;
+  box-sizing: border-box;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-seal-img {
+  width: 68rpx;
+  height: 68rpx;
+}
+
+.sheet-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-name-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 6rpx;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-right: 12rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-sub {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.sheet-close {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 30rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 12rpx;
+  flex-shrink: 0;
+}
+
+.sheet-close-ico {
+  font-size: 26rpx;
+  color: #5C616B;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-item {
+  background-color: #FFFFFF;
+  border-radius: 24rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.sheet-item--danger {
+  border-color: #F2DFDF;
+  margin-bottom: 0;
+}
+
+.sheet-ico-box {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 18rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-ico-box--gold {
+  background-color: #F6EFE0;
+}
+
+.sheet-ico-box--ok {
+  background-color: #EAF5F1;
+}
+
+.sheet-ico-box--warn {
+  background-color: #F5F1E6;
+}
+
+.sheet-ico-box--danger {
+  background-color: #FCEEEE;
+}
+
+.sheet-item-ico {
+  font-size: 30rpx;
+}
+
+.sheet-item-ico--gold {
+  color: #9A7836;
+}
+
+.sheet-item-ico--ok {
+  color: #2E7D6B;
+}
+
+.sheet-item-ico--warn {
+  color: #9A7836;
+}
+
+.sheet-item-ico--danger {
+  color: #B83B3B;
+}
+
+.sheet-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-item-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 4rpx;
+}
+
+.sheet-item-title--danger {
+  color: #B83B3B;
+}
+
+.sheet-item-desc {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.sheet-arrow {
+  font-size: 24rpx;
+  color: #C4C7CE;
+  margin-left: 12rpx;
 }
 </style>

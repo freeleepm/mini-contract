@@ -124,7 +124,7 @@ export default {
 	justify-content: center;
 	align-items: center;
 	padding: 60rpx 40rpx;
-	background-color: #F7F9FC;
+	background-color: #F4F3EF;
 }
 
 /* 错误图标 */
@@ -209,7 +209,7 @@ export default {
 }
 
 .action-btn.primary {
-	background-color: #00C28A;
+	background-color: #141821;
 }
 
 .action-btn.primary:active {
@@ -217,7 +217,7 @@ export default {
 }
 
 .action-btn.secondary {
-	background-color: #F5F7FA;
+	background-color: #F4F3EF;
 	border: 1rpx solid #DCDFE6;
 }
 
@@ -252,13 +252,13 @@ export default {
 
 .contact-support .fa {
 	font-size: 28rpx;
-	color: #1890FF;
+	color: #141821;
 	margin-right: 8rpx;
 }
 
 .support-text {
 	font-size: 28rpx;
-	color: #1890FF;
+	color: #141821;
 }
 </style>
 

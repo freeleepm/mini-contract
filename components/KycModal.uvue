@@ -117,7 +117,7 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background-color: rgba(0, 0, 0, 0.6);
+	background-color: rgba(20, 24, 33, 0.6);
 	z-index: 999;
 	flex-direction: column;
 	justify-content: center;
@@ -128,34 +128,35 @@ export default {
 	width: 85%;
 	max-width: 600rpx;
 	background-color: #FFFFFF;
-	border-radius: 16rpx;
+	border-radius: 28rpx;
 	overflow: hidden;
+	box-shadow: 0 16rpx 48rpx rgba(20, 24, 33, 0.2);
 }
 
 .kyc-modal-header {
-	padding: 40rpx 30rpx 20rpx;
+	padding: 44rpx 32rpx 20rpx;
 	align-items: center;
 }
 
 .kyc-icon-container {
-	width: 100rpx;
-	height: 100rpx;
-	border-radius: 50rpx;
-	background-color: rgba(24, 144, 255, 0.1);
+	width: 104rpx;
+	height: 104rpx;
+	border-radius: 52rpx;
+	background-color: #F7F2E6;
 	align-items: center;
 	justify-content: center;
 	margin-bottom: 20rpx;
 }
 
 .kyc-icon {
-	font-size: 48rpx;
-	color: #1890FF;
+	font-size: 46rpx;
+	color: #141821;
 }
 
 .kyc-modal-title {
 	font-size: 34rpx;
-	font-weight: bold;
-	color: #333333;
+	font-weight: 700;
+	color: #141821;
 }
 
 .kyc-modal-body {
@@ -171,7 +172,7 @@ export default {
 }
 
 .kyc-tips {
-	background-color: #F7F9FC;
+	background-color: #F4F3EF;
 	border-radius: 12rpx;
 	padding: 24rpx;
 }
@@ -188,41 +189,40 @@ export default {
 
 .tip-icon {
 	font-size: 24rpx;
-	color: #00C28A;
+	color: #2E7D6B;
 	margin-right: 12rpx;
 }
 
 .tip-text {
 	font-size: 26rpx;
-	color: #666666;
+	color: #5A5F6B;
 	flex: 1;
 }
 
 .kyc-modal-footer {
 	flex-direction: row;
-	padding: 20rpx 30rpx 30rpx;
+	padding: 20rpx 30rpx 34rpx;
 	gap: 20rpx;
 }
 
 .kyc-button {
 	flex: 1;
 	height: 88rpx;
-	border-radius: 8rpx;
+	border-radius: 18rpx;
 	align-items: center;
 	justify-content: center;
 }
 
 .kyc-button.primary {
-	background-color: #00C28A;
+	background-color: #141821;
 }
 
 .kyc-button.primary:active {
-	background-color: #00A978;
-	opacity: 0.9;
+	opacity: 0.88;
 }
 
 .kyc-button.secondary {
-	background-color: #F5F7FA;
+	background-color: #F4F3EF;
 	border-width: 1rpx;
 	border-color: #E4E7ED;
 	border-style: solid;

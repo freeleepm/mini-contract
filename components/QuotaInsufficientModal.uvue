@@ -187,14 +187,14 @@
 	}
 
 	.action-btn-cancel {
-		background-color: #F5F7FA;
+		background-color: #F4F3EF;
 		border-width: 1rpx;
 		border-color: #DCDFE6;
 		border-style: solid;
 	}
 
 	.action-btn-primary {
-		background-color: #00C28A;
+		background-color: #141821;
 	}
 
 	.action-btn-text {

@@ -251,72 +251,97 @@
 
 <template>
 	<view class="container">
-		<!-- 步骤指示器 -->
+		<!-- 顶部极简双步进度指示 -->
 		<view class="steps">
 			<view class="step" :class="{ active: step >= 1 }">
-				<view class="step-circle"><text class="step-num">1</text></view>
-				<text class="step-label">验证旧手机号</text>
+				<view class="step-circle">
+					<text class="step-num" :class="{ 'step-num--active': step >= 1 }">1</text>
+				</view>
+				<text class="step-label" :class="{ 'step-label--active': step >= 1 }">验证原手机号</text>
 			</view>
 			<view class="step-line" :class="{ active: step >= 2 }"></view>
 			<view class="step" :class="{ active: step >= 2 }">
-				<view class="step-circle"><text class="step-num">2</text></view>
-				<text class="step-label">绑定新手机号</text>
+				<view class="step-circle">
+					<text class="step-num" :class="{ 'step-num--active': step >= 2 }">2</text>
+				</view>
+				<text class="step-label" :class="{ 'step-label--active': step >= 2 }">绑定新手机号</text>
 			</view>
 		</view>
 
 		<!-- 步骤1：验证旧手机号 -->
 		<view class="card" v-if="step === 1">
-			<view class="tip" v-if="maskedMobile">
-				<text class="tip-text">验证码将发送至：{{ maskedMobile }}</text>
-			</view>
+			<text class="card-title">验证当前手机号</text>
+			<text class="card-sub" v-if="maskedMobile">短信验证码将发送至 {{ maskedMobile }}</text>
 
 			<view class="error-message" v-if="errorMessage">
 				<text class="error-text">{{ errorMessage }}</text>
 			</view>
 
-			<view class="form-item">
-				<text class="label">短信验证码</text>
-				<view class="code-row">
-					<input class="input code-input" type="number" placeholder="请输入验证码" v-model="oldCode" maxlength="6" />
-					<button class="code-btn" :disabled="oldCountdown > 0 || sendingOldCode" @click="handleSendOldCode">
-						<text class="code-btn-text">{{ oldCountdown > 0 ? oldCountdown + 's 后重发' : (sendingOldCode ? '发送中...' : '获取验证码') }}</text>
-					</button>
+			<view class="field-item">
+				<text class="field-label">短信验证码</text>
+				<view class="field-line">
+					<input
+						class="field-input"
+						type="number"
+						placeholder="请输入 4-6 位验证码"
+						placeholder-style="color: #B4B7C0;"
+						v-model="oldCode"
+						maxlength="6"
+					/>
+					<view class="code-link" :class="{ 'code-link--disabled': oldCountdown > 0 || sendingOldCode }" @click="handleSendOldCode">
+						<text class="code-link-text">{{ oldCountdown > 0 ? oldCountdown + 's' : (sendingOldCode ? '发送中' : '获取验证码') }}</text>
+					</view>
 				</view>
 			</view>
 
-			<button class="submit-btn" :disabled="isStep1Disabled || submitting" :loading="submitting" @click="handleNextStep">
+			<view class="submit-btn v2-pressable" :class="{ 'submit-btn--disabled': isStep1Disabled || submitting }" @click="handleNextStep">
 				<text class="submit-text">{{ submitting ? '验证中...' : '下一步' }}</text>
-			</button>
+			</view>
 		</view>
 
 		<!-- 步骤2：绑定新手机号 -->
 		<view class="card" v-if="step === 2">
-			<view class="tip">
-				<text class="tip-text">请输入新的手机号码</text>
-			</view>
+			<text class="card-title">绑定新手机号</text>
+			<text class="card-sub">更换后需使用新手机号登录和接收签署通知</text>
 
 			<view class="error-message" v-if="errorMessage">
 				<text class="error-text">{{ errorMessage }}</text>
 			</view>
 
-			<view class="form-item">
-				<text class="label">新手机号</text>
-				<input class="input" type="number" placeholder="请输入新手机号" v-model="newMobile" maxlength="11" />
-			</view>
-
-			<view class="form-item">
-				<text class="label">短信验证码</text>
-				<view class="code-row">
-					<input class="input code-input" type="number" placeholder="请输入验证码" v-model="newCode" maxlength="6" />
-					<button class="code-btn" :disabled="newCountdown > 0 || sendingNewCode" @click="handleSendNewCode">
-						<text class="code-btn-text">{{ newCountdown > 0 ? newCountdown + 's 后重发' : (sendingNewCode ? '发送中...' : '获取验证码') }}</text>
-					</button>
+			<view class="field-item">
+				<text class="field-label">新手机号</text>
+				<view class="field-line">
+					<input
+						class="field-input"
+						type="number"
+						placeholder="请输入 11 位新手机号"
+						placeholder-style="color: #B4B7C0;"
+						v-model="newMobile"
+						maxlength="11"
+					/>
 				</view>
 			</view>
 
-			<button class="submit-btn" :disabled="isStep2Disabled" :loading="submitting" @click="handleSubmit">
-				<text class="submit-text">{{ submitting ? '提交中...' : '确认修改' }}</text>
-			</button>
+			<view class="field-item">
+				<text class="field-label">短信验证码</text>
+				<view class="field-line">
+					<input
+						class="field-input"
+						type="number"
+						placeholder="请输入验证码"
+						placeholder-style="color: #B4B7C0;"
+						v-model="newCode"
+						maxlength="6"
+					/>
+					<view class="code-link" :class="{ 'code-link--disabled': newCountdown > 0 || sendingNewCode }" @click="handleSendNewCode">
+						<text class="code-link-text">{{ newCountdown > 0 ? newCountdown + 's' : (sendingNewCode ? '发送中' : '获取验证码') }}</text>
+					</view>
+				</view>
+			</view>
+
+			<view class="submit-btn v2-pressable" :class="{ 'submit-btn--disabled': isStep2Disabled || submitting }" @click="handleSubmit">
+				<text class="submit-text">{{ submitting ? '提交中...' : '确认更换手机号' }}</text>
+			</view>
 		</view>
 	</view>
 </template>
@@ -324,15 +349,16 @@
 <style>
 	.container {
 		flex: 1;
-		background-color: #F7F9FC;
-		padding: 32rpx;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx 48rpx;
 	}
 
 	.steps {
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
-		margin-bottom: 40rpx;
+		margin-bottom: 32rpx;
+		padding-top: 8rpx;
 	}
 
 	.step {
@@ -343,144 +369,152 @@
 		width: 48rpx;
 		height: 48rpx;
 		border-radius: 24rpx;
-		background-color: #E6E8EB;
+		background-color: #E8E6DE;
 		align-items: center;
 		justify-content: center;
-		margin-bottom: 8rpx;
+		margin-bottom: 10rpx;
 	}
 
 	.step.active .step-circle {
-		background-color: #00C28A;
+		background-color: #141821;
 	}
 
 	.step-num {
-		font-size: 24rpx;
-		color: #FFFFFF;
-		font-weight: 600;
+		font-size: 23rpx;
+		color: #8A8E99;
+		font-weight: 700;
+	}
+
+	.step-num--active {
+		color: #D8B878;
 	}
 
 	.step-label {
 		font-size: 22rpx;
-		color: #909399;
+		color: #8A8E99;
 	}
 
-	.step.active .step-label {
-		color: #00C28A;
-		font-weight: 500;
+	.step-label--active {
+		color: #141821;
+		font-weight: 600;
 	}
 
 	.step-line {
-		width: 80rpx;
-		height: 4rpx;
-		background-color: #E6E8EB;
-		margin: 0 20rpx;
-		margin-bottom: 30rpx;
+		width: 110rpx;
+		height: 3rpx;
+		background-color: #E2DFD6;
+		margin: 0 24rpx 32rpx;
 	}
 
 	.step-line.active {
-		background-color: #00C28A;
+		background-color: #D8B878;
 	}
 
 	.card {
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+		border-radius: 30rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 36rpx 32rpx 40rpx;
 	}
 
-	.tip {
-		margin-bottom: 24rpx;
-		padding: 20rpx;
-		background-color: rgba(0, 194, 138, 0.08);
-		border-radius: 12rpx;
+	.card-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 10rpx;
 	}
 
-	.tip-text {
-		font-size: 26rpx;
-		color: #00C28A;
+	.card-sub {
+		font-size: 24rpx;
+		color: #8A8E99;
+		margin-bottom: 32rpx;
 	}
 
 	.error-message {
 		margin-bottom: 24rpx;
-		padding: 20rpx;
-		background-color: rgba(255, 77, 79, 0.08);
-		border-radius: 12rpx;
+		padding: 18rpx 22rpx;
+		background-color: #FBF0F0;
+		border-radius: 16rpx;
 	}
 
 	.error-text {
-		font-size: 26rpx;
-		color: #FF4D4F;
+		font-size: 24rpx;
+		color: #B83B3B;
 	}
 
-	.form-item {
-		margin-bottom: 28rpx;
+	.field-item {
+		margin-bottom: 32rpx;
 	}
 
-	.label {
-		font-size: 26rpx;
-		color: #333333;
-		margin-bottom: 12rpx;
+	.field-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		margin-bottom: 10rpx;
 	}
 
-	.input {
-		height: 88rpx;
-		border: 1rpx solid #E6E8EB;
-		border-radius: 12rpx;
-		padding: 0 24rpx;
-		font-size: 28rpx;
-		background-color: #FFFFFF;
-	}
-
-	.code-row {
+	.field-line {
 		flex-direction: row;
 		align-items: center;
+		height: 84rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
 	}
 
-	.code-input {
+	.field-input {
 		flex: 1;
+		height: 84rpx;
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #141821;
 	}
 
-	.code-btn {
+	.code-link {
+		padding: 10rpx 20rpx;
+		border-radius: 999rpx;
+		background-color: #F7F2E6;
 		margin-left: 16rpx;
-		background-color: #00C28A;
-		border-radius: 12rpx;
-		padding: 0 24rpx;
-		height: 88rpx;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
+		flex-shrink: 0;
 	}
 
-	.code-btn[disabled] {
-		background-color: rgba(0, 194, 138, 0.5);
+	.code-link--disabled {
+		background-color: #F4F3EF;
+		opacity: 0.7;
 	}
 
-	.code-btn-text {
-		color: #FFFFFF;
-		font-size: 26rpx;
-		text-align: center;
+	.code-link-text {
+		font-size: 23rpx;
+		font-weight: 700;
+		color: #9A7836;
+	}
+
+	.code-link--disabled .code-link-text {
+		color: #8A8E99;
 	}
 
 	.submit-btn {
 		margin-top: 16rpx;
-		background-color: #00C28A;
-		border-radius: 16rpx;
-		height: 96rpx;
-		display: flex;
-		flex-direction: row;
+		background-color: #141821;
+		border-radius: 999rpx;
+		height: 92rpx;
 		align-items: center;
 		justify-content: center;
 	}
 
-	.submit-btn[disabled] {
-		background-color: rgba(0, 194, 138, 0.5);
+	.submit-btn--disabled {
+		background-color: #D5D2C8;
 	}
 
 	.submit-text {
+		color: #D8B878;
+		font-size: 29rpx;
+		font-weight: 700;
+	}
+
+	.submit-btn--disabled .submit-text {
 		color: #FFFFFF;
-		font-size: 30rpx;
-		font-weight: 600;
-		text-align: center;
 	}
 </style>

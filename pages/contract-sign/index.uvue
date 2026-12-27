@@ -135,7 +135,7 @@
 		align-items: center;
 		justify-content: center;
 		padding: 48rpx;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 
 	.entry-card {
@@ -149,12 +149,12 @@
 	.entry-title {
 		font-size: 34rpx;
 		font-weight: 600;
-		color: #1F2937;
+		color: #141821;
 	}
 
 	.entry-desc {
 		margin-top: 18rpx;
 		font-size: 26rpx;
-		color: #64748B;
+		color: #8A8E99;
 	}
 </style>

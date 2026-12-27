@@ -51,6 +51,10 @@
 				
 				// 是否正在加载
 				loading: false,
+
+				// 成员操作抽屉
+				showMemberSheet: false,
+				activeMember: null as any,
 				
 				// 当前用户角色
 				currentUserRole: 0,
@@ -460,6 +464,29 @@
 				});
 			},
 			
+			// 打开成员操作抽屉
+			openMemberSheet(member: any) {
+				if (!this.isAdmin || member.roleValue === this.EnterpriseRole.OWNER) return;
+				this.activeMember = member;
+				this.showMemberSheet = true;
+			},
+
+			closeMemberSheet() {
+				this.showMemberSheet = false;
+			},
+
+			handleSheetEdit() {
+				const m = this.activeMember;
+				this.showMemberSheet = false;
+				if (m) this.editMember(m);
+			},
+
+			handleSheetRemove() {
+				const m = this.activeMember;
+				this.showMemberSheet = false;
+				if (m) this.removeMember(m);
+			},
+
 			// 加载更多
 			loadMore() {
 				if (this.pageInfo.hasMore && !this.loading) {
@@ -472,145 +499,156 @@
 
 <template>
 	<view class="container">
-		<!-- 移除了自定义导航栏 -->
-		
-		<!-- 企业信息卡片 -->
-		<view class="enterprise-card">
-			<view class="enterprise-logo">
-				<image :src="currentEnterprise.logo" mode="aspectFill"></image>
-			</view>
-			<view class="enterprise-info">
-				<text class="enterprise-name">{{ currentEnterprise.name }}</text>
-				<view class="enterprise-status" v-if="isVerified">
-					<text class="status-icon fa fa-circle-check"></text>
-					<text class="status-text">已认证</text>
+		<!-- 顶部曜石墨黑金企业名片卡（通栏展示完整企业名，无截断无多余刷新钮） -->
+		<view class="hero-wrap">
+			<view class="enterprise-hero">
+				<view class="hero-eyebrow-row">
+					<view class="hero-eyebrow-left">
+						<view v-if="isVerified" class="hero-verify-pill">
+							<text class="fa fa-shield-halved hero-verify-ico"></text>
+							<text class="hero-verify-text">已认证企业</text>
+						</view>
+						<text v-if="currentEnterprise.creditCode" class="hero-credit">{{ currentEnterprise.creditCode }}</text>
+					</view>
 				</view>
-				<text class="enterprise-credit-code" v-if="currentEnterprise.creditCode">{{ currentEnterprise.creditCode }}</text>
+
+				<!-- 第二行：通栏完整展示企业全称 -->
+				<text class="hero-name">{{ currentEnterprise.name || '企业空间' }}</text>
+
+				<view class="hero-bottom">
+					<view class="hero-count-group">
+						<text class="hero-count-num">{{ pageInfo.total || memberList.length }}</text>
+						<text class="hero-count-label">位企业成员</text>
+					</view>
+					<view v-if="isAdmin" class="hero-invite-btn v2-pressable" @click="addMember">
+						<text class="fa fa-user-plus hero-invite-ico"></text>
+						<text class="hero-invite-text">邀请成员</text>
+					</view>
+				</view>
 			</view>
 		</view>
-		
-		<!-- 成员列表卡片 -->
-		<view class="member-card">
-			<!-- 列表标题 -->
-			<view class="list-header">
-				<view class="header-left">
-					<text class="list-title">成员列表</text>
-					<view class="member-count">
-						<text class="count-text">{{ pageInfo.total || memberList.length }}</text>
-						<text class="count-label">人</text>
-					</view>
+
+		<!-- 成员列表滚动区 -->
+		<scroll-view scroll-y="true" class="member-list-container" @scrolltolower="loadMore" :show-scrollbar="false" :enhanced="true">
+			<!-- 加载中 -->
+			<view class="state-box" v-if="loading && memberList.length === 0">
+				<view class="loading-spinner"></view>
+				<text class="state-text">正在加载成员...</text>
+			</view>
+
+			<!-- 空状态 -->
+			<view class="state-box" v-else-if="memberList.length === 0">
+				<view class="empty-ring">
+					<text class="fa fa-users empty-fa"></text>
 				</view>
-				<view class="header-actions">
-					<view class="action-icon-button" @click="refreshData" title="刷新">
-						<text class="action-icon fa fa-refresh"></text>
-					</view>
-					<view class="action-icon-button" @click="addMember" v-if="isAdmin" title="添加成员">
-						<text class="action-icon fa fa-user-plus"></text>
-					</view>
+				<text class="empty-title">暂无企业成员</text>
+				<text class="empty-sub" v-if="isAdmin">点击下方按钮邀请同事加入企业协作</text>
+				<view class="empty-cta v2-pressable" @click="addMember" v-if="isAdmin">
+					<text class="empty-cta-text">邀请新成员</text>
 				</view>
 			</view>
-			
-			<!-- 搜索栏 -->
-			<view class="search-bar">
-				<view class="search-input-wrapper">
-					<text class="search-icon fa fa-search"></text>
-					<input class="search-input" type="text" placeholder="搜索成员姓名或电话" disabled />
+
+			<!-- 统一高秩序纯白通讯录大卡（每行等高利落，右侧极简管理触发） -->
+			<view class="member-list-content" v-else>
+				<view class="section-head">
+					<text class="section-title">企业通讯录</text>
+					<text class="section-sub">共 {{ pageInfo.total || memberList.length }} 人</text>
 				</view>
-				<!-- 移除筛选按钮 -->
-			</view>
-			
-			<!-- 列表内容容器 -->
-			<scroll-view scroll-y="true" class="member-list-container" @scrolltolower="loadMore">
-				<!-- 加载中状态 -->
-				<view class="loading-container" v-if="loading && memberList.length === 0">
-					<image class="loading-icon" src="/static/icons/folder.png" mode="aspectFit"></image>
-					<text class="loading-text">正在加载成员数据...</text>
-				</view>
-				
-				<!-- 空状态 -->
-				<view class="empty-container" v-else-if="memberList.length === 0">
-					<image class="empty-icon" src="/static/icons/folder.png" mode="aspectFit"></image>
-					<text class="empty-text">暂无成员数据</text>
-					<text class="empty-subtext" v-if="isAdmin">点击"添加成员"邀请新成员加入企业</text>
-					<view class="empty-action-button" @click="addMember" v-if="isAdmin">
-						<text class="action-button-text">立即添加</text>
-					</view>
-				</view>
-				
-				<!-- 成员列表 -->
-				<view class="member-list-content" v-else>
-					<!-- 成员项 -->
-					<view class="member-item" v-for="(member, index) in memberList" :key="member.id">
-						<view class="member-avatar-section">
-							<view class="member-avatar">
-								<image v-if="member.hasAvatar" :src="member.avatar" mode="aspectFill"></image>
-								<view v-else class="text-avatar">
-									<text class="avatar-text">{{ member.firstChar }}</text>
-								</view>
-								<view class="avatar-badge" v-if="member.isVerified">
-									<text class="badge-icon fa fa-check"></text>
-								</view>
+
+				<view class="roster-card">
+					<view
+						class="roster-row"
+						v-for="(member, index) in memberList"
+						:key="member.id"
+						hover-class="roster-row-hover"
+						@click="openMemberSheet(member)"
+					>
+						<!-- 左侧头像 -->
+						<view class="member-avatar-wrap">
+							<image v-if="member.hasAvatar" class="member-avatar-img" :src="member.avatar" mode="aspectFill"></image>
+							<view v-else class="member-avatar-box" :class="member.roleValue === EnterpriseRole.OWNER ? 'avatar-box--owner' : 'avatar-box--normal'">
+								<text class="avatar-char" :class="member.roleValue === EnterpriseRole.OWNER ? 'avatar-char--owner' : 'avatar-char--normal'">{{ (member.firstChar || '成').toUpperCase() }}</text>
+							</view>
+							<view class="avatar-verified" v-if="member.isVerified">
+								<text class="fa fa-check avatar-verified-ico"></text>
 							</view>
 						</view>
-						<view class="member-info-section">
-							<view class="member-header">
+
+						<!-- 中间信息 -->
+						<view class="member-info">
+							<view class="member-name-row">
 								<text class="member-name">{{ member.name }}</text>
-								<view class="member-role" :class="`role-${member.roleValue}`">
-									<text class="role-icon fa" :class="getRoleIcon(member.roleValue)"></text>
-									<text class="role-text">{{ member.role }}</text>
+								<view class="role-badge" :class="`role-badge--${member.roleValue}`">
+									<text class="role-badge-text" :class="`role-text--${member.roleValue}`">{{ member.role }}</text>
 								</view>
 							</view>
-							<view class="member-details">
-								<view class="member-detail-item">
-									<text class="detail-icon fa fa-phone"></text>
-									<text class="member-phone">{{ member.phone }}</text>
-								</view>
-								<view class="member-detail-item">
-									<text class="detail-icon fa fa-calendar"></text>
-									<text class="member-join-time">{{ member.joinTime }}</text>
-								</view>
+							<view class="member-meta-row">
+								<text class="member-meta">{{ member.phone }}</text>
+								<text v-if="member.joinTime" class="member-meta-sep">·</text>
+								<text v-if="member.joinTime" class="member-meta">{{ member.joinTime }}</text>
 							</view>
 						</view>
-						<view class="member-actions" v-if="isAdmin && member.roleValue !== EnterpriseRole.OWNER">
-							<button class="action-button" @click.stop="editMember(member)">
-								<text class="action-icon fa fa-edit"></text>
-								<text class="action-text">编辑</text>
-							</button>
-							<button class="action-button danger" @click.stop="removeMember(member)">
-								<text class="action-icon fa fa-trash"></text>
-								<text class="action-text">移除</text>
-							</button>
+
+						<!-- 右侧极简管理圆钮（仅管理员对非所有者展示） -->
+						<view
+							v-if="isAdmin && member.roleValue !== EnterpriseRole.OWNER"
+							class="roster-more-btn v2-pressable"
+							@click.stop="openMemberSheet(member)"
+						>
+							<text class="fa fa-ellipsis-h roster-more-ico"></text>
 						</view>
 					</view>
-					
-					<!-- 加载更多 -->
-					<view class="load-more" v-if="pageInfo.hasMore">
-						<view class="load-more-indicator" v-if="loading">
-							<text class="loading-dot"></text>
-							<text class="loading-dot"></text>
-							<text class="loading-dot"></text>
+				</view>
+
+				<!-- 加载更多 / 底部权限说明脚注 -->
+				<view class="list-foot-status" v-if="pageInfo.hasMore">
+					<text class="foot-status-text">{{ loading ? '加载中...' : '上拉加载更多' }}</text>
+				</view>
+				<view class="permission-footnote">
+					<text class="permission-footnote-text">所有者和管理员拥有成员管理、印章管理与企业审批等管理权限</text>
+				</view>
+			</view>
+		</scroll-view>
+
+		<!-- 成员操作暖瓷黑金底部抽屉 -->
+		<view v-if="showMemberSheet && activeMember" class="sheet-root">
+			<view class="sheet-mask" @click="closeMemberSheet"></view>
+			<view class="sheet-panel" @click.stop>
+				<view class="sheet-handle-bar">
+					<view class="sheet-handle"></view>
+				</view>
+				<view class="sheet-header">
+					<view class="sheet-title-wrap">
+						<text class="sheet-title">{{ activeMember.name }}</text>
+						<text class="sheet-subtitle">{{ activeMember.phone }} · 当前角色：{{ activeMember.role }}</text>
+					</view>
+					<view class="sheet-close" @click="closeMemberSheet">
+						<text class="fa fa-times sheet-close-ico"></text>
+					</view>
+				</view>
+
+				<view class="sheet-action-list">
+					<view class="sheet-action-card v2-pressable" @click="handleSheetEdit">
+						<view class="sheet-ico-box sheet-ico-box--gold">
+							<text class="fa fa-user-gear sheet-ico sheet-ico--gold"></text>
 						</view>
-						<text class="load-more-text" v-if="!loading">上拉加载更多</text>
-						<text class="load-more-text" v-else>加载中...</text>
+						<view class="sheet-action-body">
+							<text class="sheet-action-title">编辑成员角色</text>
+							<text class="sheet-action-desc">调整为管理员或普通成员权限</text>
+						</view>
+						<text class="fa fa-chevron-right sheet-arrow"></text>
 					</view>
-					<view class="load-more end" v-else>
-						<view class="load-more-line"></view>
-						<text class="load-more-text">没有更多数据了</text>
-						<view class="load-more-line"></view>
+
+					<view class="sheet-action-card sheet-action-card--danger v2-pressable" @click="handleSheetRemove">
+						<view class="sheet-ico-box sheet-ico-box--danger">
+							<text class="fa fa-trash sheet-ico sheet-ico--danger"></text>
+						</view>
+						<view class="sheet-action-body">
+							<text class="sheet-action-title sheet-action-title--danger">移除该成员</text>
+							<text class="sheet-action-desc">移出企业空间并收回企业印章使用权</text>
+						</view>
+						<text class="fa fa-chevron-right sheet-arrow"></text>
 					</view>
-				</view>
-			</scroll-view>
-		</view>
-		
-		<!-- 优化后的权限提示区域 -->
-		<view class="permission-tip-container">
-			<view class="permission-tip-card">
-				<view class="permission-tip-icon">
-					<text class="fa fa-info-circle"></text>
-				</view>
-				<view class="permission-tip-content">
-					<text class="permission-tip-title">权限说明</text>
-					<text class="permission-tip-text">所有者和管理员拥有企业管理权限，包括成员管理、印章管理等</text>
 				</view>
 			</view>
 		</view>
@@ -618,618 +656,555 @@
 </template>
 
 <style>
+	@import url("../../static/styles/fontawesome.css");
+
+	.fa {
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-style: normal;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
 	.container {
 		flex: 1;
-		background-color: #F0F2F5;
-		height: 100%;
-		position: relative;
-		padding-top: 20rpx; /* 添加顶部内边距，因为移除了自定义导航栏 */
+		background-color: #F4F3EF;
 	}
-	
-	/* 删除顶部导航栏样式 */
-	
-	/* 企业信息卡片 */
-	.enterprise-card {
-		background-color: #FFFFFF;
-		margin: 20rpx;
-		padding: 24rpx;
-		border-radius: 16rpx;
-		box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
-		display: flex;
-		flex-direction: row;
-		align-items: center;
+
+	/* ========== 顶部曜石墨黑金企业名片卡 ========== */
+	.hero-wrap {
+		padding: 20rpx 28rpx 12rpx;
 	}
-	
-	.enterprise-logo {
-		width: 88rpx;
-		height: 88rpx;
-		border-radius: 12rpx;
-		overflow: hidden;
-		margin-right: 20rpx;
-		box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.1);
-	}
-	
-	.enterprise-logo image {
-		width: 100%;
-		height: 100%;
-	}
-	
-	.enterprise-info {
-		flex: 1;
-	}
-	
-	.enterprise-name {
-		font-size: 34rpx;
-		font-weight: bold;
-		color: #333333;
-		margin-bottom: 6rpx;
-	}
-	
-	.enterprise-status {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 6rpx;
-	}
-	
-	.status-icon {
-		font-size: 24rpx;
-		color: #00C28A;
-		margin-right: 6rpx;
-	}
-	
-	.status-text {
-		font-size: 24rpx;
-		color: #00C28A;
-	}
-	
-	.enterprise-credit-code {
-		font-size: 22rpx;
-		color: #999999;
-	}
-	
-	/* 成员列表卡片 */
-	.member-card {
-		background-color: #FFFFFF;
-		margin: 20rpx;
-		border-radius: 16rpx;
-		box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		margin-bottom: 140rpx; /* 增加底部边距，为提示区域腾出空间 */
-		overflow: hidden;
-	}
-	
-	/* 列表标题 */
-	.list-header {
-		display: flex;
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-		padding: 24rpx;
-		border-bottom: 1rpx solid #F0F2F5;
-	}
-	
-	.header-left {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.list-title {
-		font-size: 32rpx;
-		font-weight: bold;
-		color: #333333;
-		margin-right: 12rpx;
-	}
-	
-	.member-count {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		background-color: #F5F7FA;
-		padding: 4rpx 12rpx;
-		border-radius: 16rpx;
-	}
-	
-	.count-text {
-		font-size: 24rpx;
-		font-weight: bold;
-		color: #00C28A;
-	}
-	
-	.count-label {
-		font-size: 24rpx;
-		color: #666666;
-	}
-	
-	.header-actions {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.action-icon-button {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		width: 70rpx;
-		height: 70rpx;
-		border-radius: 50%;
-		background-color: #F5F7FA;
-		margin-left: 16rpx; /* Added margin for spacing */
-		box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.05);
-		transition: all 0.2s ease;
-	}
-	
-	.action-icon-button:active {
-		opacity: 0.8;
-		transform: scale(0.95);
-	}
-	
-	.action-icon {
-		font-size: 24rpx;
-		color: #00C28A;
-	}
-	
-	/* 搜索栏 */
-	.search-bar {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		padding: 16rpx 24rpx;
-		border-bottom: 1rpx solid #F0F2F5;
-	}
-	
-	.search-input-wrapper {
-		flex: 1;
-		background-color: #F5F7FA;
+
+	.enterprise-hero {
+		background-color: #141821;
 		border-radius: 30rpx;
-		padding: 12rpx 20rpx;
-		display: flex;
+		padding: 28rpx 28rpx 24rpx;
+	}
+
+	.hero-eyebrow-row {
 		flex-direction: row;
 		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 14rpx;
 	}
-	
-	.search-icon {
-		font-size: 24rpx;
-		color: #999999;
-		margin-right: 10rpx;
-	}
-	
-	.search-input {
-		flex: 1;
-		height: 60rpx;
-		font-size: 26rpx;
-		color: #333333;
-	}
-	
-	/* 列表容器 */
-	.member-list-container {
-		flex: 1;
-		padding: 0;
-	}
-	
-	/* 加载中状态 */
-	.loading-container {
-		padding: 80rpx 0;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		align-items: center;
-	}
-	
-	.loading-icon {
-		width: 100rpx;
-		height: 100rpx;
-		margin-bottom: 20rpx;
-		opacity: 0.7;
-	}
-	
-	.loading-text {
-		font-size: 28rpx;
-		color: #999999;
-	}
-	
-	/* 空状态 */
-	.empty-container {
-		padding: 100rpx 0;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.empty-icon {
-		width: 140rpx;
-		height: 140rpx;
-		margin-bottom: 30rpx;
-		opacity: 0.6;
-	}
-	
-	.empty-text {
-		font-size: 32rpx;
-		color: #333333;
-		margin-bottom: 10rpx;
-		font-weight: 500;
-	}
-	
-	.empty-subtext {
-		font-size: 26rpx;
-		color: #999999;
-		margin-bottom: 30rpx;
-	}
-	
-	.empty-action-button {
-		background-color: #00C28A;
-		padding: 16rpx 40rpx;
-		border-radius: 40rpx;
-	}
-	
-	.action-button-text {
-		font-size: 28rpx;
-		color: #FFFFFF;
-	}
-	
-	/* 成员列表 */
-	.member-list-content {
-		padding: 16rpx 24rpx;
-	}
-	
-	/* 成员项 */
-	.member-item {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 20rpx 20rpx;
-		margin-bottom: 20rpx;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-		display: flex;
+
+	.hero-eyebrow-left {
 		flex-direction: row;
 		align-items: center;
-		border-left: 6rpx solid #00C28A;
-		transition: all 0.3s ease;
-	}
-	
-	.member-item:active {
-		transform: translateY(2rpx);
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-	}
-	
-	.member-avatar-section {
-		margin-right: 20rpx;
-	}
-	
-	/* 成员头像 */
-	.member-avatar {
-		width: 88rpx;
-		height: 88rpx;
-		border-radius: 50%;
-		overflow: hidden;
-		position: relative;
-		border: 2rpx solid #E0E0E0;
-	}
-	
-	.member-avatar image {
-		width: 100%;
-		height: 100%;
-	}
-	
-	.text-avatar {
-		width: 100%;
-		height: 100%;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		background-color: rgba(0, 194, 138, 0.1);
-		border: 1rpx solid rgba(0, 194, 138, 0.2);
-	}
-	
-	.avatar-text {
-		font-size: 32rpx;
-		color: #00C28A;
-		font-weight: 600;
-	}
-	
-	.avatar-badge {
-		position: absolute;
-		right: 0;
-		bottom: 0;
-		width: 30rpx;
-		height: 30rpx;
-		background-color: #07C160;
-		border-radius: 50%;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-	}
-	
-	.badge-icon {
-		font-size: 20rpx;
-		color: #FFFFFF;
-	}
-	
-	.member-info-section {
 		flex: 1;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
 		min-width: 0;
 	}
-	
-	.member-header {
-		display: flex;
+
+	.hero-verify-pill {
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 12rpx;
-		flex-wrap: wrap;
-		gap: 8rpx;
+		background-color: rgba(216, 184, 120, 0.16);
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-right: 14rpx;
+		flex-shrink: 0;
 	}
-	
-	.member-name {
-		font-size: 30rpx;
-		font-weight: bold;
-		color: #333333;
-		max-width: 200rpx;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	
-	.member-role {
-		padding: 6rpx 14rpx;
-		border-radius: 24rpx;
-		background-color: #F5F7FA;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		box-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.04);
-	}
-	
-	.role-1 {
-		background: linear-gradient(135deg, rgba(0, 194, 138, 0.15) 0%, rgba(0, 194, 138, 0.08) 100%);
-		border: 2rpx solid rgba(0, 194, 138, 0.3);
-	}
-	
-	.role-2 {
-		background: linear-gradient(135deg, rgba(255, 149, 0, 0.15) 0%, rgba(255, 149, 0, 0.08) 100%);
-		border: 2rpx solid rgba(255, 149, 0, 0.3);
-	}
-	
-	.role-3 {
-		background: linear-gradient(135deg, rgba(142, 142, 147, 0.15) 0%, rgba(142, 142, 147, 0.08) 100%);
-		border: 2rpx solid rgba(142, 142, 147, 0.3);
-	}
-	
-	.role-icon {
-		font-size: 22rpx;
+
+	.hero-verify-ico {
+		font-size: 16rpx;
+		color: #D8B878;
 		margin-right: 6rpx;
 	}
-	
-	.role-text {
+
+	.hero-verify-text {
+		font-size: 19rpx;
+		font-weight: 600;
+		color: #D8B878;
+	}
+
+	.hero-credit {
+		font-size: 21rpx;
+		color: rgba(255, 255, 255, 0.46);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.hero-name {
+		font-size: 33rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 46rpx;
+		padding-bottom: 22rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: rgba(255, 255, 255, 0.08);
+	}
+
+	.hero-bottom {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding-top: 20rpx;
+	}
+
+	.hero-count-group {
+		flex-direction: row;
+		align-items: baseline;
+	}
+
+	.hero-count-num {
+		font-size: 40rpx;
+		font-weight: 700;
+		color: #D8B878;
+		margin-right: 10rpx;
+	}
+
+	.hero-count-label {
+		font-size: 23rpx;
+		color: rgba(255, 255, 255, 0.65);
+	}
+
+	.hero-invite-btn {
+		flex-direction: row;
+		align-items: center;
+		background-color: #D8B878;
+		height: 64rpx;
+		padding: 0 28rpx;
+		border-radius: 999rpx;
+	}
+
+	.hero-invite-ico {
+		font-size: 21rpx;
+		color: #141821;
+		margin-right: 8rpx;
+	}
+
+	.hero-invite-text {
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	/* ========== 统一高秩序纯白通讯录卡片 ========== */
+	.member-list-container {
+		flex: 1;
+	}
+
+	.member-list-content {
+		padding: 16rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));
+	}
+
+	.section-head {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 14rpx;
+		padding: 0 6rpx;
+	}
+
+	.section-title {
 		font-size: 24rpx;
 		font-weight: 600;
-		letter-spacing: 0.5rpx;
+		color: #8A8E99;
 	}
-	
-	.role-1 .role-icon, .role-1 .role-text {
-		color: #00C28A;
+
+	.section-sub {
+		font-size: 22rpx;
+		color: #8A8E99;
 	}
-	
-	.role-2 .role-icon, .role-2 .role-text {
-		color: #FF9500;
+
+	.roster-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		overflow: hidden;
 	}
-	
-	.role-3 .role-icon, .role-3 .role-text {
-		color: #8E8E93;
+
+	.roster-row {
+		flex-direction: row;
+		align-items: center;
+		padding: 26rpx 24rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
 	}
-	
-	.member-details {
-		display: flex;
-		flex-direction: column;
+
+	.roster-row:last-child {
+		border-bottom-width: 0;
 	}
-	
-	.member-detail-item {
-		display: flex;
+
+	.roster-row-hover {
+		background-color: #FAF9F6;
+	}
+
+	.member-avatar-wrap {
+		position: relative;
+		width: 82rpx;
+		height: 82rpx;
+		margin-right: 22rpx;
+		flex-shrink: 0;
+	}
+
+	.member-avatar-img {
+		width: 82rpx;
+		height: 82rpx;
+		border-radius: 22rpx;
+	}
+
+	.member-avatar-box {
+		width: 82rpx;
+		height: 82rpx;
+		border-radius: 22rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.avatar-box--owner { background-color: #141821; }
+	.avatar-box--normal { background-color: #F7F2E6; }
+
+	.avatar-char {
+		font-size: 30rpx;
+		font-weight: 700;
+	}
+
+	.avatar-char--owner { color: #D8B878; }
+	.avatar-char--normal { color: #9A7836; }
+
+	.avatar-verified {
+		position: absolute;
+		right: -4rpx;
+		bottom: -4rpx;
+		width: 28rpx;
+		height: 28rpx;
+		border-radius: 14rpx;
+		background-color: #2E7D6B;
+		border-width: 3rpx;
+		border-style: solid;
+		border-color: #FFFFFF;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.avatar-verified-ico {
+		font-size: 13rpx;
+		color: #FFFFFF;
+	}
+
+	.member-info {
+		flex: 1;
+		min-width: 0;
+		margin-right: 14rpx;
+	}
+
+	.member-name-row {
 		flex-direction: row;
 		align-items: center;
 		margin-bottom: 8rpx;
 	}
-	
-	.detail-icon {
-		font-size: 24rpx;
-		color: #999999;
-		margin-right: 8rpx;
-		width: 28rpx;
-		text-align: center;
+
+	.member-name {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-right: 12rpx;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
 	}
-	
-	.member-phone {
-		font-size: 26rpx;
-		color: #666666;
+
+	.role-badge {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
 	}
-	
-	.member-join-time {
-		font-size: 24rpx;
-		color: #999999;
+
+	.role-badge--1 { background-color: #141821; }
+	.role-badge--2 { background-color: #F7F2E6; }
+	.role-badge--3 { background-color: #F4F3EF; }
+
+	.role-badge-text {
+		font-size: 20rpx;
+		font-weight: 700;
 	}
-	
-	/* 成员操作 */
-	.member-actions {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		gap: 16rpx;
-		margin-left: 16rpx;
-	}
-	
-	.action-button {
-		display: flex;
+
+	.role-text--1 { color: #D8B878; }
+	.role-text--2 { color: #9A7836; }
+	.role-text--3 { color: #5A5F6B; }
+
+	.member-meta-row {
 		flex-direction: row;
 		align-items: center;
-		justify-content: center;
-		background-color: #FFFFFF;
-		color: #333333;
+	}
+
+	.member-meta {
 		font-size: 22rpx;
-		border-radius: 16rpx;
-		padding: 6rpx 16rpx;
-		border: 1.5rpx solid #E0E0E0;
-		outline: none;
-		min-width: 100rpx;
-		height: 56rpx;
-		box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.04);
-		transition: all 0.3s ease;
+		color: #8A8E99;
 	}
-	
-	.action-button:active {
-		transform: scale(0.96);
-		box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.08);
-	}
-	
-	.action-icon {
+
+	.member-meta-sep {
 		font-size: 22rpx;
-		margin-right: 4rpx;
+		color: #C4C7CE;
+		margin: 0 10rpx;
 	}
-	
-	.action-text {
-		font-size: 22rpx;
-		font-weight: 500;
-	}
-	
-	/* 编辑按钮样式 */
-	.action-button:not(.danger) {
-		background: linear-gradient(135deg, #F5F7FA 0%, #FFFFFF 100%);
-		border-color: #00C28A;
-		color: #00C28A;
-	}
-	
-	.action-button:not(.danger) .action-icon {
-		color: #00C28A;
-	}
-	
-	/* 移除按钮样式 */
-	.action-button.danger {
-		background: linear-gradient(135deg, #FFF5F5 0%, #FFFFFF 100%);
-		border-color: #FF6B6B;
-		color: #FF3B30;
-	}
-	
-	.action-button.danger .action-icon {
-		color: #FF3B30;
-	}
-	
-	/* 加载更多 */
-	.load-more {
-		text-align: center;
-		padding: 30rpx 0;
-		display: flex;
-		flex-direction: row;
+
+	.roster-more-btn {
+		width: 60rpx;
+		height: 60rpx;
+		border-radius: 30rpx;
+		background-color: #F4F3EF;
 		align-items: center;
 		justify-content: center;
+		flex-shrink: 0;
 	}
-	
-	.load-more.end {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.load-more-line {
-		width: 100rpx;
-		height: 1rpx;
-		background-color: #E0E0E0;
-	}
-	
-	.load-more-text {
+
+	.roster-more-ico {
 		font-size: 24rpx;
-		color: #999999;
-		margin: 0 20rpx;
+		color: #5A5F6B;
 	}
-	
-	.load-more-indicator {
-		display: flex;
-		flex-direction: row;
-	}
-	
-	.loading-dot {
-		width: 12rpx;
-		height: 12rpx;
-		border-radius: 50%;
-		background-color: #CCCCCC;
-		margin: 0 6rpx;
-		animation: loading 1.4s infinite ease-in-out both;
-	}
-	
-	.loading-dot:nth-child(1) {
-		animation-delay: -0.32s;
-	}
-	
-	.loading-dot:nth-child(2) {
-		animation-delay: -0.16s;
-	}
-	
-	@keyframes loading {
-		0%, 80%, 100% { 
-			transform: scale(0);
-		} 40% { 
-			transform: scale(1.0);
-		}
-	}
-	
-	/* 优化后的权限提示样式 */
-	.permission-tip-container {
-		padding: 0 20rpx;
+
+	/* ========== 成员操作暖瓷黑金抽屉 ========== */
+	.sheet-root {
 		position: fixed;
-		bottom: 20rpx;
+		top: 0;
 		left: 0;
 		right: 0;
-		z-index: 10;
+		bottom: 0;
+		z-index: 9999;
 	}
-	
-	.permission-tip-card {
-		background-color: #F8F9FA;
-		border-radius: 16rpx;
-		padding: 16rpx 24rpx;
-		display: flex;
-		flex-direction: row;
+
+	.sheet-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(20, 24, 33, 0.56);
+	}
+
+	.sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-top-left-radius: 36rpx;
+		border-top-right-radius: 36rpx;
+		padding: 16rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+		box-shadow: 0 -12rpx 40rpx rgba(20, 24, 33, 0.16);
+	}
+
+	.sheet-handle-bar {
 		align-items: center;
-		box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
-		border-left: 6rpx solid #00C28A;
+		justify-content: center;
+		padding-bottom: 18rpx;
 	}
-	
-	.permission-tip-icon {
-		margin-right: 16rpx;
+
+	.sheet-handle {
+		width: 68rpx;
+		height: 8rpx;
+		border-radius: 8rpx;
+		background-color: #D5D2C8;
 	}
-	
-	.permission-tip-icon .fa {
-		font-size: 36rpx;
-		color: #00C28A;
+
+	.sheet-header {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		padding-bottom: 22rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
+		margin-bottom: 20rpx;
 	}
-	
-	.permission-tip-content {
+
+	.sheet-title-wrap {
 		flex: 1;
+		padding-right: 20rpx;
 	}
-	
-	.permission-tip-title {
-		font-size: 28rpx;
-		color: #333333;
-		font-weight: 600;
+
+	.sheet-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
 		margin-bottom: 6rpx;
 	}
-	
-	.permission-tip-text {
-		font-size: 26rpx;
-		color: #666666;
-		line-height: 36rpx;
+
+	.sheet-subtitle {
+		font-size: 23rpx;
+		color: #8A8E99;
 	}
-	
-	/* FontAwesome 图标样式 */
-	.fa {
-		font-family: 'Font Awesome 6 Free';
+
+	.sheet-close {
+		width: 58rpx;
+		height: 58rpx;
+		border-radius: 29rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.sheet-close-ico {
+		font-size: 24rpx;
+		color: #5A5F6B;
+	}
+
+	.sheet-action-list {
+		padding-bottom: 4rpx;
+	}
+
+	.sheet-action-card {
+		flex-direction: row;
+		align-items: center;
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 24rpx 22rpx;
+		margin-bottom: 16rpx;
+	}
+
+	.sheet-action-card:last-child {
+		margin-bottom: 0;
+	}
+
+	.sheet-action-card--danger {
+		border-color: rgba(184, 59, 59, 0.16);
+	}
+
+	.sheet-ico-box {
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 18rpx;
+		align-items: center;
+		justify-content: center;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+	}
+
+	.sheet-ico-box--gold { background-color: #F7F2E6; }
+	.sheet-ico-box--danger { background-color: #FBF0F0; }
+
+	.sheet-ico { font-size: 26rpx; }
+	.sheet-ico--gold { color: #9A7836; }
+	.sheet-ico--danger { color: #B83B3B; }
+
+	.sheet-action-body {
+		flex: 1;
+		min-width: 0;
+		margin-right: 14rpx;
+	}
+
+	.sheet-action-title {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 4rpx;
+	}
+
+	.sheet-action-title--danger { color: #B83B3B; }
+
+	.sheet-action-desc {
+		font-size: 22rpx;
+		color: #8A8E99;
+	}
+
+	.sheet-arrow {
+		font-size: 20rpx;
+		color: #C4C7CE;
+		flex-shrink: 0;
+	}
+
+	/* 状态与空态 */
+	.state-box {
+		padding: 120rpx 40rpx;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.loading-spinner {
+		width: 56rpx;
+		height: 56rpx;
+		border-width: 4rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		border-top-color: #141821;
+		border-radius: 28rpx;
+		margin-bottom: 18rpx;
+	}
+
+	.state-text {
 		font-size: 26rpx;
-		font-style: normal;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
+		color: #8A8E99;
+	}
+
+	.empty-ring {
+		width: 120rpx;
+		height: 120rpx;
+		border-radius: 60rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 24rpx;
+	}
+
+	.empty-fa {
+		font-size: 46rpx;
+		color: #9A7836;
+	}
+
+	.empty-title {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 10rpx;
+	}
+
+	.empty-sub {
+		font-size: 24rpx;
+		color: #8A8E99;
+		margin-bottom: 30rpx;
+	}
+
+	.empty-cta {
+		background-color: #141821;
+		padding: 18rpx 44rpx;
+		border-radius: 999rpx;
+	}
+
+	.empty-cta-text {
+		font-size: 26rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.list-foot-status {
+		align-items: center;
+		padding: 20rpx 0;
+	}
+
+	.foot-status-text {
+		font-size: 23rpx;
+		color: #8A8E99;
+	}
+
+	.permission-footnote {
+		padding: 24rpx 12rpx 16rpx;
+		align-items: center;
+	}
+
+	.permission-footnote-text {
+		font-size: 21rpx;
+		color: #A0A4AE;
+		text-align: center;
+		line-height: 32rpx;
 	}
 </style> 

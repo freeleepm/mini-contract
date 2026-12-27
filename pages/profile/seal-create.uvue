@@ -327,7 +327,7 @@ export default {
   width: 64rpx;
   height: 64rpx;
   border: 4rpx solid #E5E6EB;
-  border-top-color: #00C28A;
+  border-top-color: #141821;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   margin-bottom: 24rpx;
@@ -396,7 +396,7 @@ export default {
 }
 
 .error-btn.primary {
-  background-color: #00C28A;
+  background-color: #141821;
 }
 
 .error-btn.secondary {

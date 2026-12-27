@@ -8,7 +8,12 @@
 	import KycModal from '../../components/KycModal.uvue';
 	import TemplateQrcodeModal from '../../components/TemplateQrcodeModal.uvue';
 	import { buildTemplateShareConfig, buildDefaultShareConfig } from '../../utils/share';
-	
+
+	/**
+	 * 合同模板详情页（典藏文书卷宗架构）
+	 *
+	 * @author 小华同学AI
+	 */
 	export default {
 		components: {
 			KycModal,
@@ -16,47 +21,34 @@
 		},
 		data() {
 			return {
-				// 模板ID
 				templateId: '',
-				// 模板详情
 				templateDetail: null as TemplateDetail | null,
-				// 加载状态
 				isLoading: false,
-			// H5预览页面URL
-			viewUrl: '',
-			// PDF预览图加载状态
-			imageLoading: true,
-			// 用户认证状态
-			verifyStatus: KycStatus.NOT_VERIFIED as number,
-			// 是否显示认证弹窗
-			showKycModal: false,
-			// 二维码弹窗
-			showQrcodeModal: false
-			}
+				viewUrl: '',
+				imageLoading: true,
+				verifyStatus: KycStatus.NOT_VERIFIED as number,
+				showKycModal: false,
+				showQrcodeModal: false
+			};
 		},
 		onLoad(options: any) {
-		// 检查实名认证状态
-		this.checkKycStatus();
-		
-			// 从路由参数中获取模板ID
+			this.checkKycStatus();
+
 			if (options && options.id) {
 				this.templateId = options.id;
-				console.log('加载模板详情，ID:', this.templateId);
-				// 获取模板详情
 				this.getTemplateDetail();
 			} else {
 				uni.showToast({
 					title: '模板ID不存在',
 					icon: 'none'
 				});
-				// 延迟返回
 				setTimeout(() => {
 					uni.navigateBack();
 				}, 1500);
 			}
 		},
 		// #ifdef MP-WEIXIN
-		onShareAppMessage() : any {
+		onShareAppMessage(): any {
 			if (this.templateDetail != null) {
 				const detail = this.templateDetail!;
 				const config = buildTemplateShareConfig(
@@ -78,7 +70,6 @@
 		},
 		// #endif
 		methods: {
-			// 检查实名认证状态
 			async checkKycStatus(): Promise<void> {
 				try {
 					const status = await getKycStatus();
@@ -87,47 +78,34 @@
 					console.error('检查实名认证状态失败:', error);
 				}
 			},
-			
-			// 检查是否可以执行需要认证的操作
+
 			checkCanProceed(): boolean {
 				if (this.verifyStatus === KycStatus.VERIFIED) {
 					return true;
 				}
-				// 显示认证提示
 				this.showKycModal = true;
 				return false;
 			},
-			
-			// 关闭认证提示弹窗
+
 			closeKycModal(): void {
 				this.showKycModal = false;
 			},
-			
-			// 前往实名认证
+
 			goToKyc(): void {
 				this.showKycModal = false;
 				uni.navigateTo({
 					url: '/pages/kyc/personal/index'
 				});
 			},
-			
-			// 获取模板详情
+
 			async getTemplateDetail(): Promise<void> {
 				if (this.isLoading) return;
-				
 				this.isLoading = true;
-				
-				uni.showLoading({
-					title: '加载中'
-				});
-				
+				uni.showLoading({ title: '加载中' });
+
 				try {
-					// 使用真实API
 					const detail = await getTemplateDetail(this.templateId);
-					
 					this.templateDetail = detail;
-					
-					console.log('模板详情加载成功:', detail);
 				} catch (error) {
 					console.error('获取模板详情失败:', error);
 					uni.showToast({
@@ -139,1445 +117,1150 @@
 					uni.hideLoading();
 				}
 			},
-			
-	// 打开二维码弹窗
-	openQrcodeModal(): void {
-		this.showQrcodeModal = true;
-	},
 
- 	// 预览模板（带字段位置标记）
- 	async handlePreview(): Promise<void> {
- 		if (!this.templateDetail) return;
- 		
- 		console.log('[模板详情] 🆕 准备使用新的模板预览模式:', {
- 			id: this.templateId,
- 			name: this.templateDetail.name,
- 			content: this.templateDetail.content,
- 			fieldCount: this.getAllFields().length
- 		});
- 		
- 		// 构建模板预览 H5 URL - 使用新的 template-preview 模式
- 		const fileUrl = this.templateDetail.content || this.templateDetail.previewUrl;
- 		
- 		if (!fileUrl) {
- 			uni.showToast({
- 				title: '模板文件不存在',
- 				icon: 'none'
- 			});
- 			return;
- 		}
+			openQrcodeModal(): void {
+				this.showQrcodeModal = true;
+			},
 
-		try {
-			uni.showLoading({ title: '正在检测服务...', mask: true });
-			
-			// 步骤 1: 检查网络状态
-			const networkResult = await checkNetworkStatus();
-			if (!networkResult.success) {
-				uni.hideLoading();
-				uni.showModal({
-					title: '网络异常',
-					content: networkResult.errorMessage || '请检查网络连接后重试',
-					showCancel: false
-				});
-				return;
-			}
-			
-			// 步骤 2: 生成 H5 预览 URL
-			uni.showLoading({ title: '正在连接服务...', mask: true });
-			
-			// 使用新的 getSealPageUrl 函数，传入 template-preview 模式
-			// ✅ getSealPageUrl 现在是异步函数，需要 await
-			// 🔧 修复：传递 templateId 参数（而不是 fileUrl）
-			try {
-				this.viewUrl = await getSealPageUrl('template-preview', undefined, {
-					templateId: Number(this.templateId)
-				});
-			} catch (error) {
-				uni.hideLoading();
-				uni.showModal({
-					title: '服务异常',
-					content: '无法连接到预览服务\n请稍后重试或联系技术支持',
-					showCancel: false
-				});
-				return;
-			}
-			
-			console.log('[模板详情] ✅ 生成H5模板预览URL:', this.viewUrl);
-			
-			// 步骤 3: 校验 H5 URL 格式
-			uni.showLoading({ title: '正在检测服务状态...', mask: true });
-			const serviceResult = await testH5ServiceAvailability(this.viewUrl, 8000);
-			
-			uni.hideLoading();
-			
-			if (!serviceResult.available) {
-				uni.showModal({
-					title: '预览服务暂时不可用',
-					content: serviceResult.errorMessage || 'H5预览服务暂时无法访问\n请稍后重试或联系技术支持',
-					showCancel: false
-				});
-				return;
-			}
-			
-			// 步骤 4: 跳转到 WebView 页面
-			uni.navigateTo({
-				url: `/pages/template-preview/h5-preview?url=${encodeURIComponent(this.viewUrl)}`
-			});
-		} catch (error) {
-			uni.hideLoading();
-			uni.showModal({
-				title: '打开失败',
-				content: '无法打开预览\n请稍后重试',
-				showCancel: false
-			});
-		}
- 	},
-			
-		handleBatchLaunch() {
-			if (!this.templateDetail) return;
-			uni.navigateTo({
-				url: `/pages/batch-create/index?templateId=${this.templateId}`
-			});
-		},
+			async handlePreview(): Promise<void> {
+				if (!this.templateDetail) return;
 
-		// 使用此模板创建合同（先检测H5服务，再跳转）
-		async handleUseTemplate(): Promise<void> {
-			if (!this.templateDetail) return;
-		
-		// 先检查实名认证状态
-		if (!this.checkCanProceed()) {
-			console.log('[模板详情] 未完成实名认证，显示提示弹窗');
-			return;
-		}
-		
-		// 检查企业认证状态（如果当前是企业身份）
-		try {
-			const savedIdentity = uni.getStorageSync('currentIdentity');
-			if (savedIdentity && typeof savedIdentity === 'string') {
-				const identity = JSON.parse(savedIdentity) as { type?: string; id?: string | number; name?: string; verified?: boolean };
-				if (identity && identity.type === 'enterprise' && !identity.verified) {
-					console.log('[模板详情] 企业未认证，显示提示弹窗');
-					uni.showModal({
-						title: '企业未认证',
-						content: '当前企业尚未完成认证，无法发起合同。是否前往认证？',
-						confirmText: '去认证',
-						cancelText: '取消',
-						success: (res) => {
-							if (res.confirm) {
-								uni.navigateTo({
-									url: `/pages/kyc/enterprise/index?id=${identity.id}&name=${encodeURIComponent(identity.name || '')}`
-								});
-							}
-						}
+				const fileUrl = this.templateDetail.content || this.templateDetail.previewUrl;
+				if (!fileUrl) {
+					uni.showToast({
+						title: '模板文件不存在',
+						icon: 'none'
 					});
 					return;
 				}
-			}
-		} catch (e) {
-			console.warn('[模板详情] 检查企业认证状态失败:', e);
-		}
-			
-			console.log('[模板详情] 使用模板创建合同:', this.templateId);
-			
-			try {
-				uni.showLoading({ title: '正在检测服务...', mask: true });
-				
-				// 步骤 1: 检查网络状态
-				const networkResult = await checkNetworkStatus();
-				if (!networkResult.success) {
-					uni.hideLoading();
-					uni.showModal({
-						title: '网络异常',
-						content: networkResult.errorMessage || '请检查网络连接后重试',
-						showCancel: false
-					});
-					return;
-				}
-				
-				// 步骤 2: 获取 H5 创建合同 URL
-				uni.showLoading({ title: '正在连接服务...', mask: true });
-				
-				// 获取当前选择的企业ID
-				let enterpriseId: number | undefined = undefined;
+
 				try {
-					const savedIdentity = uni.getStorageSync('currentIdentity');
-					if (savedIdentity && typeof savedIdentity === 'string') {
-						const identity = JSON.parse(savedIdentity) as { type?: string; id?: number };
-						if (identity && identity.type === 'enterprise' && identity.id) {
-							enterpriseId = identity.id;
-						}
+					uni.showLoading({ title: '正在检测服务...', mask: true });
+					const networkResult = await checkNetworkStatus();
+					if (!networkResult.success) {
+						uni.hideLoading();
+						uni.showModal({
+							title: '网络异常',
+							content: networkResult.errorMessage || '请检查网络连接后重试',
+							showCancel: false
+						});
+						return;
 					}
-				} catch (e) {
-					console.warn('[模板详情] 获取当前身份信息失败:', e);
-				}
-				
-				let createUrl: string;
-				try {
-					createUrl = await getSealPageUrl('create', undefined, { templateId: Number(this.templateId), enterpriseId });
+
+					uni.showLoading({ title: '正在连接服务...', mask: true });
+					try {
+						this.viewUrl = await getSealPageUrl('template-preview', undefined, {
+							templateId: Number(this.templateId)
+						});
+					} catch (error) {
+						uni.hideLoading();
+						uni.showModal({
+							title: '服务异常',
+							content: '无法连接到预览服务，请稍后重试',
+							showCancel: false
+						});
+						return;
+					}
+
+					uni.showLoading({ title: '正在打开预览...', mask: true });
+					const serviceResult = await testH5ServiceAvailability(this.viewUrl, 8000);
+					uni.hideLoading();
+
+					if (!serviceResult.available) {
+						uni.showModal({
+							title: '预览服务暂时不可用',
+							content: serviceResult.errorMessage || 'H5预览服务暂时无法访问，请稍后重试',
+							showCancel: false
+						});
+						return;
+					}
+
+					uni.navigateTo({
+						url: `/pages/template-preview/h5-preview?url=${encodeURIComponent(this.viewUrl)}`
+					});
 				} catch (error) {
 					uni.hideLoading();
 					uni.showModal({
-						title: '服务异常',
-						content: '无法连接到创建服务\n请稍后重试或联系技术支持',
+						title: '打开失败',
+						content: '无法打开预览，请稍后重试',
 						showCancel: false
 					});
-					return;
 				}
-				
-				// 步骤 3: 测试 H5 服务器可用性
-				uni.showLoading({ title: '正在检测服务状态...', mask: true });
-				const serviceResult = await testH5ServiceAvailability(createUrl, 8000);
-				
-				uni.hideLoading();
-				
-				if (!serviceResult.available) {
-					uni.showModal({
-						title: '签署服务暂时不可用',
-						content: serviceResult.errorMessage || 'H5签署服务暂时无法访问\n请稍后重试或联系技术支持',
-						showCancel: false
-					});
-					return;
-				}
-				
-				// 步骤 4: 所有检测通过，跳转到H5创建合同页面
+			},
+
+			handleBatchLaunch() {
+				if (!this.templateDetail) return;
 				uni.navigateTo({
-					url: `/pages/contract-create/h5-create?templateId=${this.templateId}`
+					url: `/pages/batch-create/index?templateId=${this.templateId}`
 				});
-				
-			} catch (error) {
-				uni.hideLoading();
-				uni.showModal({
-					title: '检测失败',
-					content: '无法完成服务检测\n请稍后重试',
-					showCancel: false
-				});
-			}
-		},
-			
-			// 格式化时间
+			},
+
+			async handleUseTemplate(): Promise<void> {
+				if (!this.templateDetail) return;
+
+				if (!this.checkCanProceed()) {
+					return;
+				}
+
+				try {
+					const savedIdentity = uni.getStorageSync('currentIdentity');
+					if (savedIdentity && typeof savedIdentity === 'string') {
+						const identity = JSON.parse(savedIdentity) as { type?: string; id?: string | number; name?: string; verified?: boolean };
+						if (identity && identity.type === 'enterprise' && !identity.verified) {
+							uni.showModal({
+								title: '企业未认证',
+								content: '当前企业尚未完成认证，无法发起合同。是否前往认证？',
+								confirmText: '去认证',
+								cancelText: '取消',
+								success: (res) => {
+									if (res.confirm) {
+										uni.navigateTo({
+											url: `/pages/kyc/enterprise/index?id=${identity.id}&name=${encodeURIComponent(identity.name || '')}`
+										});
+									}
+								}
+							});
+							return;
+						}
+					}
+				} catch (e) {
+					console.warn('[模板详情] 检查企业认证状态失败:', e);
+				}
+
+				try {
+					uni.showLoading({ title: '正在检测服务...', mask: true });
+					const networkResult = await checkNetworkStatus();
+					if (!networkResult.success) {
+						uni.hideLoading();
+						uni.showModal({
+							title: '网络异常',
+							content: networkResult.errorMessage || '请检查网络连接后重试',
+							showCancel: false
+						});
+						return;
+					}
+
+					uni.showLoading({ title: '正在连接服务...', mask: true });
+					let enterpriseId: number | undefined = undefined;
+					try {
+						const savedIdentity = uni.getStorageSync('currentIdentity');
+						if (savedIdentity && typeof savedIdentity === 'string') {
+							const identity = JSON.parse(savedIdentity) as { type?: string; id?: number };
+							if (identity && identity.type === 'enterprise' && identity.id) {
+								enterpriseId = identity.id;
+							}
+						}
+					} catch (e) {
+						console.warn('[模板详情] 获取当前身份信息失败:', e);
+					}
+
+					let createUrl: string;
+					try {
+						createUrl = await getSealPageUrl('create', undefined, { templateId: Number(this.templateId), enterpriseId });
+					} catch (error) {
+						uni.hideLoading();
+						uni.showModal({
+							title: '服务异常',
+							content: '无法连接到创建服务，请稍后重试',
+							showCancel: false
+						});
+						return;
+					}
+
+					uni.showLoading({ title: '正在准备起草...', mask: true });
+					const serviceResult = await testH5ServiceAvailability(createUrl, 8000);
+					uni.hideLoading();
+
+					if (!serviceResult.available) {
+						uni.showModal({
+							title: '签署服务暂时不可用',
+							content: serviceResult.errorMessage || 'H5签署服务暂时无法访问，请稍后重试',
+							showCancel: false
+						});
+						return;
+					}
+
+					uni.navigateTo({
+						url: `/pages/contract-create/h5-create?templateId=${this.templateId}`
+					});
+				} catch (error) {
+					uni.hideLoading();
+					uni.showModal({
+						title: '检测失败',
+						content: '无法完成服务检测，请稍后重试',
+						showCancel: false
+					});
+				}
+			},
+
 			formatTime(dateTime: string | null): string {
 				return formatDateTime(dateTime);
 			},
-			
-			// 获取签署方类型显示文字
-		getSignatoryTypeText(type: string): string {
-			return type === 'enterprise' ? '企业' : '个人';
-		},
-		
-		// 获取所有字段列表（从签署方中提取）
-		getAllFields(): any[] {
-			const allFields: any[] = [];
-			if (this.templateDetail && this.templateDetail.signatories) {
-				this.templateDetail.signatories.forEach((signatory: any, index: number) => {
-					if (signatory.fields && signatory.fields.length > 0) {
-						signatory.fields.forEach((field: any) => {
-							allFields.push({
-								...field,
-								signatoryIndex: index,
-								signatoryName: signatory.name,
-								signatoryType: signatory.type
+
+			getSignatoryTypeText(type: string): string {
+				return type === 'enterprise' ? '企业' : '个人';
+			},
+
+			getAllFields(): any[] {
+				const allFields: any[] = [];
+				if (this.templateDetail && this.templateDetail.signatories) {
+					this.templateDetail.signatories.forEach((signatory: any, index: number) => {
+						if (signatory.fields && signatory.fields.length > 0) {
+							signatory.fields.forEach((field: any) => {
+								allFields.push({
+									...field,
+									signatoryIndex: index,
+									signatoryName: signatory.name,
+									signatoryType: signatory.type
+								});
 							});
-						});
-					}
+						}
+					});
+				}
+				return allFields;
+			},
+
+			getFieldMarkerStyle(field: any): object {
+				const scaleX = 690 / 595;
+				const scaleY = scaleX;
+				const left = (field.positionX || 0) * scaleX;
+				const top = (field.positionY || 0) * scaleY;
+				const width = (field.width || 100) * scaleX;
+				const height = (field.height || 30) * scaleY;
+				return {
+					left: `${left}rpx`,
+					top: `${top}rpx`,
+					width: `${width}rpx`,
+					height: `${height}rpx`
+				};
+			},
+
+			getSignatoryColorClass(signatoryIndex: number): string {
+				if (signatoryIndex === 0) return 'sig-1';
+				if (signatoryIndex === 1) return 'sig-2';
+				return 'sig-other';
+			},
+
+			showFieldDetail(field: any): void {
+				const message = `字段名称：${field.name}\n所属签署方：${field.signatoryName || '—'}\n所在页码：第 ${field.pageNumber || 1} 页\n字段类型：${field.type || '文本'}\n是否必填：${field.required ? '是' : '否'}`;
+				uni.showModal({
+					title: '字段详情',
+					content: message,
+					showCancel: false,
+					confirmColor: '#141821',
+					confirmText: '知道了'
 				});
-			}
-			return allFields;
-		},
-		
-		// 计算字段标记的样式位置
-		getFieldMarkerStyle(field: any): object {
-			// 将后端返回的坐标转换为CSS样式对象
-			// 注意：这里需要根据实际的PDF尺寸和显示尺寸进行缩放
-			// 假设PDF宽度为595pt（A4），显示宽度为690rpx（屏幕宽度-60rpx边距）
-			const scaleX = 690 / 595;
-			const scaleY = scaleX; // 保持比例
-			
-			const left = (field.positionX || 0) * scaleX;
-			const top = (field.positionY || 0) * scaleY;
-			const width = (field.width || 100) * scaleX;
-			const height = (field.height || 30) * scaleY;
-			
-			return {
-				left: `${left}rpx`,
-				top: `${top}rpx`,
-				width: `${width}rpx`,
-				height: `${height}rpx`
-			};
-		},
-		
-		// 根据签署方索引获取颜色类
-		getSignatoryColorClass(signatoryIndex: number): string {
-			if (signatoryIndex === 0) {
-				return 'signatory-1';
-			} else if (signatoryIndex === 1) {
-				return 'signatory-2';
-			} else {
-				return 'signatory-other';
-			}
-		},
-		
-		// 显示字段详情
-		showFieldDetail(field: any): void {
-			const message = `字段名称：${field.name}\n所属签署方：${field.signatoryName}\n所在页码：第 ${field.pageNumber} 页\n字段类型：${field.type}\n是否必填：${field.required ? '是' : '否'}`;
-			
-			uni.showModal({
-				title: '字段详情',
-				content: message,
-				showCancel: false,
-				confirmText: '知道了'
-			});
-		},
-		
-		// 获取PDF预览图URL
-		getPreviewImageUrl(): string {
-			if (!this.templateDetail) return '';
-			
-			// 优先级：
-			// 1. previewImage - 专门的PDF预览图（高清）
-			// 2. image - 模板缩略图
-			// 3. thumbnail - 小缩略图
-			// 4. content - PDF文件URL（某些情况下可能是图片格式）
-			return this.templateDetail.previewImage 
-				|| this.templateDetail.image 
-				|| this.templateDetail.thumbnail 
-				|| '';
-		},
-		
-		// PDF预览图加载完成
-		onImageLoad(): void {
-			console.log('[模板详情] PDF预览图加载完成');
-			this.imageLoading = false;
-		},
-		
-		// PDF预览图加载失败
-		onImageError(): void {
-			console.error('[模板详情] PDF预览图加载失败');
-			this.imageLoading = false;
-					uni.showToast({
-				title: 'PDF预览图加载失败',
-				icon: 'none',
-				duration: 2000
-			});
+			},
+
+			getPreviewImageUrl(): string {
+				if (!this.templateDetail) return '';
+				return this.templateDetail.previewImage
+					|| this.templateDetail.image
+					|| this.templateDetail.thumbnail
+					|| '';
+			},
+
+			onImageLoad(): void {
+				this.imageLoading = false;
+			},
+
+			onImageError(): void {
+				this.imageLoading = false;
 			}
 		}
-	}
+	};
 </script>
 
 <template>
-	<view class="template-detail">
-		<!-- 内容区域 -->
-		<scroll-view scroll-y="true" class="content">
-			<!-- 加载中 -->
-			<view v-if="isLoading" class="loading-container">
-				<view class="loading-spinner"></view>
-				<text class="loading-text">加载中...</text>
-			</view>
-			
-			<!-- 模板详情 -->
-			<view v-else-if="templateDetail" class="detail-content">
-				<!-- 模板基本信息 -->
-				<view class="template-info-card">
-					<view class="template-header">
-						<view class="template-title-row">
-							<text class="template-title">{{ templateDetail.name }}</text>
-							<view v-if="templateDetail.isOfficial" class="official-badge">
-								<text class="icon icon-check-circle badge-icon"></text>
-								<text class="badge-text">官方</text>
-			</view>
-			</view>
-						<text v-if="templateDetail.description" class="template-desc">{{ templateDetail.description }}</text>
+	<view class="page-root">
+		<!-- 加载中 -->
+		<view v-if="isLoading && !templateDetail" class="state-card">
+			<text class="state-desc">正在载入合同范本...</text>
 		</view>
-		
-					<!-- 模板元信息 -->
-					<view class="template-meta">
-						<view class="meta-item">
-							<text class="icon icon-folder meta-icon"></text>
-							<text class="meta-text">{{ templateDetail.categoryName || '未分类' }}</text>
-				</view>
-						<view class="meta-item">
-							<text class="icon icon-chart-line meta-icon"></text>
-							<text class="meta-text">{{ templateDetail.useCount }} 次使用</text>
-			</view>
-					<view v-if="templateDetail.isHot" class="meta-item hot-tag">
-						<text class="icon icon-fire meta-icon"></text>
-						<text class="meta-text">热门</text>
-				</view>
-			</view>
-				
-				<!-- 二维码操作栏 -->
-				<view v-if="templateDetail.qrcodeEnabled" class="qr-action-bar" @click="openQrcodeModal">
-					<view class="qr-action-left">
-						<text class="fa fa-qrcode qr-action-icon"></text>
-						<view class="qr-action-info">
-							<text class="qr-action-title">模板二维码</text>
-							<text class="qr-action-desc">扫码即可使用此模板创建合同</text>
+
+		<!-- 模板详情主体 -->
+		<view v-else-if="templateDetail" class="detail-body">
+			<!-- 1. 曜石墨黑金「典藏文书卷宗」头卡 -->
+			<view class="hero-card">
+				<view class="hero-top">
+					<view class="hero-badges">
+						<view class="cat-pill">
+							<text class="cat-pill-text">{{ templateDetail.categoryName || '标准范本' }}</text>
+						</view>
+						<view v-if="templateDetail.isOfficial" class="official-pill">
+							<text class="fa fa-shield-halved official-ico"></text>
+							<text class="official-text">官方审定</text>
+						</view>
+						<view v-if="templateDetail.isHot" class="hot-pill">
+							<text class="hot-text">热门</text>
 						</view>
 					</view>
-					<view class="qr-action-right">
-						<text class="qr-action-btn-text">查看</text>
-						<text class="fa fa-chevron-right qr-action-arrow"></text>
-					</view>
+					<text class="hero-uses">{{ templateDetail.useCount || 0 }} 次使用</text>
 				</view>
-		</view>
-		
-			<!-- 模板预览（字段位置可视化） -->
-			<view class="template-preview-card">
-				<view class="preview-header-row">
-					<view class="preview-header">
-						<text class="icon icon-file-pdf section-icon"></text>
-						<text class="section-title">字段位置预览</text>
-							</view>
-					<view class="preview-actions" v-if="templateDetail.content">
-						<view class="view-pdf-btn" @click="handlePreview">
-							<text class="icon icon-expand view-pdf-icon"></text>
-							<text class="view-pdf-text">查看完整PDF</text>
-						</view>
-						</view>
+
+				<text class="hero-title">{{ templateDetail.name }}</text>
+				<text v-if="templateDetail.description" class="hero-desc">{{ templateDetail.description }}</text>
+
+				<!-- 底部统计 + 二维码快签入口 -->
+				<view class="hero-foot">
+					<view class="hero-stats">
+						<text class="hero-stat-text">
+							{{ (templateDetail.signatories || []).length }} 方签署 · {{ getAllFields().length }} 处填写/签署位
+						</text>
 					</view>
-				<text class="preview-tip">在PDF预览图上直观查看字段位置 · 点击字段查看详情</text>
-				
-				<!-- PDF预览图容器（带字段标记） -->
-				<view class="pdf-preview-container" v-if="getPreviewImageUrl()">
-					<view class="pdf-page-wrapper">
-						<!-- PDF预览图 -->
-						<image 
-							class="pdf-page-image" 
-							:src="getPreviewImageUrl()" 
-							mode="widthFix"
-							@load="onImageLoad"
-							@error="onImageError"
-						></image>
-						
-						<!-- 加载提示 -->
-						<view class="image-loading" v-if="imageLoading">
-							<text class="loading-spinner"></text>
-							<text class="loading-text">加载PDF预览中...</text>
+
+					<view v-if="templateDetail.qrcodeEnabled" class="qr-btn v2-pressable" @click="openQrcodeModal">
+						<text class="fa fa-qrcode qr-btn-ico"></text>
+						<text class="qr-btn-text">扫码签</text>
 					</view>
-						
-						<!-- 字段标记叠加层 -->
-						<view class="fields-overlay" v-if="!imageLoading && getAllFields().length > 0">
-							<view 
-								v-for="(field, index) in getAllFields()" 
-								:key="'field-' + index"
-								class="field-marker"
-								:class="getSignatoryColorClass(field.signatoryIndex)"
-								:style="getFieldMarkerStyle(field)"
-								@click="showFieldDetail(field)"
-							>
-								<view class="field-marker-border"></view>
-								<view class="field-marker-label">
-									<text class="field-label-text">{{ field.name }}</text>
-					</view>
-				</view>
 				</view>
 			</view>
-			
-				<!-- 字段快速浏览列表 -->
-				<view class="fields-quick-list" v-if="getAllFields().length > 0">
-					<text class="quick-list-title">
-						<text class="icon icon-clipboard-list"></text>
-						字段清单（{{ getAllFields().length }}个）
-					</text>
-					<view class="fields-grid">
+
+			<!-- 2. 合同正文预览区 -->
+			<!-- 有静态预览图：展示高清 PDF 图 + 字段标注 -->
+			<view v-if="getPreviewImageUrl()" class="preview-card">
+				<view class="card-head">
+					<view class="card-head-left">
+						<text class="card-title">合同正文预览</text>
+						<text class="card-sub">点击标框可查看对应字段属性</text>
+					</view>
+					<view v-if="templateDetail.content" class="preview-btn v2-pressable" @click="handlePreview">
+						<text class="fa fa-eye preview-btn-ico"></text>
+						<text class="preview-btn-text">完整 PDF</text>
+					</view>
+				</view>
+
+				<view class="pdf-stage">
+					<image
+						class="pdf-img"
+						:src="getPreviewImageUrl()"
+						mode="widthFix"
+						@load="onImageLoad"
+						@error="onImageError"
+					></image>
+
+					<view class="fields-overlay" v-if="!imageLoading && getAllFields().length > 0">
+						<view
+							v-for="(field, index) in getAllFields()"
+							:key="'field-' + index"
+							class="field-marker"
+							:class="getSignatoryColorClass(field.signatoryIndex)"
+							:style="getFieldMarkerStyle(field)"
+							@click="showFieldDetail(field)"
+						>
+							<text class="field-marker-text">{{ field.name }}</text>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<!-- 无静态预览图：渲染精致宣纸「在线预览正文」行动卡，彻底淘汰灰空框 -->
+			<view v-else class="paper-preview-card v2-pressable" @click="handlePreview">
+				<view class="doc-thumb">
+					<view class="doc-line doc-line--gold"></view>
+					<view class="doc-line"></view>
+					<view class="doc-line"></view>
+					<view class="doc-line doc-line--short"></view>
+					<view class="doc-seal-dot"></view>
+				</view>
+				<view class="paper-info">
+					<text class="paper-title">预览完整合同正文</text>
+					<text class="paper-desc">在线查看 PDF 全文排版与签署字段位置</text>
+				</view>
+				<view class="paper-btn">
+					<text class="paper-btn-text">预览</text>
+					<text class="fa fa-chevron-right paper-btn-arrow"></text>
+				</view>
+			</view>
+
+			<!-- 3. 签署主体与字段配置（融合展示，去冗余） -->
+			<view v-if="templateDetail.signatories && templateDetail.signatories.length > 0" class="section-block">
+				<view class="section-head">
+					<text class="section-title">签署主体与字段配置</text>
+					<text class="section-sub">共 {{ templateDetail.signatories.length }} 方</text>
+				</view>
+
+				<view class="signatory-card">
 					<view
-								v-for="(field, index) in getAllFields()" 
-								:key="'quick-' + index"
-								class="quick-field-chip"
-								@click="showFieldDetail(field)"
-							>
-								<view class="quick-field-dot" :class="getSignatoryColorClass(field.signatoryIndex)"></view>
-								<text class="quick-field-name">{{ field.name }}</text>
-								<text class="quick-field-page">P{{ field.pageNumber }}</text>
-						</view>
+						v-for="(signatory, index) in templateDetail.signatories"
+						:key="index"
+						class="signatory-block"
+						:class="{ 'signatory-block--last': index === templateDetail.signatories.length - 1 }"
+					>
+						<view class="sig-head">
+							<view class="sig-left">
+								<view class="sig-index" :class="getSignatoryColorClass(index)">
+									<text class="sig-index-text">0{{ index + 1 }}</text>
 								</view>
-					</view>
-						</view>
-						
-			<!-- 无预览图提示 -->
-			<view class="no-preview-container" v-else>
-				<text class="icon icon-file-pdf no-preview-icon"></text>
-				<text class="no-preview-text">暂无PDF预览图</text>
-				<text class="no-preview-hint">点击右上角"查看完整PDF"按钮查看</text>
-						</view>
-						
-			<!-- 字段图例 -->
-			<view class="field-legend" v-if="getAllFields().length > 0">
-				<text class="legend-title">
-					<text class="icon icon-info-circle"></text>
-					颜色说明：
-				</text>
-				<view class="legend-items">
-						<view class="legend-item">
-							<view class="legend-color signatory-1"></view>
-							<text class="legend-text">第一签署方</text>
-					</view>
-						<view class="legend-item">
-							<view class="legend-color signatory-2"></view>
-							<text class="legend-text">第二签署方</text>
-				</view>
-						<view class="legend-item">
-							<view class="legend-color signatory-other"></view>
-							<text class="legend-text">其他签署方</text>
-			</view>
-					</view>
-				</view>
-					</view>
-					
-				<!-- 模板变量说明（如果有） -->
-				<view v-if="templateDetail.variables && templateDetail.variables.length > 0" class="template-variables-card">
-					<text class="section-title">需要填写的信息</text>
-					<view class="variables-list">
-						<view v-for="(variable, index) in templateDetail.variables" :key="index" class="variable-item">
-							<view class="variable-header">
-								<text class="variable-name">{{ variable.name }}</text>
-								<view v-if="variable.required" class="required-tag">
-									<text class="required-text">必填</text>
-						</view>
+								<text class="sig-name">{{ signatory.name || ('签署方 ' + (index + 1)) }}</text>
+								<view class="sig-type-pill">
+									<text class="sig-type-text">{{ getSignatoryTypeText(signatory.type) }}</text>
+								</view>
 							</view>
-							<text v-if="variable.placeholder" class="variable-placeholder">{{ variable.placeholder }}</text>
+							<view v-if="signatory.needSign" class="need-sign-pill">
+								<text class="need-sign-text">需签署</text>
 							</view>
 						</view>
-					</view>
-					
-				<!-- 签署方信息（如果有） -->
-				<view v-if="templateDetail.signatories && templateDetail.signatories.length > 0" class="template-signatories-card">
-					<text class="section-title">签署方信息</text>
-					<view class="signatories-list">
-						<view v-for="(signatory, index) in templateDetail.signatories" :key="index" class="signatory-item">
-							<view class="signatory-header">
-								<view class="signatory-name-row">
-									<text class="signatory-name">{{ signatory.name }}</text>
-									<view class="signatory-type-tag">
-										<text class="signatory-type-text">{{ getSignatoryTypeText(signatory.type) }}</text>
+
+						<view v-if="signatory.fields && signatory.fields.length > 0" class="sig-fields">
+							<view
+								v-for="(field, fidx) in signatory.fields"
+								:key="fidx"
+								class="field-chip v2-pressable"
+								@click="showFieldDetail({ ...field, signatoryName: signatory.name })"
+							>
+								<text class="field-chip-name">{{ field.name }}</text>
+								<text class="field-chip-page">P{{ field.pageNumber || 1 }}</text>
 							</view>
 						</view>
-								<view v-if="signatory.needSign" class="sign-badge">
-									<text class="icon icon-signature sign-icon"></text>
-									<text class="sign-text">需要签署</text>
-							</view>
-						</view>
-						
-							<!-- 签署方关联字段 -->
-							<view v-if="signatory.fields && signatory.fields.length > 0" class="signatory-fields">
-							<text class="fields-title">需要填写/签署的位置：</text>
-							<view class="fields-list">
-								<view v-for="(field, fidx) in signatory.fields" :key="fidx" class="field-chip">
-									<text class="icon icon-edit field-icon"></text>
-									<text class="field-name">{{ field.name }}</text>
-									<text class="field-page">第{{ field.pageNumber }}页</text>
-							</view>
-						</view>
-							</view>
-						</view>
-						</view>
-					</view>
-					
-				<!-- 模板更新时间 -->
-				<view class="template-time-card">
-					<view class="time-item">
-						<text class="icon icon-clock time-icon"></text>
-						<text class="time-text">更新于 {{ formatTime(templateDetail.updateTime) }}</text>
 					</view>
 				</view>
 			</view>
-		</scroll-view>
-		
-	<!-- 底部固定操作栏 -->
-	<view class="bottom-bar" v-if="templateDetail">
-		<!-- 批量发起按钮 -->
-		<view class="bottom-button secondary" @click="handleBatchLaunch">
-			<text class="icon icon-copy btn-icon"></text>
-			<text class="btn-text-secondary">批量发起</text>
+
+			<!-- 4. 需要填写的表单变量（如果有） -->
+			<view v-if="templateDetail.variables && templateDetail.variables.length > 0" class="section-block">
+				<view class="section-head">
+					<text class="section-title">起草需填写要素</text>
+					<text class="section-sub">{{ templateDetail.variables.length }} 项</text>
+				</view>
+
+				<view class="var-card">
+					<view
+						v-for="(variable, index) in templateDetail.variables"
+						:key="index"
+						class="var-row"
+						:class="{ 'var-row--last': index === templateDetail.variables.length - 1 }"
+					>
+						<view class="var-left">
+							<text class="var-name">{{ variable.name }}</text>
+							<text v-if="variable.placeholder" class="var-hint">{{ variable.placeholder }}</text>
+						</view>
+						<view v-if="variable.required" class="req-pill">
+							<text class="req-text">必填</text>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<!-- 5. 极简页脚元信息 -->
+			<text class="meta-footnote">
+				标准电子合同范本 · 更新于 {{ formatTime(templateDetail.updateTime) || '—' }}
+			</text>
 		</view>
-		<!-- 使用模版按钮 -->
-		<view class="bottom-button primary" @click="handleUseTemplate">
-			<text class="icon icon-plus-circle btn-icon"></text>
-			<text class="btn-text">使用此模版</text>
+
+		<view class="footer-spacer"></view>
+
+		<!-- 底部固定双操作栏 -->
+		<view class="fixed-footer" v-if="templateDetail">
+			<view class="footer-btn footer-btn--secondary v2-pressable" @click="handleBatchLaunch">
+				<text class="fa fa-copy btn-ico-secondary"></text>
+				<text class="btn-text-secondary">批量发起</text>
+			</view>
+			<view class="footer-btn footer-btn--primary v2-pressable" @click="handleUseTemplate">
+				<text class="fa fa-file-signature btn-ico-primary"></text>
+				<text class="btn-text-primary">立即使用此模板</text>
+			</view>
 		</view>
-	</view>
-	
-	<!-- 实名认证提示弹窗 - 使用统一组件 -->
-	<kyc-modal 
-		:visible="showKycModal"
-		description="为保障合同的法律效力，使用模板创建合同前需要完成实名认证。"
-		@close="closeKycModal"
-		@confirm="goToKyc"
-	/>
-	
-	<!-- 二维码弹窗 -->
-	<TemplateQrcodeModal 
-		:visible="showQrcodeModal"
-		:templateName="templateDetail != null ? templateDetail!.name : ''"
-		:baseTemplateId="templateDetail != null ? String(templateDetail!.baseTemplateId ?? templateDetail!.id) : ''"
-		@update:visible="(val: boolean) => { showQrcodeModal = val }"
-		@close="showQrcodeModal = false"
-	/>
+
+		<!-- 实名认证提示弹窗 -->
+		<kyc-modal
+			:visible="showKycModal"
+			description="为保障合同的法律效力，使用模板创建合同前需要完成实名认证。"
+			@close="closeKycModal"
+			@confirm="goToKyc"
+		/>
+
+		<!-- 二维码弹窗 -->
+		<TemplateQrcodeModal
+			:visible="showQrcodeModal"
+			:templateName="templateDetail != null ? templateDetail!.name : ''"
+			:baseTemplateId="templateDetail != null ? String(templateDetail!.baseTemplateId ?? templateDetail!.id) : ''"
+			@update:visible="(val: boolean) => { showQrcodeModal = val }"
+			@close="showQrcodeModal = false"
+		/>
 	</view>
 </template>
 
-<style>
-/* FontAwesome基础样式 */
+<style lang="scss">
+@import url("../../static/styles/fontawesome.css");
+
 .fa {
-	font-family: FontAwesome;
-	font-size: 26rpx;
+	font-family: 'Font Awesome 6 Free';
+	font-weight: 900;
 	font-style: normal;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
 }
 
-/* 页面容器 */
-	.template-detail {
-		flex: 1;
-		background-color: #F7F9FC;
-	}
-	
-/* 内容滚动区域 */
-.content {
-	flex: 1;
+.page-root {
+	min-height: 100vh;
+	background-color: #F4F3EF;
+	padding: 20rpx 28rpx 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
 }
 
-/* 加载中容器 */
-.loading-container {
-	width: 100%;
-	height: 100%;
-		align-items: center;
-		justify-content: center;
-	padding-top: 200rpx;
+.detail-body {
+	display: flex;
+	flex-direction: column;
 }
 
-.loading-spinner {
-		width: 80rpx;
-		height: 80rpx;
-	border-width: 4rpx;
-	border-style: solid;
-	border-color: #E4E7ED;
-	border-top-color: #00C28A;
-	border-radius: 40rpx;
-	animation: spin 1s linear infinite;
+.state-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 88rpx 40rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
-@keyframes spin {
-	0% {
-		transform: rotate(0deg);
-	}
-	100% {
-		transform: rotate(360deg);
-	}
+.state-desc {
+	font-size: 26rpx;
+	color: #8E939E;
 }
 
-.loading-text {
-	font-size: 28rpx;
-	color: #909399;
-	margin-top: 30rpx;
-}
-
-/* 详情内容区域 */
-.detail-content {
-	padding: 30rpx;
-	padding-bottom: 140rpx;
-}
-
-/* 通用卡片样式 */
-.template-info-card,
-.template-preview-card,
-.template-variables-card,
-.template-signatories-card,
-.template-time-card {
-		background-color: #FFFFFF;
-	border-radius: 16rpx;
-	padding: 32rpx;
+/* 1. 顶部曜石墨黑金卷宗头卡 */
+.hero-card {
+	background-color: #141821;
+	border-radius: 30rpx;
+	padding: 28rpx 26rpx 24rpx;
 	margin-bottom: 24rpx;
-	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.04);
+	display: flex;
+	flex-direction: column;
 }
 
-/* 模板基本信息 */
-.template-header {
-	margin-bottom: 24rpx;
-	}
-	
-	.template-title-row {
-		flex-direction: row;
-		align-items: center;
-	margin-bottom: 16rpx;
-	}
-	
-	.template-title {
-	font-size: 36rpx;
-	font-weight: 600;
-	color: #303133;
-	flex: 1;
-	margin-right: 16rpx;
-}
-
-.official-badge {
-	display: flex;  /* 确保flex布局生效 */
-	flex-direction: row;
-		align-items: center;
-	background-color: rgba(0, 194, 138, 0.08);
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-}
-	
-.badge-icon {
-		font-size: 24rpx;
-	color: #00C28A;
-	margin-right: 6rpx;
-}
-
-.badge-text {
-	font-size: 22rpx;
-	color: #00C28A;
-	font-weight: 500;
-	}
-	
-	.template-desc {
-		font-size: 28rpx;
-	color: #606266;
-	line-height: 44rpx;
-}
-
-/* 模板元信息 */
-.template-meta {
-		flex-direction: row;
-	flex-wrap: wrap;
-	gap: 16rpx;
-}
-
-.meta-item {
-	display: flex;  /* 确保flex布局生效 */
-	flex-direction: row;
-		align-items: center;
-	background-color: #F5F7FA;
-	padding: 8rpx 16rpx;
-	border-radius: 20rpx;
-	}
-	
-.meta-item.hot-tag {
-	background-color: rgba(255, 108, 108, 0.08);
-	}
-	
-.meta-icon {
-		font-size: 24rpx;
-	color: #909399;
-	margin-right: 6rpx;
-}
-
-.meta-item.hot-tag .meta-icon {
-	color: #F56C6C;
-}
-
-.meta-text {
-		font-size: 24rpx;
-	color: #606266;
-}
-
-.meta-item.hot-tag .meta-text {
-	color: #F56C6C;
-}
-
-/* 二维码操作栏 */
-.qr-action-bar {
+.hero-top {
+	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
-	padding: 24rpx;
-	margin-top: 20rpx;
-	background-color: rgba(24, 144, 255, 0.04);
-	border-radius: 12rpx;
-	border-width: 1rpx;
-	border-color: rgba(24, 144, 255, 0.15);
-	border-style: solid;
+	margin-bottom: 18rpx;
 }
 
-.qr-action-left {
+.hero-badges {
+	display: flex;
 	flex-direction: row;
 	align-items: center;
-	flex: 1;
+	flex-wrap: wrap;
 }
 
-.qr-action-icon {
-	font-family: FontAwesome;
-	font-size: 36rpx;
-	color: #1890FF;
-	margin-right: 16rpx;
-	font-style: normal;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+.cat-pill {
+	height: 38rpx;
+	padding: 0 14rpx;
+	border-radius: 10rpx;
+	background-color: rgba(216, 184, 120, 0.18);
+	margin-right: 10rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
-.qr-action-info {
-	flex: 1;
+.cat-pill-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #D8B878;
 }
 
-.qr-action-title {
-	font-size: 28rpx;
-	font-weight: 500;
-	color: #303133;
-}
-
-.qr-action-desc {
-	font-size: 22rpx;
-	color: #909399;
-	margin-top: 4rpx;
-}
-
-.qr-action-right {
+.official-pill {
+	height: 38rpx;
+	padding: 0 14rpx;
+	border-radius: 10rpx;
+	background-color: rgba(46, 125, 107, 0.24);
+	margin-right: 10rpx;
+	display: flex;
 	flex-direction: row;
 	align-items: center;
+	justify-content: center;
 }
 
-.qr-action-btn-text {
-	font-size: 26rpx;
-	color: #1890FF;
-	font-weight: 500;
+.official-ico {
+	font-size: 18rpx;
+	color: #6CD4B8;
 	margin-right: 6rpx;
 }
 
-.qr-action-arrow {
-	font-family: FontAwesome;
-	font-size: 22rpx;
-	color: #1890FF;
-	font-style: normal;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+.official-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #6CD4B8;
 }
 
-/* 模板缩略图 */
-.section-title {
-		font-size: 30rpx;
+.hot-pill {
+	height: 38rpx;
+	padding: 0 12rpx;
+	border-radius: 10rpx;
+	background-color: rgba(184, 59, 59, 0.28);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.hot-text {
+	font-size: 19rpx;
 	font-weight: 600;
-	color: #303133;
-	margin-bottom: 24rpx;
+	color: #F28B82;
+}
+
+.hero-uses {
+	font-size: 21rpx;
+	color: rgba(255, 255, 255, 0.52);
+	flex-shrink: 0;
+}
+
+.hero-title {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+	line-height: 48rpx;
+	margin-bottom: 10rpx;
+}
+
+.hero-desc {
+	font-size: 24rpx;
+	color: rgba(255, 255, 255, 0.66);
+	line-height: 36rpx;
+}
+
+.hero-foot {
+	margin-top: 24rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid rgba(255, 255, 255, 0.09);
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.hero-stats {
+	flex: 1;
+	min-width: 0;
+}
+
+.hero-stat-text {
+	font-size: 22rpx;
+	color: rgba(255, 255, 255, 0.62);
+}
+
+.qr-btn {
+	height: 54rpx;
+	padding: 0 20rpx;
+	border-radius: 27rpx;
+	border: 1rpx solid rgba(216, 184, 120, 0.45);
+	background-color: rgba(216, 184, 120, 0.12);
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	margin-left: 14rpx;
+	flex-shrink: 0;
+}
+
+.qr-btn-ico {
+	font-size: 22rpx;
+	color: #D8B878;
+	margin-right: 8rpx;
+}
+
+.qr-btn-text {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #D8B878;
+}
+
+/* 2A. 高清 PDF 预览卡 */
+.preview-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 24rpx;
+	margin-bottom: 26rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.card-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 18rpx;
+}
+
+.card-head-left {
+	display: flex;
+	flex-direction: column;
+}
+
+.card-title {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 4rpx;
+}
+
+.card-sub {
+	font-size: 21rpx;
+	color: #8E939E;
+}
+
+.preview-btn {
+	height: 56rpx;
+	padding: 0 22rpx;
+	border-radius: 28rpx;
+	background-color: #141821;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.preview-btn-ico {
+	font-size: 21rpx;
+	color: #D8B878;
+	margin-right: 8rpx;
+}
+
+.preview-btn-text {
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #D8B878;
+}
+
+.pdf-stage {
+	position: relative;
+	border-radius: 18rpx;
+	overflow: hidden;
+	border: 1rpx solid #ECEAE3;
+	background-color: #FAF8F2;
+}
+
+.pdf-img {
+	width: 100%;
 	display: block;
 }
 
-.thumbnail-image {
-	width: 100%;
-	height: 400rpx;
-	border-radius: 12rpx;
-	background-color: #F5F7FA;
+.fields-overlay {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
 }
 
-/* 模板变量列表 */
-.variables-list {
-	gap: 16rpx;
+.field-marker {
+	position: absolute;
+	border-radius: 6rpx;
+	padding: 2rpx 6rpx;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
-.variable-item {
-		padding: 20rpx;
-	background-color: #F7F8FA;
-	border-radius: 12rpx;
-	border: 1rpx solid #E4E7ED;
-	}
-	
-.variable-header {
-		flex-direction: row;
-		align-items: center;
-	margin-bottom: 8rpx;
-	}
-	
-.variable-name {
-		font-size: 28rpx;
-	color: #303133;
-	font-weight: 500;
-	flex: 1;
+.field-marker.sig-1 {
+	background-color: rgba(20, 24, 33, 0.16);
+	border: 2rpx solid #141821;
 }
 
-.required-tag {
-	background-color: rgba(245, 108, 108, 0.08);
-		padding: 4rpx 12rpx;
-	border-radius: 12rpx;
+.field-marker.sig-2 {
+	background-color: rgba(154, 120, 54, 0.18);
+	border: 2rpx solid #9A7836;
 }
 
-.required-text {
-	font-size: 22rpx;
-	color: #F56C6C;
+.field-marker.sig-other {
+	background-color: rgba(46, 125, 107, 0.18);
+	border: 2rpx solid #2E7D6B;
 }
 
-.variable-placeholder {
-	font-size: 24rpx;
-	color: #909399;
-	line-height: 38rpx;
-}
-
-/* 签署方列表 */
-.signatories-list {
-	gap: 20rpx;
-}
-
-.signatory-item {
-	padding: 24rpx;
-	background-color: #F7F8FA;
-	border-radius: 12rpx;
-	border: 1rpx solid #E4E7ED;
-}
-
-.signatory-header {
-	margin-bottom: 16rpx;
-}
-
-.signatory-name-row {
-		flex-direction: row;
-		align-items: center;
-	margin-bottom: 12rpx;
-}
-
-.signatory-name {
-	font-size: 30rpx;
-	color: #303133;
+.field-marker-text {
+	font-size: 18rpx;
 	font-weight: 600;
+	color: #141821;
+}
+
+/* 2B. 宣纸在线预览正文行动卡（无静态预览图时） */
+.paper-preview-card {
+	background-color: #FAF8F2;
+	border-radius: 26rpx;
+	border: 1rpx solid #E5DFD0;
+	padding: 26rpx 24rpx;
+	margin-bottom: 26rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.doc-thumb {
+	width: 72rpx;
+	height: 90rpx;
+	border-radius: 14rpx;
+	background-color: #FFFFFF;
+	border: 1rpx solid #E5DFD0;
+	padding: 14rpx 12rpx;
+	box-sizing: border-box;
+	margin-right: 22rpx;
+	flex-shrink: 0;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.doc-line {
+	height: 5rpx;
+	border-radius: 3rpx;
+	background-color: #E2DCCD;
+	margin-bottom: 8rpx;
+	width: 100%;
+}
+
+.doc-line--gold {
+	width: 66%;
+	background-color: #C4A466;
+}
+
+.doc-line--short {
+	width: 50%;
+	margin-bottom: 0;
+}
+
+.doc-seal-dot {
+	position: absolute;
+	right: 10rpx;
+	bottom: 10rpx;
+	width: 18rpx;
+	height: 18rpx;
+	border-radius: 9rpx;
+	border: 2rpx solid rgba(184, 59, 59, 0.65);
+}
+
+.paper-info {
 	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.paper-title {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 6rpx;
+}
+
+.paper-desc {
+	font-size: 22rpx;
+	color: #7A7F8A;
+}
+
+.paper-btn {
+	height: 56rpx;
+	padding: 0 22rpx;
+	border-radius: 28rpx;
+	background-color: #141821;
+	margin-left: 16rpx;
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.paper-btn-text {
+	font-size: 22rpx;
+	font-weight: 700;
+	color: #D8B878;
+	margin-right: 6rpx;
+}
+
+.paper-btn-arrow {
+	font-size: 18rpx;
+	color: #D8B878;
+}
+
+/* 区块头 */
+.section-block {
+	margin-bottom: 26rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.section-head {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 0 6rpx;
+	margin-bottom: 14rpx;
+}
+
+.section-title {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #141821;
+}
+
+.section-sub {
+	font-size: 22rpx;
+	color: #8E939E;
+}
+
+/* 3. 签署主体与字段配置卡 */
+.signatory-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 0 24rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.signatory-block {
+	padding: 24rpx 0;
+	border-bottom: 1rpx solid #F2F1EC;
+	display: flex;
+	flex-direction: column;
+}
+
+.signatory-block--last {
+	border-bottom: none;
+}
+
+.sig-head {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.sig-left {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.sig-index {
+	width: 44rpx;
+	height: 44rpx;
+	border-radius: 14rpx;
+	margin-right: 14rpx;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.sig-index.sig-1 { background-color: #141821; }
+.sig-index.sig-2 { background-color: #9A7836; }
+.sig-index.sig-other { background-color: #2E7D6B; }
+
+.sig-index-text {
+	font-size: 20rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+}
+
+.sig-name {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
 	margin-right: 12rpx;
 }
 
-.signatory-type-tag {
-	background-color: rgba(24, 144, 255, 0.08);
-		padding: 4rpx 12rpx;
-	border-radius: 12rpx;
-}
-
-.signatory-type-text {
-	font-size: 22rpx;
-	color: #1890FF;
-}
-
-.sign-badge {
-	display: flex;  /* 确保flex布局生效 */
-	flex-direction: row;
+.sig-type-pill {
+	height: 36rpx;
+	padding: 0 12rpx;
+	border-radius: 10rpx;
+	background-color: #F4F3EF;
+	display: flex;
 	align-items: center;
-	background-color: rgba(0, 194, 138, 0.08);
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-	align-self: flex-start;
+	justify-content: center;
 }
 
-.sign-icon {
-	font-size: 22rpx;
-	color: #00C28A;
-	margin-right: 6rpx;
+.sig-type-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #5C616B;
 }
 
-.sign-text {
-	font-size: 22rpx;
-	color: #00C28A;
-	font-weight: 500;
+.need-sign-pill {
+	height: 36rpx;
+	padding: 0 14rpx;
+	border-radius: 18rpx;
+	background-color: #F6EFE0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
 }
 
-/* 签署方字段 */
-.signatory-fields {
+.need-sign-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #9A7836;
+}
+
+.sig-fields {
 	margin-top: 16rpx;
-	padding-top: 16rpx;
-	border-top: 1rpx solid #E4E7ED;
-}
-
-.fields-title {
-		font-size: 24rpx;
-	color: #606266;
-	margin-bottom: 12rpx;
-	display: block;
-}
-
-.fields-list {
+	padding-left: 58rpx;
+	display: flex;
 	flex-direction: row;
 	flex-wrap: wrap;
 	gap: 12rpx;
 }
 
 .field-chip {
-	display: flex;  /* 确保flex布局生效 */
-		flex-direction: row;
-		align-items: center;
-	background-color: #FFFFFF;
-	padding: 8rpx 16rpx;
-	border-radius: 20rpx;
-	border: 1rpx solid #DCDFE6;
-}
-
-.field-icon {
-	font-size: 22rpx;
-	margin-right: 8rpx;
-	color: #00C28A;
-}
-
-.field-name {
-	font-size: 22rpx;
-	color: #303133;
-	margin-right: 8rpx;
-}
-
-.field-page {
-	font-size: 20rpx;
-	color: #909399;
-}
-
-/* 时间信息 */
-.time-item {
-	display: flex;  /* 确保flex布局生效 */
+	height: 48rpx;
+	padding: 0 16rpx;
+	border-radius: 14rpx;
+	background-color: #F8F7F4;
+	border: 1rpx solid #ECEAE3;
+	display: flex;
 	flex-direction: row;
 	align-items: center;
 }
 
-.time-icon {
-	font-size: 24rpx;
-	color: #909399;
+.field-chip-name {
+	font-size: 22rpx;
+	font-weight: 500;
+	color: #141821;
 	margin-right: 8rpx;
 }
 
-.time-text {
-	font-size: 24rpx;
-	color: #909399;
+.field-chip-page {
+	font-size: 19rpx;
+	font-weight: 600;
+	color: #9A7836;
 }
 
-/* 底部固定操作栏 */
-.bottom-bar {
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		background-color: #FFFFFF;
-	padding: 20rpx 30rpx;
-	box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-		flex-direction: row;
-	gap: 20rpx;
-	/* 安全区域适配 */
-	padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+/* 4. 需填写变量卡 */
+.var-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 0 24rpx;
+	display: flex;
+	flex-direction: column;
 }
 
-/* 底部按钮 */
-.bottom-button {
-	display: flex;  /* 确保flex布局生效 */
+.var-row {
+	padding: 22rpx 0;
+	border-bottom: 1rpx solid #F2F1EC;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.var-row--last {
+	border-bottom: none;
+}
+
+.var-left {
 	flex: 1;
-	height: 88rpx;
-	border-radius: 16rpx;
-		flex-direction: row;
-		align-items: center;
+	display: flex;
+	flex-direction: column;
+}
+
+.var-name {
+	font-size: 26rpx;
+	font-weight: 600;
+	color: #141821;
+}
+
+.var-hint {
+	font-size: 21rpx;
+	color: #8E939E;
+	margin-top: 4rpx;
+}
+
+.req-pill {
+	height: 34rpx;
+	padding: 0 12rpx;
+	border-radius: 10rpx;
+	background-color: #FCEEEE;
+	display: flex;
+	align-items: center;
 	justify-content: center;
-	transition: opacity 0.3s;
+	margin-left: 14rpx;
 }
 
-.bottom-button:active {
-	opacity: 0.9;
+.req-text {
+	font-size: 19rpx;
+	font-weight: 600;
+	color: #B83B3B;
 }
 
-.bottom-button.secondary {
-	background-color: #F5F7FA;
-	border: 1rpx solid #DCDFE6;
+.meta-footnote {
+	display: block;
+	text-align: center;
+	font-size: 21rpx;
+	color: #A0A4AE;
+	padding: 8rpx 0 16rpx;
+}
+
+.footer-spacer {
+	height: calc(156rpx + env(safe-area-inset-bottom));
+}
+
+/* 底部固定双操作栏 */
+.fixed-footer {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background-color: #F4F3EF;
+	border-top: 1rpx solid #E7E4DC;
+	padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16rpx;
+	z-index: 90;
+}
+
+.footer-btn {
+	height: 88rpx;
+	border-radius: 44rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.footer-btn--secondary {
+	flex: 1;
+	background-color: #FFFFFF;
+	border: 1rpx solid #E5E2D9;
+}
+
+.footer-btn--primary {
+	flex: 1.6;
+	background-color: #141821;
+}
+
+.btn-ico-secondary {
+	font-size: 24rpx;
+	color: #141821;
+	margin-right: 10rpx;
 }
 
 .btn-text-secondary {
-	font-size: 30rpx;
-	font-weight: 500;
-	color: #606266;
+	font-size: 27rpx;
+	font-weight: 600;
+	color: #141821;
 }
 
-/* 主要按钮（使用） */
-.bottom-button.primary {
-	background-color: #00C28A;
-}
-
-.bottom-button.primary .btn-icon {
-	color: #FFFFFF;
-}
-
-.bottom-button.primary .btn-text {
-	color: #FFFFFF;
-}
-
-	
-.btn-icon {
-	font-size: 32rpx;
-	margin-right: 8rpx;
-}
-
-.btn-text {
-	font-size: 30rpx;
-	font-weight: 500;
-}
-
-/* ==================== 字段位置预览样式 ==================== */
-
-/* 预览卡片头部行 */
-.preview-header-row {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-	margin-bottom: 12rpx;
-}
-
-/* 预览卡片头部 */
-.preview-header {
-	display: flex;  /* 确保flex布局生效 */
-	flex-direction: row;
-	align-items: center;
-}
-
-.preview-header .section-title {
-	display: inline-block;  /* 覆盖默认的block，使其参与flex布局 */
-	margin-bottom: 0;  /* 移除底部边距，避免影响对齐 */
-}
-
-.section-icon {
-	font-size: 32rpx;
-	color: #00C28A;
-	margin-right: 12rpx;
-}
-
-/* 预览操作按钮 */
-.preview-actions {
-	flex-shrink: 0;
-}
-
-.view-pdf-btn {
-	display: flex;  /* 确保flex布局生效 */
-	flex-direction: row;
-	align-items: center;
-	padding: 8rpx 16rpx;
-	background-color: rgba(24, 144, 255, 0.08);
-	border-radius: 20rpx;
-	cursor: pointer;
-	transition: background-color 0.2s;
-}
-
-.view-pdf-btn:active {
-	background-color: rgba(24, 144, 255, 0.15);
-}
-
-.view-pdf-icon {
-		font-size: 24rpx;
-	color: #1890FF;
-	margin-right: 6rpx;
-	}
-	
-.view-pdf-text {
-		font-size: 24rpx;
-	color: #1890FF;
-	font-weight: 500;
-}
-
-.preview-tip {
+.btn-ico-primary {
 	font-size: 24rpx;
-	color: #909399;
-	margin-bottom: 24rpx;
+	color: #D8B878;
+	margin-right: 10rpx;
 }
 
-/* 图片加载中 */
-.image-loading {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	flex-direction: column;
-		align-items: center;
-	background-color: rgba(255, 255, 255, 0.95);
-	padding: 30rpx;
-	border-radius: 12rpx;
-	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+.btn-text-primary {
+	font-size: 27rpx;
+	font-weight: 700;
+	color: #D8B878;
 }
-
-.loading-spinner {
-	width: 60rpx;
-	height: 60rpx;
-	border-width: 4rpx;
-	border-style: solid;
-	border-color: #E4E7ED;
-	border-top-color: #00C28A;
-	border-radius: 30rpx;
-	animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-	0% {
-		transform: rotate(0deg);
-	}
-	100% {
-		transform: rotate(360deg);
-	}
-}
-
-.loading-text {
-	font-size: 24rpx;
-	color: #606266;
-		margin-top: 20rpx;
-	}
-	
-/* PDF预览容器 */
-.pdf-preview-container {
-	width: 100%;
-	background-color: #F7F9FC;
-	border-radius: 12rpx;
-	padding: 20rpx;
-	margin-bottom: 20rpx;
-}
-
-.pdf-page-wrapper {
-	position: relative;
-	width: 100%;
-	background-color: #FFFFFF;
-		border-radius: 8rpx;
-		overflow: hidden;
-	box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-}
-
-.pdf-page-image {
-	width: 100%;
-	display: block;
-}
-
-/* 字段标记叠加层 */
-.fields-overlay {
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-		bottom: 0;
-	pointer-events: none;
-}
-
-.field-marker {
-	position: absolute;
-	pointer-events: all;
-	cursor: pointer;
-	transition: all 0.2s ease;
-}
-
-.field-marker:active {
-	transform: scale(1.05);
-}
-
-/* 字段标记边框 */
-.field-marker-border {
-	position: absolute;
-	top: 0;
-		left: 0;
-		right: 0;
-	bottom: 0;
-	border-width: 3rpx;
-	border-style: solid;
-	border-radius: 6rpx;
-	background-color: rgba(255, 255, 255, 0.1);
-}
-
-/* 字段标记标签 */
-.field-marker-label {
-	position: absolute;
-	bottom: 100%;
-	left: 0;
-	min-width: 120rpx;
-	padding: 4rpx 12rpx;
-	background-color: rgba(0, 0, 0, 0.75);
-	border-radius: 6rpx;
-	margin-bottom: 6rpx;
-	white-space: nowrap;
-}
-
-.field-label-text {
-	font-size: 22rpx;
-		color: #FFFFFF;
-	font-weight: 500;
-}
-
-/* 不同签署方的颜色 */
-.field-marker.signatory-1 .field-marker-border {
-	border-color: #1890FF;
-}
-
-.field-marker.signatory-2 .field-marker-border {
-	border-color: #52C41A;
-}
-
-.field-marker.signatory-other .field-marker-border {
-	border-color: #FA8C16;
-}
-
-/* 无字段提示 */
-.no-fields-tip {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	flex-direction: column;
-		align-items: center;
-	padding: 30rpx;
-	background-color: rgba(255, 255, 255, 0.95);
-	border-radius: 12rpx;
-}
-
-.tip-icon {
-	font-size: 48rpx;
-	color: #909399;
-	margin-bottom: 12rpx;
-}
-
-.tip-text {
-	font-size: 24rpx;
-	color: #909399;
-}
-
-/* 字段快速浏览列表 */
-.fields-quick-list {
-	padding-top: 20rpx;
-	margin-top: 20rpx;
-	border-top: 1rpx solid #EBEEF5;
-}
-
-.quick-list-title {
-	display: flex;  /* 确保flex布局生效 */
-	font-size: 26rpx;
-	color: #303133;
-	font-weight: 500;
-	margin-bottom: 16rpx;
-		flex-direction: row;
-	align-items: center;
-}
-
-.quick-list-title .fa {
-	margin-right: 8rpx;
-	color: #00C28A;
-}
-
-.fields-grid {
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 12rpx;
-}
-
-.quick-field-chip {
-	display: flex;  /* 确保flex布局生效 */
-		flex-direction: row;
-		align-items: center;
-	padding: 8rpx 16rpx;
-	background-color: #F7F8FA;
-	border-radius: 20rpx;
-	border: 1rpx solid #E4E7ED;
-	cursor: pointer;
-	transition: all 0.2s;
-}
-
-.quick-field-chip:active {
-	transform: translateY(-2rpx);
-	box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
-}
-
-.quick-field-dot {
-	width: 16rpx;
-	height: 16rpx;
-		border-radius: 8rpx;
-	margin-right: 8rpx;
-	flex-shrink: 0;
-}
-
-.quick-field-dot.signatory-1 {
-	background-color: #1890FF;
-}
-
-.quick-field-dot.signatory-2 {
-	background-color: #52C41A;
-}
-
-.quick-field-dot.signatory-other {
-	background-color: #FA8C16;
-}
-
-.quick-field-name {
-	font-size: 24rpx;
-	color: #303133;
-	margin-right: 8rpx;
-}
-
-.quick-field-page {
-	font-size: 22rpx;
-	color: #909399;
-}
-
-/* 无预览图容器 */
-.no-preview-container {
-	width: 100%;
-	padding: 80rpx 0 40rpx;
-	flex-direction: column;
-	align-items: center;
-	background-color: #F7F9FC;
-	border-radius: 12rpx;
-	margin-bottom: 20rpx;
-}
-
-.no-preview-icon {
-	font-size: 96rpx;
-	color: #DCDFE6;
-	margin-bottom: 20rpx;
-}
-
-.no-preview-text {
-		font-size: 28rpx;
-	color: #909399;
-	margin-bottom: 12rpx;
-}
-
-.no-preview-hint {
-	font-size: 24rpx;
-	color: #C0C4CC;
-	margin-bottom: 30rpx;
-}
-
-/* 字段图例 */
-.field-legend {
-	padding-top: 20rpx;
-	border-top: 1rpx solid #EBEEF5;
-}
-
-.legend-title {
-	display: flex;  /* 确保flex布局生效 */
-	font-size: 26rpx;
-	color: #303133;
-	font-weight: 500;
-	margin-bottom: 16rpx;
-	flex-direction: row;
-	align-items: center;
-}
-
-.legend-title .fa {
-	margin-right: 8rpx;
-	color: #1890FF;
-}
-
-.legend-items {
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 24rpx;
-}
-
-.legend-item {
-	flex-direction: row;
-		align-items: center;
-	}
-	
-.legend-color {
-	width: 32rpx;
-	height: 20rpx;
-	border-radius: 4rpx;
-	margin-right: 8rpx;
-	border-width: 2rpx;
-	border-style: solid;
-}
-
-.legend-color.signatory-1 {
-	background-color: rgba(24, 144, 255, 0.1);
-	border-color: #1890FF;
-}
-
-.legend-color.signatory-2 {
-	background-color: rgba(82, 196, 26, 0.1);
-	border-color: #52C41A;
-}
-
-.legend-color.signatory-other {
-	background-color: rgba(250, 140, 22, 0.1);
-	border-color: #FA8C16;
-}
-
-.legend-text {
-	font-size: 24rpx;
-	color: #606266;
-}
-
-/* ==================== 字段位置预览样式结束 ==================== */
-</style> 
+</style>

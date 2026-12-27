@@ -14,13 +14,15 @@ import { get, post, put, del } from '../index';
  * 注意：后端状态码从1开始，不是从0开始！
  */
 export enum ContractStatus {
-	DRAFT = 1,           // 草稿
-	SIGNING = 2,         // 签署中
-	COMPLETED = 3,       // 已完成
-	CANCELLED = 4,       // 已撤销
-	REJECTED = 5,        // 已拒签
-	EXPIRED = 6,         // 已过期
-	FORM_FILLING = 7     // 表单填写中
+	DRAFT = 1,             // 草稿
+	SIGNING = 2,           // 签署中
+	COMPLETED = 3,         // 已完成
+	CANCELLED = 4,         // 已撤销
+	REJECTED = 5,          // 已拒签
+	EXPIRED = 6,           // 已过期
+	FORM_FILLING = 7,      // 表单填写中
+	PENDING_APPROVAL = 8,  // 待审批
+	APPROVAL_REJECTED = 9  // 审批驳回
 }
 
 /**
@@ -271,7 +273,9 @@ export function getContractStatusName(status: ContractStatus): string {
 		[ContractStatus.COMPLETED]: '已完成',
 		[ContractStatus.CANCELLED]: '已撤销',
 		[ContractStatus.REJECTED]: '已拒签',
-		[ContractStatus.EXPIRED]: '已过期'
+		[ContractStatus.EXPIRED]: '已过期',
+		[ContractStatus.PENDING_APPROVAL]: '待审批',
+		[ContractStatus.APPROVAL_REJECTED]: '审批驳回'
 	};
 	return statusMap[status] || '未知';
 }
@@ -287,7 +291,9 @@ export function getContractStatusClass(status: ContractStatus): string {
 		[ContractStatus.COMPLETED]: 'status-completed',
 		[ContractStatus.CANCELLED]: 'status-cancelled',
 		[ContractStatus.REJECTED]: 'status-rejected',
-		[ContractStatus.EXPIRED]: 'status-expired'
+		[ContractStatus.EXPIRED]: 'status-expired',
+		[ContractStatus.PENDING_APPROVAL]: 'status-pending-approval',
+		[ContractStatus.APPROVAL_REJECTED]: 'status-approval-rejected'
 	};
 	return classMap[status] || 'status-unknown';
 }
@@ -297,15 +303,17 @@ export function getContractStatusClass(status: ContractStatus): string {
  */
 export function getContractStatusColor(status: ContractStatus): string {
 	const colorMap: Record<number, string> = {
-		[ContractStatus.DRAFT]: '#909399',          // 灰色
-		[ContractStatus.FORM_FILLING]: '#FAAD14',   // 橙色（表单填写中）
-		[ContractStatus.SIGNING]: '#1890FF',        // 蓝色
-		[ContractStatus.COMPLETED]: '#00C28A',      // 绿色
-		[ContractStatus.CANCELLED]: '#909399',      // 灰色
-		[ContractStatus.REJECTED]: '#F56C6C',       // 红色
-		[ContractStatus.EXPIRED]: '#FAAD14'         // 橙色
+		[ContractStatus.DRAFT]: '#7A7F8A',            // 暖中性灰
+		[ContractStatus.FORM_FILLING]: '#B8742A',     // 沉稳琥珀（表单填写中）
+		[ContractStatus.SIGNING]: '#9A7836',          // 契约古金（待签署）
+		[ContractStatus.COMPLETED]: '#2E7D6B',        // 青黛绿（已完成）
+		[ContractStatus.CANCELLED]: '#7A7F8A',        // 暖中性灰
+		[ContractStatus.REJECTED]: '#B83B3B',         // 朱砂红
+		[ContractStatus.EXPIRED]: '#B8742A',          // 沉稳琥珀
+		[ContractStatus.PENDING_APPROVAL]: '#9A7836', // 契约古金（待审批）
+		[ContractStatus.APPROVAL_REJECTED]: '#B83B3B' // 朱砂红（审批驳回）
 	};
-	return colorMap[status] || '#909399';
+	return colorMap[status] || '#7A7F8A';
 }
 
 /**

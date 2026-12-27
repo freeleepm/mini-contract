@@ -20,6 +20,8 @@ import {
 } from '../../utils/network';
 import { kycGuardMixin, KycStatus } from '../../utils/kyc-check';
 import KycModal from '../../components/KycModal.uvue';
+import EmptyState from '../../components/EmptyState.uvue';
+import { getCustomNavMetrics } from '../../utils/navBar';
 
 	// 定义 Tab 类型
 	interface SmartTab {
@@ -36,12 +38,16 @@ import KycModal from '../../components/KycModal.uvue';
 
 		// 注册组件
 		components: {
-			KycModal
+			KycModal,
+			EmptyState
 		},
 		
 		data() {
 			return {
 				safeTop: 0,
+				navTop: 12,
+				navHeight: 40,
+				navRightPadding: 16,
 				authenticatedInitialized: false,
 			// 🔧 合同状态常量（注意：后端状态从1开始，不是0！）
 			STATUS_DRAFT: 1,
@@ -82,6 +88,12 @@ import KycModal from '../../components/KycModal.uvue';
 				// 搜索相关
 				searchText: '',
 				showSearchBar: false,
+
+				// 黑金台账统计数据
+				statsAll: 0,
+				statsWaitForm: 0,
+				statsSigning: 0,
+				statsCompleted: 0,
 				
 		// 🔧 智能筛选标签（融合角色+状态）
 			smartTabs: [
@@ -144,11 +156,11 @@ import KycModal from '../../components/KycModal.uvue';
 	},
 	
 	onLoad() {
-		this.safeTop = this.getSafeTop();
+		this.syncNavMetrics();
 	},
 
 	onShow() {
-		this.safeTop = this.getSafeTop();
+		this.syncNavMetrics();
 		if (!checkAuthAndRedirect(false, '/pages/contract-manage/index')) {
 			uni.hideTabBar({ animation: false });
 			this.authenticatedInitialized = false;
@@ -189,25 +201,66 @@ import KycModal from '../../components/KycModal.uvue';
 				}
 
 				this.checkAndApplyStatusFilter(true);
+				this.loadStatsSummary();
 				(this as any).checkKycStatus();
 				this.authenticatedInitialized = true;
 			},
 
-			getSafeTop(): number {
+			/**
+			 * 加载黑金台账统计摘要
+			 */
+			async loadStatsSummary(): Promise<void> {
 				try {
-					const sys: any = uni.getSystemInfoSync();
-					let top = sys && sys.statusBarHeight ? Number(sys.statusBarHeight) : 0;
-					const getMenuBtn: any = (uni as any).getMenuButtonBoundingClientRect;
-					if (typeof getMenuBtn === 'function') {
-						const rect: any = getMenuBtn();
-						if (rect && rect.top) {
-							top = Number(rect.top);
-						}
+					const stats = await getContractStatistics();
+					if (stats != null) {
+						const waitForm = stats.formFillingCount || 0;
+						const signing = stats.signingCount || 0;
+						const completed = stats.completedCount || 0;
+						this.statsWaitForm = waitForm;
+						this.statsSigning = signing;
+						this.statsCompleted = completed;
+						this.statsAll = stats.totalCount || (waitForm + signing + completed);
 					}
-					return top;
 				} catch (e) {
-					return 0;
+					console.warn('[合同管理] 加载统计摘要失败:', e);
 				}
+			},
+
+			/**
+			 * 获取参与方单行文字摘要（替代花哨彩色圆头像）
+			 */
+			getParticipantsSummary(contract: Contract): string {
+				if (!contract || !contract.participants || contract.participants.length === 0) {
+					return '暂无参与方';
+				}
+				const names = contract.participants
+					.slice(0, 2)
+					.map((p: any) => this.getParticipantName(p));
+				const suffix = contract.participants.length > 2 ? ` 等${contract.participants.length}方` : '';
+				return names.join(' · ') + suffix;
+			},
+
+			/**
+			 * 微缩合同纸顶部色条样式
+			 */
+			getDocBarClass(status: number): string {
+				if (status === this.STATUS_COMPLETED) return 'doc-bar--done';
+				if (status === this.STATUS_FORM_FILLING) return 'doc-bar--amber';
+				if (status === this.STATUS_SIGNING) return 'doc-bar--gold';
+				if (status === this.STATUS_REJECTED) return 'doc-bar--danger';
+				return 'doc-bar--neutral';
+			},
+
+			syncNavMetrics(): void {
+				const m = getCustomNavMetrics();
+				this.safeTop = m.statusBarHeight;
+				this.navTop = m.navTop;
+				this.navHeight = m.navHeight;
+				this.navRightPadding = m.navRightPadding;
+			},
+
+			getSafeTop(): number {
+				return getCustomNavMetrics().navTop;
 			},
 	/**
 	 * 🔧 检查并应用状态筛选（从首页跳转时使用）
@@ -1330,253 +1383,247 @@ import KycModal from '../../components/KycModal.uvue';
 
 <template>
 	<view class="contract-manage">
-		<!-- 顶部导航栏 -->
-		<view class="header" :style="{ '--safe-top': safeTop + 'px' }">
-			<!-- 导航栏 -->
-			<view class="nav-bar">
-				<view class="nav-left"></view>
-				<view class="nav-title">
+		<!-- 极简暖瓷顶栏（左侧标题+总数，右侧完整留白避让微信胶囊） -->
+		<view class="header" :style="{ paddingTop: navTop + 'px' }">
+			<view class="nav-bar" :style="{ height: navHeight + 'px', paddingRight: navRightPadding + 'px' }">
+				<view class="nav-title-left">
 					<text class="page-title">合同管理</text>
-				</view>
-				<view class="nav-right">
-					<view class="action-btn search-btn" @click="toggleSearchBar">
-						<text class="fa fa-search"></text>
+					<view v-if="total > 0 || statsAll > 0" class="page-count-pill">
+						<text class="page-count-text">{{ total > 0 ? total : statsAll }}</text>
 					</view>
 				</view>
 			</view>
-			
-			<!-- 搜索框 -->
-			<view v-if="showSearchBar" class="search-container">
-				<view class="search-input-wrapper">
-					<text class="fa fa-search search-prefix-icon"></text>
-					<input 
-						class="search-input" 
-						type="text" 
-						:value="searchText"
-						@input="searchText = $event.detail.value"
-						placeholder="搜索合同名称" 
-						confirm-type="search"
-						@confirm="searchContracts"
-						focus="true"
-					/>
-					<view v-if="searchText" class="clear-button" @click="searchText = ''">
-						<text class="fa fa-times"></text>
+
+			<!-- 方案 A：曜石墨黑金签章台账中枢 -->
+			<view class="hub-wrap">
+				<view class="ledger-hub">
+					<!-- 内置搜索 + 香槟金发起胶囊 -->
+					<view class="hub-top-row">
+						<view class="hub-search-box">
+							<text class="fa fa-search hub-search-icon"></text>
+							<input
+								class="hub-search-input"
+								type="text"
+								:value="searchText"
+								@input="searchText = $event.detail.value"
+								placeholder="搜索合同名称"
+								placeholder-style="color: rgba(255,255,255,0.44);"
+								confirm-type="search"
+								@confirm="searchContracts"
+							/>
+							<view v-if="searchText" class="hub-clear-btn" @click="clearSearch">
+								<text class="fa fa-times hub-clear-icon"></text>
+							</view>
+						</view>
+						<view class="hub-create-btn v2-pressable" @click="navigateToCreate">
+							<text class="fa fa-plus hub-create-icon"></text>
+							<text class="hub-create-text">发起</text>
+						</view>
+					</view>
+
+					<!-- 4 态数字筛选条 -->
+					<view class="hub-kpi-bar">
+						<view
+							class="hub-kpi-item"
+							:class="{ 'hub-kpi-item--active': currentTab === 'all' }"
+							@click="changeTab('all')"
+						>
+							<text class="hub-kpi-num" :class="{ 'hub-kpi-num--active': currentTab === 'all' }">{{ statsAll || total }}</text>
+							<text class="hub-kpi-label" :class="{ 'hub-kpi-label--active': currentTab === 'all' }">全部</text>
+							<view v-if="currentTab === 'all'" class="hub-kpi-indicator"></view>
+						</view>
+						<view
+							class="hub-kpi-item"
+							:class="{ 'hub-kpi-item--active': currentTab === 'wait-form' }"
+							@click="changeTab('wait-form')"
+						>
+							<text class="hub-kpi-num" :class="{ 'hub-kpi-num--active': currentTab === 'wait-form' }">{{ statsWaitForm }}</text>
+							<text class="hub-kpi-label" :class="{ 'hub-kpi-label--active': currentTab === 'wait-form' }">待填表</text>
+							<view v-if="currentTab === 'wait-form'" class="hub-kpi-indicator"></view>
+						</view>
+						<view
+							class="hub-kpi-item"
+							:class="{ 'hub-kpi-item--active': currentTab === 'signing' }"
+							@click="changeTab('signing')"
+						>
+							<text class="hub-kpi-num" :class="{ 'hub-kpi-num--active': currentTab === 'signing' }">{{ statsSigning }}</text>
+							<text class="hub-kpi-label" :class="{ 'hub-kpi-label--active': currentTab === 'signing' }">签署中</text>
+							<view v-if="currentTab === 'signing'" class="hub-kpi-indicator"></view>
+						</view>
+						<view
+							class="hub-kpi-item"
+							:class="{ 'hub-kpi-item--active': currentTab === 'completed' }"
+							@click="changeTab('completed')"
+						>
+							<text class="hub-kpi-num" :class="{ 'hub-kpi-num--active': currentTab === 'completed' }">{{ statsCompleted }}</text>
+							<text class="hub-kpi-label" :class="{ 'hub-kpi-label--active': currentTab === 'completed' }">已完成</text>
+							<view v-if="currentTab === 'completed'" class="hub-kpi-indicator"></view>
+						</view>
 					</view>
 				</view>
-				<view class="search-cancel" @click="toggleSearchBar">
-					<text class="cancel-text">取消</text>
-				</view>
-			</view>
-			
-			<!-- 🔧 智能筛选标签（单层导航） -->
-			<view class="smart-tabs-wrapper">
-				<scroll-view 
-					class="smart-tabs" 
-					direction="horizontal"
-					:show-scrollbar="false"
-				>
-					<view 
-						v-for="(tab, index) in smartTabs" 
-						:key="index"
-						class="tab-item"
-						:class="{ active: currentTab === tab.id }"
-						@click="changeTab(tab.id)"
-					>
-						<text class="tab-text">{{ tab.name }}</text>
-						<view v-if="currentTab === tab.id" class="active-indicator"></view>
+
+				<!-- 轻盈次级筛选行（草稿 / 已归档其他） -->
+				<view class="sub-filter-row">
+					<view class="sub-filter-left">
+						<view
+							class="sub-chip"
+							:class="{ 'sub-chip--active': currentTab === 'draft' }"
+							@click="changeTab(currentTab === 'draft' ? 'all' : 'draft')"
+						>
+							<text class="sub-chip-text" :class="{ 'sub-chip-text--active': currentTab === 'draft' }">草稿箱</text>
+						</view>
+						<view
+							class="sub-chip"
+							:class="{ 'sub-chip--active': currentTab === 'other' }"
+							@click="changeTab(currentTab === 'other' ? 'all' : 'other')"
+						>
+							<text class="sub-chip-text" :class="{ 'sub-chip-text--active': currentTab === 'other' }">已撤 / 拒签 / 过期</text>
+						</view>
 					</view>
-				</scroll-view>
-				<!-- 🔧 右侧渐变遮罩，提示可滚动 -->
-				<view class="scroll-indicator"></view>
-			</view>
-			
-			<!-- 过滤器指示器 -->
-			<view v-if="searchText" class="filter-indicator">
-				<view class="filter-tag">
-					<text class="filter-tag-text">{{ searchText }}</text>
-					<text class="fa fa-times filter-tag-close" @click="clearSearch"></text>
-				</view>
-				<view class="filter-clear" @click="clearAllFilters">
-					<text class="filter-clear-text">清除全部</text>
+					<view v-if="searchText" class="filter-reset" @click="clearAllFilters">
+						<text class="filter-reset-text">清除筛选</text>
+					</view>
 				</view>
 			</view>
 		</view>
-		
-		<!-- 合同列表 -->
+
+		<!-- 合同档案列表 -->
 		<scroll-view 
 			class="contract-list"
 			scroll-y="true"
+			:show-scrollbar="false"
+			:enhanced="true"
 			@scrolltolower="loadMoreContracts"
 			:refresher-enabled="true"
 			:refresher-triggered="isRefreshing"
 			@refresherrefresh="refreshList"
-			refresher-background="#F7F9FC"
+			refresher-background="#F4F3EF"
 		>
-			<!-- 列表内容 -->
 			<view v-if="contractList.length > 0" class="list-content">
 				<view 
 					v-for="(contract, index) in contractList" 
 					:key="contract.id"
-					class="contract-item"
-					hover-class="contract-item-hover"
+					class="archive-card"
+					hover-class="archive-card-hover"
 					@click="viewContractDetail(contract)"
 				>
-					<!-- 合同标题行（标题 + 状态标签） -->
-					<view class="contract-header">
-						<view class="contract-title-container">
-							<text class="contract-title">{{ contract.name }}</text>
-						</view>
-						<view class="status-tag" :style="{ backgroundColor: getStatusBgColor(contract.status), borderColor: getStatusColor(contract.status) }">
-							<text class="status-tag-text" :style="{ color: getStatusColor(contract.status) }">{{ getSmartStatusName(contract) }}</text>
-						</view>
-					</view>
-					
-					<!-- 合同信息 -->
-					<view class="contract-info">
-						<view class="info-row">
-							<view class="info-item">
-								<text class="fa fa-clock info-icon"></text>
-								<text class="info-label">创建时间：</text>
-								<text class="info-value">{{ formatDate(contract.createTime) }}</text>
-							</view>
-						</view>
-						<view class="info-row" v-if="contract.deadline">
-							<view class="info-item">
-								<text class="fa fa-calendar info-icon"></text>
-								<text class="info-label">截止时间：</text>
-								<text class="info-value">{{ formatDate(contract.deadline) }}</text>
-							</view>
-						</view>
-					<!-- 🎨 参与者信息区域（整合参与人数和头像） -->
-					<view class="participants-section" v-if="contract.participants && contract.participants.length > 0">
-						<view class="participants-header">
-							<text class="participants-count">参与方（{{ contract.participants.length }}方）</text>
-						</view>
-						<view class="participants-avatars">
-							<!-- 显示前几个参与者头像 -->
-							<view 
-								v-for="(participant, index) in contract.participants.slice(0, maxAvatarsShow)" 
-								:key="index"
-								class="avatar-item"
-								:style="{ 
-									background: `linear-gradient(135deg, ${getAvatarColor(participant.userId)[0]} 0%, ${getAvatarColor(participant.userId)[1]} 100%)`,
-									zIndex: contract.participants.length - index
-								}"
+					<!-- 卡片主区：微缩合同纸 + 标题状态时间 -->
+					<view class="archive-top">
+						<view class="doc-thumb">
+							<view class="doc-thumb-bar" :class="getDocBarClass(contract.status)"></view>
+							<view class="doc-thumb-line"></view>
+							<view class="doc-thumb-line doc-thumb-line--short"></view>
+							<view
+								v-if="contract.status === STATUS_SIGNING || contract.status === STATUS_FORM_FILLING"
+								class="doc-thumb-stamp"
 							>
-								<text class="avatar-text">{{ getParticipantName(participant).substring(0, 1) }}</text>
+								<text class="doc-thumb-stamp-text">签</text>
 							</view>
-							<!-- 如果参与者超过最大显示数量，显示 +N -->
-							<view 
-								v-if="contract.participants.length > maxAvatarsShow" 
-								class="avatar-item avatar-more"
-							>
-								<text class="avatar-text">+{{ contract.participants.length - maxAvatarsShow }}</text>
+						</view>
+
+						<view class="archive-body">
+							<view class="archive-title-row">
+								<text class="archive-title">{{ contract.name }}</text>
+								<view class="status-tag" :style="{ backgroundColor: getStatusBgColor(contract.status) }">
+									<text class="status-tag-text" :style="{ color: getStatusColor(contract.status) }">{{ getSmartStatusName(contract) }}</text>
+								</view>
+							</view>
+
+							<view class="archive-meta-row">
+								<text class="archive-meta-text">{{ formatDate(contract.createTime) }}</text>
+								<text v-if="contract.deadline" class="archive-meta-deadline">截止 {{ formatDate(contract.deadline) }}</text>
+								<text v-else-if="contract.status === STATUS_COMPLETED" class="archive-meta-done">司法存证已生效</text>
 							</view>
 						</view>
 					</view>
-					</view>
-					
-			<!-- 合同操作按钮 -->
-			<view class="contract-actions">
-				<!-- 🆕 填写表单按钮：只有两阶段模式且状态为PENDING的参与人才显示 -->
-				<view 
-					v-if="canFillForm(contract)" 
-					class="action-button fill-form"
-					@click.stop="fillForm(contract, $event)"
-				>
-					<text class="fa fa-edit action-icon"></text>
-					<text class="action-text">填写表单</text>
-				</view>
-				
-				<!-- 🔧 签署按钮：只有待签署的参与者才能看到 -->
-				<view 
-					v-if="canSign(contract)" 
-					class="action-button sign"
-					@click.stop="signContract(contract, $event)"
-				>
-					<text class="fa fa-signature action-icon"></text>
-					<text class="action-text">去签署</text>
-				</view>
-				
-				<!-- 🆕 等待对方填表提示：DIRECT模式用户在表单填写阶段看到 -->
-				<view 
-					v-if="isWaitingForOthersToFillForm(contract)" 
-					class="action-button waiting"
-				>
-					<text class="fa fa-hourglass-half action-icon"></text>
-					<text class="action-text">待他人</text>
-				</view>
-					
-					<!-- 🔧 催签按钮：只有创建者才能催签 -->
-					<view 
-						v-if="canUrge(contract)" 
-						class="action-button urge"
-						@click.stop="urgeSign(contract, $event)"
-					>
-						<text class="fa fa-bell action-icon"></text>
-						<text class="action-text">催签</text>
-					</view>
-					
-					<!-- 🔧 撤销按钮：只有创建者才能撤销 -->
-					<view 
-						v-if="canCancel(contract)" 
-						class="action-button revoke"
-						@click.stop="revokeContract(contract, $event)"
-					>
-						<text class="fa fa-undo action-icon"></text>
-						<text class="action-text">撤销</text>
-					</view>
-					
-					<!-- 🔧 下载按钮：参与者和创建者都可以下载已完成的合同 -->
-					<view 
-						v-if="canDownload(contract)" 
-						class="action-button download"
-						@click.stop="downloadContract(contract, $event)"
-					>
-							<text class="fa fa-download action-icon"></text>
-							<text class="action-text">下载</text>
+
+					<!-- 卡片底栏：签署方文字摘要 + 极简操作胶囊 -->
+					<view class="archive-foot">
+						<text class="archive-parties">签署方：{{ getParticipantsSummary(contract) }}</text>
+
+						<view class="archive-actions">
+							<view 
+								v-if="canCancel(contract)" 
+								class="action-button revoke v2-pressable"
+								@click.stop="revokeContract(contract, $event)"
+							>
+								<text class="action-text">撤销</text>
+							</view>
+
+							<view 
+								v-if="canUrge(contract)" 
+								class="action-button urge v2-pressable"
+								@click.stop="urgeSign(contract, $event)"
+							>
+								<text class="action-text">催签</text>
+							</view>
+
+							<view 
+								v-if="canFillForm(contract)" 
+								class="action-button fill-form v2-pressable"
+								@click.stop="fillForm(contract, $event)"
+							>
+								<text class="action-text">填写表单</text>
+							</view>
+
+							<view 
+								v-if="canSign(contract)" 
+								class="action-button sign v2-pressable"
+								@click.stop="signContract(contract, $event)"
+							>
+								<text class="action-text">立即签署</text>
+							</view>
+
+							<view 
+								v-if="isWaitingForOthersToFillForm(contract)" 
+								class="action-button waiting"
+							>
+								<text class="action-text">待他人填表</text>
+							</view>
+
+							<view 
+								v-if="canDownload(contract)" 
+								class="action-button download v2-pressable"
+								@click.stop="downloadContract(contract, $event)"
+							>
+								<text class="action-text">下载 PDF</text>
+							</view>
 						</view>
 					</view>
 				</view>
 			</view>
-			
+
 			<!-- 空状态 -->
-			<view v-else-if="!isLoading && !isRefreshing" class="empty-state">
-			<view class="empty-icon-wrapper">
-				<view class="empty-icon-bg"></view>
-				<text class="fa fa-file-contract empty-icon"></text>
-			</view>
-				<text class="empty-title">暂无合同</text>
-			<text class="empty-desc">您还没有创建任何合同</text>
-			<text class="empty-tip">点击右下角 + 按钮开始创建您的第一份合同</text>
-			</view>
-			
+			<EmptyState
+				v-else-if="!isLoading && !isRefreshing"
+				icon="fa-file-contract"
+				title="暂无相关合同"
+				description="当前筛选条件下暂无合同记录，点击下方按钮立即发起"
+				actionText="发起新合同"
+				@action="navigateToCreate"
+			/>
+
 			<!-- 加载状态 -->
 			<view v-if="isLoading && !isRefreshing && contractList.length === 0" class="loading-state">
 				<view class="loading-spinner"></view>
 				<text class="loading-text">加载中...</text>
 			</view>
-			
+
 			<!-- 加载更多状态 -->
 			<view v-if="contractList.length > 0 && !isLoading && !hasMore" class="list-end">
 				<view class="end-line"></view>
-				<text class="end-text">已经到底啦</text>
+				<text class="end-text">已展示全部合同</text>
 				<view class="end-line"></view>
 			</view>
-			
+
 			<!-- 加载更多中 -->
 			<view v-if="contractList.length > 0 && isLoading && currentPage > 1" class="loading-more">
 				<view class="loading-spinner small"></view>
 				<text class="loading-more-text">加载更多中...</text>
 			</view>
 		</scroll-view>
-		
-		<!-- 发起合同 -->
-		<view class="float-button create" @click="navigateToCreate">
-			<text class="fa fa-plus float-icon"></text>
-		</view>
-		
-		<!-- 实名认证提示弹窗 - 使用统一组件 -->
+
+		<!-- 实名认证提示弹窗 -->
 		<kyc-modal 
 			:visible="showKycModal"
 			description="为保障合同的法律效力，创建合同前需要完成实名认证。"
@@ -1587,573 +1634,485 @@ import KycModal from '../../components/KycModal.uvue';
 </template>
 
 <style>
-/* 引入FontAwesome - 确保图标正确显示 */
 @import url("../../static/styles/fontawesome.css");
 
 	.contract-manage {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
-	
-/* ==================== 顶部导航栏 ==================== */
+
+/* ==================== 极简暖瓷顶栏 ==================== */
 	.header {
-	background-color: #FFFFFF;
-	box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.06);
-		padding-top: var(--safe-top);
+		background-color: #F4F3EF;
 		z-index: 10;
 	}
-	
+
 	.nav-bar {
-		height: 100rpx;
 		flex-direction: row;
 		align-items: center;
-	padding: 0 30rpx;
+		justify-content: flex-start;
+		padding-left: 28rpx;
+		margin-bottom: 20rpx;
 	}
-	
-.nav-left, .nav-right {
-	width: 80rpx;
-		justify-content: center;
+
+	.nav-title-left {
+		flex-direction: row;
 		align-items: center;
 	}
-	
-	.nav-title {
-		flex: 1;
-		justify-content: center;
-		align-items: center;
-	}
-	
+
 	.page-title {
-		font-size: 24rpx;
-		font-weight: 500;
-		color: #303133;
+		font-size: 38rpx;
+		font-weight: 700;
+		color: #141821;
+		letter-spacing: 0.5rpx;
+		margin-right: 14rpx;
 	}
-	
-	.action-btn {
-	width: 70rpx;
-	height: 70rpx;
-		align-items: center;
-		justify-content: center;
-	background-color: #F7F8FA;
-	border-radius: 12rpx;
-	transition: all 0.25s ease;
-	box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-}
 
-.action-btn:active {
-	background-color: #EBEDF0;
-	transform: scale(0.92);
-	box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.06);
-}
+	.page-count-pill {
+		background-color: #F7F2E6;
+		padding: 4rpx 16rpx;
+		border-radius: 999rpx;
+	}
 
-.action-btn .fa {
-	font-size: 30rpx;
-	color: #909399;
-	transition: color 0.25s ease;
-	font-weight: 300;
-}
+	.page-count-text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #9A7836;
+	}
 
-/* ==================== 搜索框 ==================== */
-	.search-container {
+/* ==================== 方案 A：曜石墨黑金签章台账中枢 ==================== */
+	.hub-wrap {
+		padding: 0 28rpx 10rpx;
+	}
+
+	.ledger-hub {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 24rpx 24rpx 0;
+		overflow: hidden;
+	}
+
+	.hub-top-row {
 		flex-direction: row;
 		align-items: center;
-		padding: 16rpx 30rpx;
-		background-color: #FFFFFF;
+		margin-bottom: 22rpx;
 	}
-	
-	.search-input-wrapper {
+
+	.hub-search-box {
 		flex: 1;
-		height: 72rpx;
-		background-color: #F5F7FA;
-		border-radius: 36rpx;
+		height: 70rpx;
+		border-radius: 999rpx;
+		background-color: rgba(255, 255, 255, 0.08);
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: rgba(255, 255, 255, 0.08);
 		flex-direction: row;
 		align-items: center;
-		padding: 0 20rpx;
+		padding: 0 22rpx;
 		margin-right: 16rpx;
 	}
-	
-	.search-prefix-icon {
-		font-size: 28rpx;
-	color: #909399;
-		margin-right: 10rpx;
+
+	.hub-search-icon {
+		font-size: 24rpx;
+		color: rgba(255, 255, 255, 0.48);
+		margin-right: 12rpx;
 	}
-	
-	.search-input {
+
+	.hub-search-input {
 		flex: 1;
-		height: 72rpx;
-		font-size: 28rpx;
-	color: #303133;
-	}
-	
-	.clear-button {
-		width: 40rpx;
-		height: 40rpx;
-		border-radius: 20rpx;
-	background-color: #C0C4CC;
-		align-items: center;
-		justify-content: center;
-	}
-	
-.clear-button .fa {
-	font-size: 20rpx;
+		height: 70rpx;
+		font-size: 25rpx;
 		color: #FFFFFF;
 	}
-	
-	.search-cancel {
-		padding: 0 10rpx;
-	}
-	
-	.cancel-text {
-		font-size: 28rpx;
-	color: #606266;
-	}
-	
-/* ==================== 智能筛选标签（单层导航） ==================== */
-	.smart-tabs-wrapper {
-		position: relative;
-		height: 96rpx;
-		background-color: #FFFFFF;
-		border-bottom: 1rpx solid #EBEEF5;
-	}
-	
-	.smart-tabs {
-		width: 100%;
-		height: 96rpx;
-		flex-direction: row;            /* 🔧 官方文档：横向滚动必须设置 */
-	}
-	
-	/* 🔧 右侧滚动指示器（渐变遮罩） */
-	.scroll-indicator {
-		position: absolute;
-		right: 0;
-		top: 0;
-		width: 60rpx;
-		height: 96rpx;
-		background: linear-gradient(to left, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 100%);
-		pointer-events: none; /* 不阻挡点击 */
-	}
-	
-	.tab-item {
-		width: 160rpx;                  /* 🔧 官方文档：子元素必须设置固定宽度 */
-		height: 96rpx;
-		justify-content: center;
-		align-items: center;
-		position: relative;
-	}
-	
-	.tab-text {
-		font-size: 30rpx;
-	color: #909399;
-		font-weight: 400;
-	}
-	
-	.tab-item.active .tab-text {
-		color: #00C28A;
-		font-weight: 500;
-	}
-	
-	.active-indicator {
-		position: absolute;
-		bottom: 8rpx;
-		left: 50%;
-	width: 40rpx;
-	height: 6rpx;
-	background-color: #00C28A;
-	border-radius: 3rpx;
-		transform: translateX(-50%);
-}
 
-/* ==================== 过滤器指示器 ==================== */
-	.filter-indicator {
+	.hub-clear-btn {
+		width: 34rpx;
+		height: 34rpx;
+		border-radius: 17rpx;
+		background-color: rgba(255, 255, 255, 0.2);
+		align-items: center;
+		justify-content: center;
+		margin-left: 8rpx;
+	}
+
+	.hub-clear-icon {
+		font-size: 16rpx;
+		color: #FFFFFF;
+	}
+
+	.hub-create-btn {
+		height: 70rpx;
+		padding: 0 28rpx;
+		border-radius: 999rpx;
+		background-color: #D8B878;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.hub-create-icon {
+		font-size: 22rpx;
+		color: #141821;
+		margin-right: 8rpx;
+	}
+
+	.hub-create-text {
+		font-size: 25rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	/* 4 态数字筛选条 */
+	.hub-kpi-bar {
+		flex-direction: row;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: rgba(255, 255, 255, 0.08);
+	}
+
+	.hub-kpi-item {
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		padding: 20rpx 4rpx 22rpx;
+		position: relative;
+	}
+
+	.hub-kpi-num {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 36rpx;
+	}
+
+	.hub-kpi-num--active {
+		color: #D8B878;
+	}
+
+	.hub-kpi-label {
+		font-size: 21rpx;
+		color: rgba(255, 255, 255, 0.52);
+		margin-top: 6rpx;
+	}
+
+	.hub-kpi-label--active {
+		color: #D8B878;
+		font-weight: 600;
+	}
+
+	.hub-kpi-indicator {
+		position: absolute;
+		bottom: 0;
+		width: 40rpx;
+		height: 5rpx;
+		border-radius: 5rpx;
+		background-color: #D8B878;
+	}
+
+	/* 轻盈次级筛选行 */
+	.sub-filter-row {
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		padding: 16rpx 30rpx;
-		background-color: #FFFFFF;
-	border-bottom: 1rpx solid #F0F2F5;
+		padding-top: 18rpx;
+		padding-bottom: 6rpx;
 	}
-	
-	.filter-tag {
-		background-color: #F0F7FF;
-		border-radius: 30rpx;
-		padding: 8rpx 16rpx;
+
+	.sub-filter-left {
 		flex-direction: row;
 		align-items: center;
 	}
-	
-	.filter-tag-text {
-		font-size: 24rpx;
-		color: #1890FF;
-		margin-right: 8rpx;
+
+	.sub-chip {
+		padding: 8rpx 20rpx;
+		border-radius: 999rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-right: 14rpx;
 	}
-	
-	.filter-tag-close {
-		font-size: 20rpx;
-		color: #1890FF;
+
+	.sub-chip--active {
+		background-color: #141821;
+		border-color: #141821;
 	}
-	
-	.filter-clear {
-		padding: 8rpx 16rpx;
+
+	.sub-chip-text {
+		font-size: 22rpx;
+		font-weight: 500;
+		color: #5A5F6B;
 	}
-	
-	.filter-clear-text {
-		font-size: 24rpx;
-	color: #909399;
+
+	.sub-chip-text--active {
+		color: #D8B878;
+		font-weight: 600;
 	}
-	
-/* ==================== 合同列表 ==================== */
+
+	.filter-reset {
+		padding: 6rpx 10rpx;
+	}
+
+	.filter-reset-text {
+		font-size: 22rpx;
+		color: #9A7836;
+		font-weight: 600;
+	}
+
+/* ==================== 拟真契约档案卡片 ==================== */
 	.contract-list {
 		flex: 1;
 	}
-	
+
 	.list-content {
-	padding: 30rpx 24rpx;
+		padding: 12rpx 28rpx 120rpx;
 	}
-	
-	.contract-item {
-	background-color: #FFFFFF;
-	border-radius: 16rpx;
-	padding: 30rpx;
-	margin-bottom: 24rpx;
-	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-	}
-	
-	.contract-item-hover {
-	background-color: #F5F7FA;
-	}
-	
-	/* 状态标签 */
-	.status-tag {
-		padding: 4rpx 14rpx;
-		border-radius: 8rpx;
+
+	.archive-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		margin-bottom: 20rpx;
 		border-width: 1rpx;
 		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 26rpx 24rpx 22rpx;
+	}
+
+	.archive-card-hover {
+		background-color: #FAF9F6;
+	}
+
+	.archive-top {
+		flex-direction: row;
+		align-items: flex-start;
+	}
+
+	/* 微缩合同纸缩略图标（与首页模板同源） */
+	.doc-thumb {
+		width: 72rpx;
+		height: 86rpx;
+		border-radius: 14rpx;
+		background-color: #F8F7F3;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		padding: 12rpx 10rpx;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+		position: relative;
+	}
+
+	.doc-thumb-bar {
+		height: 6rpx;
+		border-radius: 3rpx;
+		width: 100%;
+		margin-bottom: 10rpx;
+	}
+
+	.doc-bar--gold { background-color: #B8934A; }
+	.doc-bar--done { background-color: #2E7D6B; }
+	.doc-bar--amber { background-color: #B8742A; }
+	.doc-bar--danger { background-color: #B83B3B; }
+	.doc-bar--neutral { background-color: #8A8E99; }
+
+	.doc-thumb-line {
+		height: 4rpx;
+		border-radius: 2rpx;
+		background-color: #DCD9CF;
+		width: 82%;
+		margin-bottom: 8rpx;
+	}
+
+	.doc-thumb-line--short {
+		width: 54%;
+	}
+
+	.doc-thumb-stamp {
+		position: absolute;
+		right: 6rpx;
+		bottom: 6rpx;
+		width: 24rpx;
+		height: 24rpx;
+		border-radius: 12rpx;
+		border-width: 1.5rpx;
+		border-style: solid;
+		border-color: #B83B3B;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.doc-thumb-stamp-text {
+		font-size: 13rpx;
+		font-weight: 700;
+		color: #B83B3B;
+		line-height: 1;
+	}
+
+	.archive-body {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.archive-title-row {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		margin-bottom: 12rpx;
+	}
+
+	.archive-title {
+		flex: 1;
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #141821;
+		line-height: 40rpx;
+		margin-right: 14rpx;
+	}
+
+	.status-tag {
+		padding: 5rpx 14rpx;
+		border-radius: 999rpx;
 		flex-shrink: 0;
 	}
-	
+
 	.status-tag-text {
-		font-size: 22rpx;
-		font-weight: 500;
-	}
-	
-/* 合同标题 */
-	.contract-header {
-	flex-direction: row;
-	justify-content: space-between;
-	align-items: flex-start;
-	margin-bottom: 20rpx;
-	}
-	
-	.contract-title-container {
-		flex: 1;
-		flex-direction: row;
-		align-items: center;
-		flex-wrap: wrap;
-		margin-right: 16rpx;
-	}
-	
-	.contract-title {
-	font-size: 30rpx;
-	font-weight: 500;
-	color: #303133;
-	line-height: 1.4;
-	}
-	
-	/* 合同信息 */
-	.contract-info {
-	margin-bottom: 20rpx;
-	}
-	
-	.info-row {
-	margin-bottom: 10rpx;
-}
-
-.info-row:last-child {
-	margin-bottom: 0;
-	}
-	
-	.info-item {
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.info-icon {
-		font-size: 24rpx;
-	color: #909399;
-		margin-right: 8rpx;
-	}
-	
-	.info-label {
-	font-size: 26rpx;
-	color: #909399;
-		margin-right: 8rpx;
-	}
-	
-	.info-value {
-	font-size: 26rpx;
-	color: #606266;
-	}
-	
-	/* 🎨 参与者信息区域（整合参与人数和头像） */
-	.participants-section {
-		margin-top: 20rpx;
-		padding: 20rpx;
-		background: linear-gradient(135deg, #F8F9FA 0%, #FAFBFC 100%);
-		border: 1rpx solid #E8EAED;
-		border-radius: 12rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-	}
-	
-	.participants-header {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 16rpx;
-	}
-	
-	.participants-header .info-icon {
-		font-size: 24rpx;
-		color: #909399;
-		margin-right: 8rpx;
-	}
-	
-	.participants-count {
-		font-size: 26rpx;
-		color: #606266;
-		font-weight: 500;
-	}
-	
-	.participants-avatars {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		padding-left: 4rpx;
-	}
-	
-	.avatar-item {
-		width: 56rpx;
-		height: 56rpx;
-		border-radius: 28rpx;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: 3rpx solid #FFFFFF;
-		margin-left: -12rpx; /* 头像叠加效果 */
-		box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.12);
-		transition: all 0.3s ease;
-	}
-	
-	.avatar-item:first-child {
-		margin-left: 0; /* 第一个头像不需要左边距 */
-	}
-	
-	.avatar-item:active {
-		transform: scale(1.15) translateY(-2rpx);
-		box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.18);
-	}
-	
-	.avatar-text {
-		font-size: 24rpx;
-		color: #FFFFFF;
-		font-weight: 500;
-		text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.1);
-	}
-	
-	.avatar-more {
-		background: linear-gradient(135deg, #E8EAED 0%, #D1D5DB 100%);
-	}
-	
-	.avatar-more .avatar-text {
 		font-size: 20rpx;
-		color: #606266;
-		font-weight: 500;
-		text-shadow: none;
-	}
-	
-	/* 合同操作按钮 */
-	.contract-actions {
-		flex-direction: row;
-		justify-content: flex-end;
-	border-top: 1rpx solid #F0F2F5;
-	padding-top: 16rpx;
-	}
-	
-	.action-button {
-	padding: 12rpx 20rpx;
-	border-radius: 20rpx;
-	margin-left: 12rpx;
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.action-icon {
-	font-size: 22rpx;
-		margin-right: 6rpx;
-	}
-	
-	.action-text {
-	font-size: 24rpx;
-	}
-	
-/* 🆕 填写表单按钮 */
-	.action-button.fill-form {
-	background-color: rgba(245, 158, 11, 0.1);
-	}
-	
-	.action-button.fill-form .action-icon,
-	.action-button.fill-form .action-text {
-		color: #F59E0B;
+		font-weight: 600;
 	}
 
-/* 签署按钮 */
-	.action-button.sign {
-	background-color: rgba(16, 185, 129, 0.1);
-	}
-	
-	.action-button.sign .action-icon,
-	.action-button.sign .action-text {
-		color: #10B981;
-	}
-	
-/* 等待填表按钮（灰色，不可点击） */
-	.action-button.waiting {
-		background-color: rgba(156, 163, 175, 0.1);
-	}
-	
-	.action-button.waiting .action-icon,
-	.action-button.waiting .action-text {
-		color: #9CA3AF;
-	}
-	
-/* 催签按钮 */
-	.action-button.urge {
-	background-color: rgba(250, 173, 20, 0.1);
-	}
-	
-	.action-button.urge .action-icon,
-	.action-button.urge .action-text {
-		color: #FAAD14;
-	}
-	
-/* 撤销按钮 */
-	.action-button.revoke {
-	background-color: rgba(245, 108, 108, 0.1);
-	}
-	
-	.action-button.revoke .action-icon,
-	.action-button.revoke .action-text {
-	color: #F56C6C;
-	}
-	
-/* 下载按钮 */
-	.action-button.download {
-	background-color: rgba(24, 144, 255, 0.1);
-	}
-	
-	.action-button.download .action-icon,
-	.action-button.download .action-text {
-	color: #1890FF;
-	}
-	
-/* ==================== 空状态 ==================== */
-	.empty-state {
-		align-items: center;
-		justify-content: center;
-		padding-top: 180rpx;
-		padding-bottom: 100rpx;
-	}
-	
-	.empty-icon-wrapper {
-		position: relative;
-		width: 180rpx;
-		height: 180rpx;
-		align-items: center;
-		justify-content: center;
-		margin-bottom: 40rpx;
-	}
-	
-	.empty-icon-bg {
-		position: absolute;
-		width: 180rpx;
-		height: 180rpx;
-		border-radius: 90rpx;
-		background: linear-gradient(135deg, rgba(24, 144, 255, 0.08) 0%, rgba(0, 194, 138, 0.08) 100%);
-		box-shadow: 0 8rpx 24rpx rgba(24, 144, 255, 0.12);
-	}
-	
-	.empty-icon {
-		position: relative;
-		font-size: 88rpx;
-		color: #1890FF;
-		opacity: 0.85;
-	}
-	
-	.empty-title {
-		font-size: 32rpx;
-		font-weight: 500;
-		color: #303133;
-		margin-bottom: 16rpx;
-	}
-	
-	.empty-desc {
-		font-size: 28rpx;
-	color: #909399;
-		margin-bottom: 12rpx;
-		line-height: 40rpx;
-	}
-	
-	.empty-tip {
-		font-size: 24rpx;
-		color: #C0C4CC;
-		margin-bottom: 40rpx;
-		padding: 0 60rpx;
-		text-align: center;
-		line-height: 36rpx;
-	}
-	
-	.empty-action {
+	.archive-meta-row {
 		flex-direction: row;
 		align-items: center;
-		background: linear-gradient(135deg, #00C28A 0%, #00D89F 100%);
-		padding: 20rpx 40rpx;
-		border-radius: 12rpx;
-		box-shadow: 0 8rpx 16rpx rgba(0, 194, 138, 0.25);
-		transition: all 0.3s ease;
+		justify-content: space-between;
 	}
-	
-	.empty-action:active {
-		transform: scale(0.96);
-		box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.2);
+
+	.archive-meta-text {
+		font-size: 22rpx;
+		color: #8A8E99;
 	}
-	
-	.empty-action-text {
-		font-size: 30rpx;
+
+	.archive-meta-deadline {
+		font-size: 21rpx;
+		color: #B8742A;
 		font-weight: 500;
-		color: #FFFFFF;
-		margin-right: 8rpx;
 	}
-	
-	.empty-action-icon {
-		font-size: 24rpx;
-		color: #FFFFFF;
+
+	.archive-meta-done {
+		font-size: 21rpx;
+		color: #2E7D6B;
+		font-weight: 500;
 	}
-	
+
+	/* 底栏：签署方摘要 + 操作按钮 */
+	.archive-foot {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 20rpx;
+		padding-top: 18rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #F2F1EC;
+	}
+
+	.archive-parties {
+		flex: 1;
+		font-size: 22rpx;
+		color: #5A5F6B;
+		margin-right: 14rpx;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.archive-actions {
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.action-button {
+		padding: 10rpx 22rpx;
+		border-radius: 999rpx;
+		margin-left: 10rpx;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.action-text {
+		font-size: 22rpx;
+		font-weight: 600;
+	}
+
+	.action-button.fill-form {
+		background-color: #FBF4EB;
+	}
+
+	.action-button.fill-form .action-text {
+		color: #B8742A;
+	}
+
+	.action-button.sign {
+		background-color: #141821;
+	}
+
+	.action-button.sign .action-text {
+		color: #D8B878;
+	}
+
+	.action-button.waiting {
+		background-color: #F4F3EF;
+	}
+
+	.action-button.waiting .action-text {
+		color: #8A8E99;
+	}
+
+	.action-button.urge {
+		background-color: #F7F2E6;
+	}
+
+	.action-button.urge .action-text {
+		color: #9A7836;
+	}
+
+	.action-button.revoke {
+		background-color: #F4F3EF;
+	}
+
+	.action-button.revoke .action-text {
+		color: #5A5F6B;
+	}
+
+	.action-button.download {
+		background-color: #F7F2E6;
+	}
+
+	.action-button.download .action-text {
+		color: #9A7836;
+	}
+
 /* ==================== 加载状态 ==================== */
 	.loading-state {
 		align-items: center;
 		justify-content: center;
-	padding: 100rpx 0;
+		padding: 120rpx 0;
 	}
-	
+
 	.loading-spinner {
 		width: 60rpx;
 		height: 60rpx;
-	border: 4rpx solid #EBEEF5;
-		border-top-color: #00C28A;
+		border-width: 4rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		border-top-color: #141821;
 		border-radius: 50%;
 		animation: spin 1s linear infinite;
 		margin-bottom: 16rpx;
 	}
-	
+
 	.loading-spinner.small {
 		width: 30rpx;
 		height: 30rpx;
@@ -2161,71 +2120,45 @@ import KycModal from '../../components/KycModal.uvue';
 		margin-bottom: 0;
 		margin-right: 12rpx;
 	}
-	
+
 	@keyframes spin {
 		0% { transform: rotate(0deg); }
 		100% { transform: rotate(360deg); }
 	}
-	
+
 	.loading-text {
-		font-size: 28rpx;
-	color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 	}
-	
-	/* 加载更多 */
+
 	.loading-more {
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
 		padding: 20rpx 0;
 	}
-	
+
 	.loading-more-text {
 		font-size: 24rpx;
-	color: #909399;
+		color: #8A8E99;
 	}
-	
-	/* 列表结束 */
+
 	.list-end {
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
-		padding: 30rpx 0;
+		padding: 28rpx 0;
 	}
-	
+
 	.end-line {
 		height: 1rpx;
-	width: 80rpx;
-	background-color: #DCDFE6;
+		width: 80rpx;
+		background-color: #E8E6DE;
 	}
-	
+
 	.end-text {
 		font-size: 24rpx;
-	color: #909399;
+		color: #8A8E99;
 		margin: 0 20rpx;
 	}
-	
-/* ==================== 悬浮按钮 ==================== */
-	.float-button {
-		position: fixed;
-		right: 40rpx;
-	bottom: 120rpx;
-		width: 112rpx;
-		height: 112rpx;
-	border-radius: 56rpx;
-	background-color: #00C28A;
-		align-items: center;
-		justify-content: center;
-	box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.3);
-	z-index: 999;
-	}
-	
-	.float-button:active {
-		transform: scale(0.9);
-	}
-	
-	.float-icon {
-		font-size: 44rpx;
-		color: #FFFFFF;
-	}
-</style> 
+</style>

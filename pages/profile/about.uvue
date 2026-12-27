@@ -1,24 +1,35 @@
 <script>
-	import { APP_NAME, APP_VERSION, APP_BUILD_NUMBER, APP_DESCRIPTION, APP_OFFICIAL_WEBSITE, APP_SERVICE_EMAIL, APP_SERVICE_PHONE, getCopyrightText } from '../../config/app.config';
-	
+	import {
+		APP_NAME,
+		APP_EN_NAME,
+		APP_VERSION,
+		APP_BUILD_NUMBER,
+		APP_DESCRIPTION,
+		APP_OFFICIAL_WEBSITE,
+		APP_SERVICE_EMAIL,
+		APP_SERVICE_PHONE,
+		getCopyrightText
+	} from '../../config/app.config';
+
 	/**
-	 * 关于页面
+	 * 关于我们页面
+	 *
+	 * @author 小华同学AI
 	 */
 	export default {
 		data() {
 			return {
 				appInfo: {
 					name: APP_NAME,
-					logo: '/static/logo.png',
+					enName: APP_EN_NAME,
 					version: APP_VERSION,
 					buildNumber: APP_BUILD_NUMBER,
 					description: APP_DESCRIPTION,
 					features: [
-						'快速创建合同',
-						'多人在线签署',
-						'安全合规认证',
-						'便捷合同管理',
-						'实时通知提醒'
+						{ icon: 'fa-file-signature', title: '极速起草发起', desc: '模板、文件、AI 一键生成' },
+						{ icon: 'fa-shield-halved', title: '权威 CA 存证', desc: '全流程可信时间戳与司法存证' },
+						{ icon: 'fa-stamp', title: '企业印章授权', desc: '分级审批与细粒度用章管控' },
+						{ icon: 'fa-users', title: '多端协同签署', desc: '小程序与 H5 随时随地完成签署' }
 					],
 					contact: {
 						website: APP_OFFICIAL_WEBSITE,
@@ -30,41 +41,31 @@
 			}
 		},
 		methods: {
-			// 返回上一页
-			goBack(): void {
-				uni.navigateBack();
-			},
-			
-			// 复制文本
 			copyText(text: string): void {
 				uni.setClipboardData({
 					data: text,
-					success: function() {
+					success: () => {
 						uni.showToast({
-							title: '复制成功',
+							title: '已复制到剪贴板',
 							icon: 'success'
 						});
 					}
 				});
 			},
-			
-			// 跳转到用户协议
+
 			goToUserAgreement(): void {
 				uni.navigateTo({
 					url: '/pages/agreement/user'
 				});
 			},
-			
-			// 跳转到隐私政策
+
 			goToPrivacyPolicy(): void {
 				uni.navigateTo({
 					url: '/pages/agreement/privacy'
 				});
 			},
-			
-			// 访问官网
+
 			visitWebsite(): void {
-				// H5/公众号环境打开官网；其它端复制地址兜底。
 				// #ifdef H5
 				window.location.href = this.appInfo.contact.website;
 				// #endif
@@ -77,262 +78,343 @@
 </script>
 
 <template>
-	<view class="container">
-		<!-- 关于我们内容 -->
-		<view class="content-section">
-			<view class="logo-section">
-				<image class="app-logo" :src="appInfo.logo" mode="aspectFit"></image>
-				<text class="app-name">{{appInfo.name}}</text>
-				<text class="app-version">{{appInfo.version}} ({{appInfo.buildNumber}})</text>
-			</view>
-			
-			<!-- 应用描述 -->
-			<view class="app-description">
-				<text class="description-text">{{appInfo.description}}</text>
-			</view>
-			
-			<!-- 功能特点 -->
-			<view class="feature-section">
-				<view class="section-title">
-					<text class="title-text">功能特点</text>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金品牌卡片 -->
+		<view class="brand-hero">
+			<view class="brand-head">
+				<view class="brand-mark">
+					<text class="brand-mark-char">{{ appInfo.name.substring(0, 1) }}</text>
 				</view>
-				<view class="feature-list">
-					<view v-for="(feature, index) in appInfo.features" :key="index" class="feature-item">
-						<text class="feature-icon">•</text>
-						<text class="feature-text">{{feature}}</text>
-					</view>
-				</view>
-			</view>
-			
-			<!-- 联系我们 -->
-			<view class="contact-section">
-				<view class="section-title">
-					<text class="title-text">联系我们</text>
-				</view>
-				<view class="contact-list">
-					<view class="contact-item" @click="visitWebsite">
-						<text class="contact-label">官方网站</text>
-						<view class="contact-value-container">
-							<text class="contact-value">{{appInfo.contact.website}}</text>
-							<text class="contact-action">访问</text>
+				<view class="brand-meta">
+					<view class="brand-name-row">
+						<text class="brand-name">{{ appInfo.name }}</text>
+						<view class="ver-pill">
+							<text class="ver-pill-text">{{ appInfo.version }}</text>
 						</view>
 					</view>
-					<view class="contact-item" @click="copyText(appInfo.contact.email)">
-						<text class="contact-label">电子邮箱</text>
-						<view class="contact-value-container">
-							<text class="contact-value">{{appInfo.contact.email}}</text>
-							<text class="contact-action">复制</text>
-						</view>
+					<text class="brand-en">{{ appInfo.enName }} · Build {{ appInfo.buildNumber }}</text>
+				</view>
+			</view>
+
+			<text class="brand-desc">{{ appInfo.description }}</text>
+		</view>
+
+		<!-- 核心能力（2x2 静态特性矩阵，与可点击菜单明确区分） -->
+		<text class="group-label">平台核心能力</text>
+		<view class="feature-grid">
+			<view
+				v-for="(feature, idx) in appInfo.features"
+				:key="idx"
+				class="feature-tile"
+			>
+				<text class="feature-index">0{{ idx + 1 }}</text>
+				<text class="feature-title">{{ feature.title }}</text>
+				<text class="feature-desc">{{ feature.desc }}</text>
+			</view>
+		</view>
+
+		<!-- 联系我们 -->
+		<text class="group-label">官方联系方式</text>
+		<view class="info-card">
+			<view class="info-row" @click="visitWebsite">
+				<text class="info-label">官方网站</text>
+				<view class="info-right">
+					<text class="info-val">{{ appInfo.contact.website }}</text>
+					<view class="action-chip">
+						<text class="action-chip-text">复制</text>
 					</view>
-					<view class="contact-item" @click="copyText(appInfo.contact.phone)">
-						<text class="contact-label">客服热线</text>
-						<view class="contact-value-container">
-							<text class="contact-value">{{appInfo.contact.phone}}</text>
-							<text class="contact-action">复制</text>
-						</view>
+				</view>
+			</view>
+			<view class="info-row" @click="copyText(appInfo.contact.email)">
+				<text class="info-label">服务邮箱</text>
+				<view class="info-right">
+					<text class="info-val">{{ appInfo.contact.email }}</text>
+					<view class="action-chip">
+						<text class="action-chip-text">复制</text>
 					</view>
 				</view>
 			</view>
-			
-			<!-- 用户协议和隐私政策 -->
-			<view class="agreement-section">
-				<view class="agreement-item" @click="goToUserAgreement">
-					<text class="agreement-text">用户协议</text>
-					<text class="icon icon-right"></text>
-				</view>
-				<view class="agreement-item" @click="goToPrivacyPolicy">
-					<text class="agreement-text">隐私政策</text>
-					<text class="icon icon-right"></text>
+			<view class="info-row info-row--last" @click="copyText(appInfo.contact.phone)">
+				<text class="info-label">客服热线</text>
+				<view class="info-right">
+					<text class="info-val">{{ appInfo.contact.phone }}</text>
+					<view class="action-chip">
+						<text class="action-chip-text">复制</text>
+					</view>
 				</view>
 			</view>
-			
-			<!-- 版权信息 -->
-			<view class="copyright">
-				<text class="copyright-text">{{appInfo.copyright}}</text>
+		</view>
+
+		<!-- 合规协议 -->
+		<text class="group-label">法律与合规</text>
+		<view class="info-card">
+			<view class="link-row" @click="goToUserAgreement">
+				<text class="link-title">用户服务协议</text>
+				<text class="fa fa-chevron-right link-arrow"></text>
 			</view>
+			<view class="link-row link-row--last" @click="goToPrivacyPolicy">
+				<text class="link-title">隐私保护政策</text>
+				<text class="fa fa-chevron-right link-arrow"></text>
+			</view>
+		</view>
+
+		<!-- 版权信息 -->
+		<view class="copyright">
+			<text class="copyright-text">{{ appInfo.copyright }}</text>
 		</view>
 	</view>
 </template>
 
 <style>
-	.container {
-		flex: 1;
-		background-color: #F7F9FC;
+	@import url("../../static/styles/fontawesome.css");
+
+	.fa {
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-style: normal;
 	}
-	
-	/* 关于我们内容 */
-	.content-section {
-		padding: 32rpx;
+
+	.page-root {
+		display: flex;
+		min-height: 100vh;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+		box-sizing: border-box;
+		flex-direction: column;
 	}
-	
-	.logo-section {
+
+	/* 顶部黑金品牌卡 */
+	.brand-hero {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 30rpx 26rpx 26rpx;
+		margin-bottom: 28rpx;
+	}
+
+	.brand-head {
+		display: flex;
+		flex-direction: row;
 		align-items: center;
-		margin-bottom: 40rpx;
+		margin-bottom: 22rpx;
 	}
-	
-	.app-logo {
-		width: 160rpx;
-		height: 160rpx;
-		border-radius: 32rpx;
-		margin-bottom: 24rpx;
+
+	.brand-mark {
+		display: flex;
+		width: 88rpx;
+		height: 88rpx;
+		border-radius: 22rpx;
+		background-color: rgba(216, 184, 120, 0.16);
+		align-items: center;
+		justify-content: center;
+		margin-right: 22rpx;
+		flex-shrink: 0;
 	}
-	
-	.app-name {
+
+	.brand-mark-char {
+		font-size: 42rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.brand-meta {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+	}
+
+	.brand-name-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 6rpx;
+	}
+
+	.brand-name {
 		font-size: 36rpx;
-		font-weight: bold;
-		color: #333333;
+		font-weight: 700;
+		color: #FFFFFF;
+		margin-right: 14rpx;
+	}
+
+	.ver-pill {
+		display: flex;
+		height: 36rpx;
+		padding: 0 14rpx;
+		border-radius: 18rpx;
+		background-color: rgba(216, 184, 120, 0.18);
+		align-items: center;
+		justify-content: center;
+	}
+
+	.ver-pill-text {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: #D8B878;
+	}
+
+	.brand-en {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.52);
+	}
+
+	.brand-desc {
+		font-size: 24rpx;
+		color: rgba(255, 255, 255, 0.72);
+		line-height: 38rpx;
+		padding-top: 20rpx;
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: rgba(255, 255, 255, 0.09);
+	}
+
+	.group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8E939E;
+		margin-left: 8rpx;
+		margin-bottom: 14rpx;
+	}
+
+	/* 2x2 静态核心能力矩阵 */
+	.feature-grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		margin-bottom: 10rpx;
+	}
+
+	.feature-tile {
+		display: flex;
+		width: 48.5%;
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 24rpx 22rpx;
+		margin-bottom: 18rpx;
+		box-sizing: border-box;
+		flex-direction: column;
+	}
+
+	.feature-index {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #C4A466;
+		letter-spacing: 1rpx;
 		margin-bottom: 12rpx;
 	}
-	
-	.app-version {
-		font-size: 28rpx;
-		color: #999999;
+
+	.feature-title {
+		font-size: 27rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 8rpx;
 	}
-	
-	/* 应用描述 */
-	.app-description {
+
+	.feature-desc {
+		font-size: 22rpx;
+		color: #8E939E;
+		line-height: 32rpx;
+	}
+
+	/* 联系方式与协议卡 */
+	.info-card {
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 32rpx;
-		margin-bottom: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 0 24rpx;
+		margin-bottom: 28rpx;
 	}
-	
-	.description-text {
-		font-size: 28rpx;
-		color: #666666;
-		line-height: 1.6;
+
+	.info-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 26rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
 	}
-	
-	/* 功能特点 */
-	.feature-section {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 32rpx;
-		margin-bottom: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+
+	.info-row--last {
+		border-bottom-width: 0;
 	}
-	
-	.section-title {
-		margin-bottom: 24rpx;
+
+	.info-label {
+		font-size: 26rpx;
+		color: #8E939E;
+		flex-shrink: 0;
 	}
-	
-	.section-title .title-text {
-		font-size: 30rpx;
-		font-weight: bold;
-		color: #333333;
-	}
-	
-	.feature-list {
+
+	.info-right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 		margin-left: 16rpx;
 	}
-	
-	.feature-item {
+
+	.info-val {
+		font-size: 25rpx;
+		font-weight: 600;
+		color: #141821;
+		margin-right: 14rpx;
+	}
+
+	.action-chip {
+		display: flex;
+		height: 44rpx;
+		padding: 0 18rpx;
+		border-radius: 22rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.action-chip-text {
+		font-size: 21rpx;
+		font-weight: 600;
+		color: #141821;
+	}
+
+	.link-row {
+		display: flex;
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 16rpx;
-	}
-	
-	.feature-icon {
-		font-size: 36rpx;
-		color: #00C28A;
-		margin-right: 16rpx;
-	}
-	
-	.feature-text {
-		font-size: 28rpx;
-		color: #666666;
-		line-height: 1.5;
-	}
-	
-	/* 联系我们 */
-	.contact-section {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 32rpx;
-		margin-bottom: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-	}
-	
-	.contact-list {
-		
-	}
-	
-	.contact-item {
-		flex-direction: row;
 		justify-content: space-between;
-		align-items: center;
-		padding: 24rpx 0;
-		border-bottom: 1rpx solid #F0F0F0;
+		padding: 28rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
 	}
-	
-	.contact-item:last-child {
-		border-bottom: none;
+
+	.link-row--last {
+		border-bottom-width: 0;
 	}
-	
-	.contact-label {
-		font-size: 28rpx;
-		color: #666666;
-		width: 160rpx;
+
+	.link-title {
+		font-size: 27rpx;
+		font-weight: 600;
+		color: #141821;
 	}
-	
-	.contact-value-container {
-		flex: 1;
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
+
+	.link-arrow {
+		font-size: 20rpx;
+		color: #C4C7CE;
 	}
-	
-	.contact-value {
-		font-size: 28rpx;
-		color: #333333;
-	}
-	
-	.contact-action {
-		font-size: 26rpx;
-		color: #4080FF;
-		margin-left: 24rpx;
-	}
-	
-	/* 用户协议和隐私政策 */
-	.agreement-section {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		margin-bottom: 32rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-		overflow: hidden;
-	}
-	
-	.agreement-item {
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-		padding: 28rpx 32rpx;
-		border-bottom: 1rpx solid #F0F0F0;
-	}
-	
-	.agreement-item:last-child {
-		border-bottom: none;
-	}
-	
-	.agreement-text {
-		font-size: 28rpx;
-		color: #333333;
-	}
-	
-	.icon-right {
-		font-size: 24rpx;
-		color: #CCCCCC;
-	}
-	
-	/* 版权信息 */
+
 	.copyright {
+		display: flex;
+		padding: 12rpx 0 8rpx;
 		align-items: center;
-		padding: 24rpx 0 40rpx;
 	}
-	
+
 	.copyright-text {
-		font-size: 26rpx;
-		color: #999999;
+		font-size: 22rpx;
+		color: #A0A4AE;
 	}
 </style>

@@ -19,7 +19,7 @@
     </view>
     
     <!-- 草稿列表 -->
-    <scroll-view v-else class="draft-list" scroll-y="true" @scrolltolower="loadMore">
+    <scroll-view v-else class="draft-list" scroll-y="true" @scrolltolower="loadMore" :show-scrollbar="false" :enhanced="true">
       <view 
         class="draft-item" 
         v-for="item in draftList" 
@@ -248,13 +248,13 @@ export default {
 <style>
 .draft-page {
   flex: 1;
-  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
+  background-color: #F7F2E6;
 }
 
 /* 自定义导航栏样式 */
 .custom-navbar {
   height: 100rpx;
-  background: linear-gradient(135deg, #FFFFFF 0%, #FAFBFC 100%);
+  background-color: #F7F2E6;
   flex-direction: row;
   align-items: center;
   padding: 0 32rpx;
@@ -291,7 +291,7 @@ export default {
 .icon {
   font-family: 'Font Awesome 6 Free';
   font-size: 36rpx;
-  color: #475569;
+  color: #5A5F6B;
   font-weight: 400;
 }
 
@@ -323,7 +323,7 @@ export default {
 
 .draft-item {
   margin-bottom: 28rpx;
-  background: linear-gradient(135deg, #FFFFFF 0%, #FEFFFE 100%);
+  background-color: #F7F2E6;
   border-radius: 20rpx;
   padding: 32rpx;
   flex-direction: row;
@@ -342,7 +342,7 @@ export default {
   left: 0;
   right: 0;
   height: 4rpx;
-  background: linear-gradient(90deg, #00C28A 0%, #00D09C 50%, #0099D6 100%);
+  background-color: #141821;
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -360,7 +360,7 @@ export default {
   width: 72rpx;
   height: 72rpx;
   margin-right: 24rpx;
-  background: linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%);
+  background-color: #F7F2E6;
   border-radius: 16rpx;
   justify-content: center;
   align-items: center;
@@ -387,7 +387,7 @@ export default {
 .draft-title {
   font-size: 34rpx;
   font-weight: 700;
-  color: #1E293B;
+  color: #141821;
   flex: 1;
   line-height: 1.5;
   letter-spacing: 0.25rpx;
@@ -396,7 +396,7 @@ export default {
 .draft-type {
   font-size: 24rpx;
   color: #0EA5E9;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.15) 0%, rgba(14, 165, 233, 0.08) 100%);
+  background-color: #141821;
   padding: 6rpx 18rpx;
   border-radius: 16rpx;
   margin-left: 12rpx;
@@ -417,15 +417,15 @@ export default {
 
 .progress-status {
   font-size: 26rpx;
-  color: #64748B;
+  color: #8A8E99;
   font-weight: 500;
 }
 
 .progress-text {
   font-size: 26rpx;
-  color: #00C28A;
+  color: #141821;
   font-weight: 700;
-  text-shadow: 0 1rpx 2rpx rgba(0, 194, 138, 0.2);
+  text-shadow: 0 1rpx 2rpx rgba(20, 24, 33, 0.2);
 }
 
 progress {
@@ -446,36 +446,36 @@ progress {
 
 .draft-time {
   font-size: 26rpx;
-  color: #64748B;
+  color: #8A8E99;
   font-weight: 500;
 }
 
 .draft-action {
   flex-direction: row;
   align-items: center;
-  background: linear-gradient(135deg, rgba(0, 194, 138, 0.15) 0%, rgba(0, 194, 138, 0.08) 100%);
+  background-color: #141821;
   padding: 10rpx 20rpx;
   border-radius: 24rpx;
-  border: 1rpx solid rgba(0, 194, 138, 0.3);
-  box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.15);
+  border: 1rpx solid rgba(20, 24, 33, 0.3);
+  box-shadow: 0 4rpx 12rpx rgba(20, 24, 33, 0.15);
   transition: all 0.3s ease;
 }
 
 .draft-action:active {
   transform: scale(0.95);
-  box-shadow: 0 2rpx 6rpx rgba(0, 194, 138, 0.1);
+  box-shadow: 0 2rpx 6rpx rgba(20, 24, 33, 0.1);
 }
 
 .action-text {
   font-size: 26rpx;
-  color: #00C28A;
+  color: #141821;
   margin-right: 8rpx;
   font-weight: 600;
 }
 
 .draft-action .icon {
   font-size: 26rpx;
-  color: #00C28A;
+  color: #141821;
   font-weight: 600;
 }
 
@@ -494,7 +494,7 @@ progress {
 
 .empty-text {
   font-size: 38rpx;
-  color: #1E293B;
+  color: #141821;
   font-weight: 700;
   margin-bottom: 18rpx;
   letter-spacing: 0.5rpx;
@@ -502,7 +502,7 @@ progress {
 
 .empty-desc {
   font-size: 30rpx;
-  color: #64748B;
+  color: #8A8E99;
   font-weight: 500;
   letter-spacing: 0.25rpx;
 }

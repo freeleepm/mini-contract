@@ -2,7 +2,7 @@
 	<view class="page-container">
 		<!-- 筛选区域 -->
 		<view class="filter-section">
-			<scroll-view scroll-x="true" class="filter-scroll">
+			<scroll-view scroll-x="true" :show-scrollbar="false" :enhanced="true" class="filter-scroll">
 				<view class="filter-tabs">
 					<view 
 						v-for="(tab, index) in filterTabs" 
@@ -21,6 +21,8 @@
 		<scroll-view 
 			class="logs-scroll" 
 			scroll-y="true"
+			:show-scrollbar="false"
+			:enhanced="true"
 			@scrolltolower="loadMore"
 		>
 			<view class="logs-list">
@@ -192,14 +194,13 @@
 	
 	.page-container {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 
-	/* 筛选区域 */
+	/* 筛选区域（暖瓷通透 + 曜石墨黑金胶囊） */
 	.filter-section {
-		background-color: #FFFFFF;
-		padding: 20rpx 0;
-		border-bottom: 1rpx solid #EBEEF5;
+		background-color: #F4F3EF;
+		padding: 16rpx 0 18rpx;
 	}
 
 	.filter-scroll {
@@ -208,28 +209,33 @@
 
 	.filter-tabs {
 		flex-direction: row;
-		padding: 0 20rpx;
+		padding: 0 28rpx;
 	}
 
 	.filter-tab {
-		padding: 12rpx 24rpx;
-		margin-right: 16rpx;
-		border-radius: 30rpx;
-		background-color: #F5F7FA;
+		padding: 12rpx 28rpx;
+		margin-right: 14rpx;
+		border-radius: 999rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
 	}
 
 	.filter-tab.active {
-		background-color: rgba(0, 194, 138, 0.1);
+		background-color: #141821;
+		border-color: #141821;
 	}
 
 	.filter-tab-text {
-		font-size: 26rpx;
-		color: #606266;
+		font-size: 24rpx;
+		color: #5A5F6B;
+		font-weight: 500;
 	}
 
 	.filter-tab-text.active {
-		color: #00C28A;
-		font-weight: 500;
+		color: #D8B878;
+		font-weight: 700;
 	}
 
 	/* 列表区域 */
@@ -238,7 +244,7 @@
 	}
 
 	.logs-list {
-		padding: 20rpx;
+		padding: 8rpx 28rpx 48rpx;
 	}
 
 	/* 加载中 */
@@ -248,8 +254,8 @@
 	}
 
 	.loading-text {
-		font-size: 28rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 	}
 
 	/* 空状态 */
@@ -259,25 +265,29 @@
 	}
 
 	.empty-icon {
-		font-family: FontAwesome;
-		font-size: 80rpx;
-		color: #C0C4CC;
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-size: 72rpx;
+		color: #C4C7CE;
 		margin-bottom: 20rpx;
 	}
 
 	.empty-text {
-		font-size: 28rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 	}
 
 	/* 日志项 */
 	.log-item {
 		flex-direction: row;
+		align-items: center;
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 24rpx;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 26rpx 24rpx;
 		margin-bottom: 16rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 	}
 
 	.log-left {
@@ -285,77 +295,77 @@
 	}
 
 	.log-icon {
-		width: 60rpx;
-		height: 60rpx;
-		border-radius: 30rpx;
+		width: 64rpx;
+		height: 64rpx;
+		border-radius: 18rpx;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.log-icon.income {
-		background-color: rgba(0, 194, 138, 0.1);
+		background-color: #EEF6F4;
 	}
 
 	.log-icon.expense {
-		background-color: rgba(245, 108, 108, 0.1);
+		background-color: #F4F3EF;
 	}
 
-	.log-icon .fa {
-		font-family: FontAwesome;
-		font-size: 24rpx;
+	.log-icon.income .icon {
+		color: #2E7D6B;
+		font-size: 22rpx;
 	}
 
-	.log-icon.income .fa {
-		color: #00C28A;
-	}
-
-	.log-icon.expense .fa {
-		color: #F56C6C;
+	.log-icon.expense .icon {
+		color: #141821;
+		font-size: 22rpx;
 	}
 
 	.log-center {
 		flex: 1;
+		min-width: 0;
+		margin-right: 16rpx;
 	}
 
 	.log-type {
 		font-size: 28rpx;
-		color: #303133;
-		font-weight: 500;
-		margin-bottom: 8rpx;
+		color: #141821;
+		font-weight: 700;
+		margin-bottom: 6rpx;
 	}
 
 	.log-time {
-		font-size: 24rpx;
-		color: #909399;
+		font-size: 22rpx;
+		color: #8A8E99;
 		margin-bottom: 4rpx;
 	}
 
 	.log-remark {
-		font-size: 24rpx;
-		color: #909399;
+		font-size: 22rpx;
+		color: #8A8E99;
 	}
 
 	.log-right {
 		align-items: flex-end;
+		flex-shrink: 0;
 	}
 
 	.log-amount {
 		font-size: 32rpx;
-		font-weight: 600;
-		margin-bottom: 8rpx;
+		font-weight: 700;
+		margin-bottom: 6rpx;
 	}
 
 	.log-amount.income {
-		color: #00C28A;
+		color: #2E7D6B;
 	}
 
 	.log-amount.expense {
-		color: #F56C6C;
+		color: #141821;
 	}
 
 	.log-balance {
-		font-size: 22rpx;
-		color: #909399;
+		font-size: 21rpx;
+		color: #8A8E99;
 	}
 
 	/* 加载更多 */

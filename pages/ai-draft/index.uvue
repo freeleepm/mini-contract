@@ -1,131 +1,126 @@
 <template>
-  <view class="page-container">
-    <!-- 顶部区域 -->
-    <view class="header-section">
-      <view class="header-bg-decor"></view>
-      <view class="header-content">
-        <view class="header-text-group">
-          <text class="header-title">AI 智能起草</text>
-          <text class="header-subtitle">对话式合同生成，专业高效</text>
+  <view class="page-root">
+    <!-- 顶部曜石墨黑金「AI 智能起草」中枢卡 -->
+    <view class="hero-card">
+      <view class="hero-top">
+        <view class="hero-title-wrap">
+          <text class="hero-eyebrow">AI CONTRACT DRAFTER</text>
+          <text class="hero-title">神笔起草</text>
+          <text class="hero-subtitle">对话式合同生成，法务级条款一键成稿</text>
         </view>
-        <view class="header-stats" v-if="templateList.length > 0">
-          <view class="stat-item">
-            <text class="stat-num">{{ templateList.length }}</text>
-            <text class="stat-label">合同模板</text>
-          </view>
-          <view class="stat-divider"></view>
-          <view class="stat-item">
-            <text class="stat-num">{{ conversationList.length }}</text>
-            <text class="stat-label">近期对话</text>
-          </view>
+        <view class="hero-ico-box">
+          <text class="fa fa-feather-pointed hero-ico"></text>
+        </view>
+      </view>
+
+      <view class="hero-stats" v-if="templateList.length > 0 || conversationList.length > 0">
+        <view class="stat-item">
+          <text class="stat-num">{{ templateList.length }}</text>
+          <text class="stat-label">推荐话术</text>
+        </view>
+        <view class="stat-divider"></view>
+        <view class="stat-item">
+          <text class="stat-num stat-num--sub">{{ conversationList.length }}</text>
+          <text class="stat-label">近期对话</text>
         </view>
       </view>
     </view>
 
-    <!-- 内容滚动区域 -->
-    <scroll-view class="content-scroll" scroll-y="true">
-      <view class="content-wrapper">
-
-        <!-- AI 生成服务显著说明，用于小程序用户告知与审核 -->
-        <view class="ai-disclosure-card">
-          <view class="ai-disclosure-badge">
-            <text class="ai-disclosure-badge-text">AI生成</text>
-          </view>
-          <view class="ai-disclosure-content">
-            <text class="ai-disclosure-title">人工智能生成服务</text>
-            <text class="ai-disclosure-text">本功能使用人工智能生成合同内容，生成结果仅供参考，不构成法律意见，请您核对确认后使用。</text>
-          </view>
+    <!-- AI 生成服务显著说明（用于小程序用户告知与合规审核） -->
+    <view class="ai-disclosure-card">
+      <view class="ai-disclosure-top">
+        <view class="ai-disclosure-badge">
+          <text class="ai-disclosure-badge-text">AI生成</text>
         </view>
-
-        <!-- 推荐话术 -->
-        <view class="section">
-          <view class="section-header">
-            <view class="section-title-group">
-              <text class="section-title">推荐话术</text>
-              <text class="section-subtitle">选择一个话术快速开始</text>
-            </view>
-          </view>
-
-          <view class="template-grid">
-            <view
-              v-for="(template, index) in templateList"
-              :key="template.id"
-              class="template-card"
-              @click="handleTemplateClick(template)"
-            >
-              <view class="template-card-top">
-                <view class="template-icon" :class="getIconColorClass(index)">
-                  <text class="icon" :class="getIconName(index)"></text>
-                </view>
-                <view class="template-badge" v-if="template.useCount > 0">
-                  <text class="badge-text">{{ template.useCount }}次</text>
-                </view>
-              </view>
-              <text class="template-title">{{ template.title }}</text>
-              <text class="template-desc">{{ template.description }}</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 最近对话 -->
-        <view class="section">
-          <view class="section-header">
-            <view class="section-title-group">
-              <text class="section-title">最近对话</text>
-            </view>
-            <view class="section-action" @click="handleViewAllHistory">
-              <text class="action-text">查看全部</text>
-              <text class="icon icon-chevron-right"></text>
-            </view>
-          </view>
-
-          <view class="conversation-list" v-if="conversationList.length > 0">
-            <view
-              v-for="conversation in conversationList"
-              :key="conversation.id"
-              class="conversation-card"
-              @click="handleConversationClick(conversation)"
-            >
-              <view class="conv-left">
-                <view class="conv-indicator" :class="getConvStatusClass(conversation.status)"></view>
-                <view class="conv-info">
-                  <text class="conv-title">{{ conversation.title }}</text>
-                  <view class="conv-meta">
-                    <text class="conv-status" :class="getConvStatusClass(conversation.status)">{{ getStatusText(conversation.status) }}</text>
-                    <text class="conv-dot">·</text>
-                    <text class="conv-messages">{{ conversation.totalMessages }}条消息</text>
-                  </view>
-                </view>
-              </view>
-              <view class="conv-right">
-                <text class="conv-time">{{ formatTime(conversation.lastMessageTime) }}</text>
-                <text class="icon icon-chevron-right conv-arrow"></text>
-              </view>
-            </view>
-          </view>
-
-          <!-- 空状态 -->
-          <view class="empty-state" v-else>
-            <view class="empty-icon-wrapper">
-              <text class="icon icon-chat-empty"></text>
-            </view>
-            <text class="empty-text">{{ loadError ? '加载失败' : '暂无对话记录' }}</text>
-            <text class="empty-hint">{{ loadError ? '请检查网络连接' : '选择话术或点击下方按钮开始' }}</text>
-            <view v-if="loadError" class="retry-btn" @click="loadData">
-              <text class="icon icon-refresh"></text>
-              <text class="retry-text">重试</text>
-            </view>
-          </view>
-        </view>
-
-        <view class="safe-bottom"></view>
+        <text class="ai-disclosure-title">人工智能生成服务说明</text>
       </view>
-    </scroll-view>
+      <text class="ai-disclosure-text">本功能使用人工智能生成合同内容，生成结果仅供参考，不构成法律意见，请您核对确认后使用。</text>
+    </view>
 
-    <!-- 底部按钮 -->
+    <!-- 推荐话术 -->
+    <view class="section">
+      <view class="section-head">
+        <text class="section-title">推荐起草话术</text>
+        <text class="section-sub">点击任一场景快速对话成稿</text>
+      </view>
+
+      <view class="template-grid">
+        <view
+          v-for="(template, index) in templateList"
+          :key="template.id"
+          class="template-card v2-pressable"
+          @click="handleTemplateClick(template)"
+        >
+          <view class="template-card-top">
+            <view class="template-ico-box">
+              <text class="fa template-ico" :class="getFaIcon(index)"></text>
+            </view>
+            <view class="template-badge" v-if="template.useCount > 0">
+              <text class="badge-text">{{ template.useCount }}次</text>
+            </view>
+          </view>
+          <text class="template-title">{{ template.title }}</text>
+          <text class="template-desc">{{ template.description }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 最近对话 -->
+    <view class="section">
+      <view class="section-head">
+        <text class="section-title">最近对话</text>
+        <view class="section-action v2-pressable" @click="handleViewAllHistory">
+          <text class="action-text">查看全部</text>
+          <text class="fa fa-chevron-right action-arrow"></text>
+        </view>
+      </view>
+
+      <view class="conversation-card-wrap" v-if="conversationList.length > 0">
+        <view
+          v-for="(conversation, idx) in conversationList"
+          :key="conversation.id"
+          class="conversation-row"
+          :class="{ 'conversation-row--last': idx === conversationList.length - 1 }"
+          @click="handleConversationClick(conversation)"
+        >
+          <view class="conv-left">
+            <text class="conv-title">{{ conversation.title }}</text>
+            <view class="conv-meta">
+              <view class="conv-status-pill" :class="getConvStatusClass(conversation.status)">
+                <text class="conv-status-text" :class="getConvStatusTextClass(conversation.status)">
+                  {{ getStatusText(conversation.status) }}
+                </text>
+              </view>
+              <text class="conv-messages">{{ conversation.totalMessages }} 条消息</text>
+            </view>
+          </view>
+          <view class="conv-right">
+            <text class="conv-time">{{ formatTime(conversation.lastMessageTime) }}</text>
+            <text class="fa fa-chevron-right conv-arrow"></text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 空状态 -->
+      <view class="empty-card" v-else>
+        <view class="empty-ico-box">
+          <text class="fa fa-comments empty-ico"></text>
+        </view>
+        <text class="empty-title">{{ loadError ? '加载失败' : '暂无起草对话' }}</text>
+        <text class="empty-desc">{{ loadError ? '请检查网络连接后重试' : '选择上方话术或点击底部按钮开始起草' }}</text>
+        <view v-if="loadError" class="retry-btn v2-pressable" @click="loadData">
+          <text class="fa fa-arrows-rotate retry-ico"></text>
+          <text class="retry-text">重新加载</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="footer-spacer"></view>
+
+    <!-- 底部固定按钮 -->
     <view class="fixed-footer">
-      <view class="action-button" @click="handleStartNewChat">
-        <text class="icon icon-plus btn-icon"></text>
+      <view class="action-button v2-pressable" @click="handleStartNewChat">
+        <text class="fa fa-plus btn-ico"></text>
         <text class="btn-text">开始新对话</text>
       </view>
     </view>
@@ -133,9 +128,8 @@
 </template>
 
 <script>
-import { getTemplateList, getConversationPage, createConversation, incrementTemplateUse } from '../../api/ai-draft/index.uts'
+import { getTemplateList, getConversationPage, createConversation, incrementTemplateUse } from '../../api/ai-draft/index.uts';
 
-// 模板项接口定义
 interface TemplateItem {
   id: number;
   title: string;
@@ -145,7 +139,6 @@ interface TemplateItem {
   prompt?: string;
 }
 
-// 对话项接口定义
 interface ConversationItem {
   id: number;
   title: string;
@@ -161,127 +154,129 @@ export default {
       conversationList: [] as ConversationItem[],
       loading: false,
       loadError: false,
-      iconColors: ['blue', 'green', 'orange', 'purple', 'cyan', 'red'] as string[],
-      iconNames: ['icon-file-contract', 'icon-cart', 'icon-handshake', 'icon-shield', 'icon-briefcase', 'icon-file-text'] as string[]
-    }
+      faIcons: ['fa-file-signature', 'fa-briefcase', 'fa-handshake', 'fa-shield-halved', 'fa-building', 'fa-file-lines'] as string[]
+    };
   },
   onLoad() {
-    this.loadData()
+    this.loadData();
   },
   onShow() {
     if (!this.loading) {
-      this.loadData()
+      this.loadData();
     }
   },
   methods: {
-    getIconColorClass(index: number): string {
-      return this.iconColors[index % this.iconColors.length]
-    },
-    getIconName(index: number): string {
-      return this.iconNames[index % this.iconNames.length]
+    getFaIcon(index: number): string {
+      return this.faIcons[index % this.faIcons.length];
     },
     getConvStatusClass(status: number): string {
-      if (status === 0) return 'status-active'
-      if (status === 1) return 'status-done'
-      if (status === 2) return 'status-signed'
-      return ''
+      if (status === 0) return 'pill-active';
+      if (status === 1) return 'pill-done';
+      if (status === 2) return 'pill-signed';
+      return 'pill-default';
+    },
+    getConvStatusTextClass(status: number): string {
+      if (status === 0) return 'text-active';
+      if (status === 1) return 'text-done';
+      if (status === 2) return 'text-signed';
+      return 'text-default';
     },
     async loadData() {
-      this.loading = true
-      this.loadError = false
-      
+      this.loading = true;
+      this.loadError = false;
+
       try {
-        const templatesRes = await getTemplateList()
+        const templatesRes = await getTemplateList();
         if (templatesRes.code === 0 || templatesRes.code === 200) {
-          this.templateList = (templatesRes.data || []) as TemplateItem[]
+          this.templateList = (templatesRes.data || []) as TemplateItem[];
         } else {
-          this.templateList = []
+          this.templateList = [];
         }
 
         const conversationsRes = await getConversationPage({
           pageNo: 1,
           pageSize: 3
-        })
+        });
         if (conversationsRes.code === 0 || conversationsRes.code === 200) {
-          const data = (conversationsRes.data as { total?: number; list?: ConversationItem[] }) || { total: 0, list: [] }
-          this.conversationList = (data.list || []) as ConversationItem[]
+          const data = (conversationsRes.data as { total?: number; list?: ConversationItem[] }) || { total: 0, list: [] };
+          this.conversationList = (data.list || []) as ConversationItem[];
         } else {
-          this.conversationList = []
+          this.conversationList = [];
         }
       } catch (error: any) {
-        console.error('加载数据失败:', error)
-        this.loadError = true
+        console.error('加载数据失败:', error);
+        this.loadError = true;
         uni.showToast({
           title: '加载失败，请检查网络',
           icon: 'none',
           duration: 2000
-        })
+        });
       } finally {
-        this.loading = false
+        this.loading = false;
       }
     },
-    
+
     async handleTemplateClick(template: TemplateItem) {
-      uni.showLoading({ title: '创建对话中...', mask: true })
-      
+      uni.showLoading({ title: '创建对话中...', mask: true });
+
       try {
-        await incrementTemplateUse(template.id)
+        await incrementTemplateUse(template.id);
         const res = await createConversation({
           title: template.title,
           contractType: template.contractType
-        })
-        
-        uni.hideLoading()
-        
+        });
+
+        uni.hideLoading();
+
         if (res.code === 0 || res.code === 200) {
           uni.navigateTo({
             url: `/pages/ai-draft/chat?conversationId=${res.data}&prompt=${encodeURIComponent(template.prompt || template.description)}`,
             fail: () => {
-              uni.showToast({ title: '页面跳转失败', icon: 'none' })
+              uni.showToast({ title: '页面跳转失败', icon: 'none' });
             }
-          })
+          });
         } else {
-          uni.showToast({ title: res.msg || '创建对话失败', icon: 'none', duration: 2000 })
+          uni.showToast({ title: res.msg || '创建对话失败', icon: 'none', duration: 2000 });
         }
       } catch (error: any) {
-        uni.hideLoading()
-        uni.showToast({ title: '网络异常，请重试', icon: 'none', duration: 2000 })
+        uni.hideLoading();
+        uni.showToast({ title: '网络异常，请重试', icon: 'none', duration: 2000 });
       }
     },
-    
+
     handleConversationClick(conversation: ConversationItem) {
       uni.navigateTo({
         url: `/pages/ai-draft/chat?conversationId=${conversation.id}`
-      })
+      });
     },
-    
+
     async handleStartNewChat() {
-      uni.showLoading({ title: '创建中...', mask: true })
-      
+      uni.showLoading({ title: '创建中...', mask: true });
+
       try {
-        const res = await createConversation({ title: '新对话' })
-        uni.hideLoading()
-        
+        const res = await createConversation({ title: '新对话' });
+        uni.hideLoading();
+
         if (res.code === 0 || res.code === 200) {
           uni.navigateTo({
             url: `/pages/ai-draft/chat?conversationId=${res.data}`,
             fail: () => {
-              uni.showToast({ title: '页面跳转失败', icon: 'none' })
+              uni.showToast({ title: '页面跳转失败', icon: 'none' });
             }
-          })
+          });
         } else {
-          uni.showToast({ title: res.msg || '创建失败', icon: 'none', duration: 2000 })
+          uni.showToast({ title: res.msg || '创建失败', icon: 'none', duration: 2000 });
         }
       } catch (error) {
-        uni.hideLoading()
-        uni.showToast({ title: '网络异常，请重试', icon: 'none', duration: 2000 })
+        uni.hideLoading();
+        uni.showToast({ title: '网络异常，请重试', icon: 'none', duration: 2000 });
       }
     },
-    
+
     handleViewAllHistory() {
-      uni.navigateTo({ url: '/pages/ai-draft/history' })
+      uni.navigateTo({ url: '/pages/ai-draft/history' });
     },
-    
+
     getStatusText(status: number) {
       const statusMap: Record<number, string> = {
         0: '进行中',
@@ -290,467 +285,500 @@ export default {
       };
       return statusMap[status] || '未知';
     },
-    
+
     formatTime(time: string): string {
-      if (!time) return ''
-      const date = new Date(time)
-      const now = new Date()
-      const diff = now.getTime() - date.getTime()
-      
-      if (diff < 60000) return '刚刚'
-      if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
-      if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
-      return date.toLocaleDateString()
+      if (!time) return '';
+      const date = new Date(time);
+      if (isNaN(date.getTime())) return '';
+      const now = new Date();
+      const diff = now.getTime() - date.getTime();
+      if (diff < 60000) return '刚刚';
+      if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+      if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+      return `${date.getMonth() + 1}-${date.getDate()}`;
     }
   }
-}
+};
 </script>
 
 <style>
 @import url("../../static/styles/fontawesome.css");
 
-.icon {
-    font-family: 'Font Awesome 6 Free';
-    font-weight: 900;
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
 }
 
-/* 图标映射 */
-.icon-file-contract::before { content: "\f56c"; }
-.icon-cart::before { content: "\f07a"; }
-.icon-handshake::before { content: "\f2b5"; }
-.icon-shield::before { content: "\f3ed"; }
-.icon-briefcase::before { content: "\f0b1"; }
-.icon-file-text::before { content: "\f15c"; }
-.icon-chevron-right::before { content: "\f054"; }
-.icon-plus::before { content: "\f067"; }
-.icon-chat-empty::before { content: "\f075"; }
-.icon-refresh::before { content: "\f021"; }
-
-/* 页面容器 */
-.page-container {
-    flex: 1;
-    background-color: #F5F7FA;
+.page-root {
+  display: flex;
+  min-height: 100vh;
+  background-color: #F4F3EF;
+  padding: 20rpx 28rpx 0;
+  box-sizing: border-box;
+  flex-direction: column;
 }
 
-/* 顶部区域 */
-.header-section {
-    padding: 48rpx 32rpx 40rpx;
-    background-color: #0D7CFF;
-    position: relative;
-    overflow: hidden;
+/* 顶部曜石墨黑金中枢卡 */
+.hero-card {
+  background-color: #141821;
+  border-radius: 30rpx;
+  padding: 28rpx 26rpx 24rpx;
+  margin-bottom: 20rpx;
 }
 
-.header-bg-decor {
-    position: absolute;
-    top: -60rpx;
-    right: -40rpx;
-    width: 240rpx;
-    height: 240rpx;
-    border-radius: 120rpx;
-    background-color: rgba(255, 255, 255, 0.08);
+.hero-top {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
 }
 
-.header-content {
-    position: relative;
+.hero-title-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
-.header-text-group {
-    margin-bottom: 32rpx;
+.hero-eyebrow {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: #D8B878;
+  letter-spacing: 2rpx;
+  margin-bottom: 6rpx;
 }
 
-.header-title {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: #FFFFFF;
-    margin-bottom: 8rpx;
-    letter-spacing: 2rpx;
+.hero-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 48rpx;
+  margin-bottom: 8rpx;
 }
 
-.header-subtitle {
-    font-size: 26rpx;
-    color: rgba(255, 255, 255, 0.85);
+.hero-subtitle {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.65);
 }
 
-.header-stats {
-    flex-direction: row;
-    align-items: center;
-    background-color: rgba(255, 255, 255, 0.15);
-    border-radius: 12rpx;
-    padding: 20rpx 32rpx;
+.hero-ico-box {
+  display: flex;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  background-color: rgba(216, 184, 120, 0.16);
+  align-items: center;
+  justify-content: center;
+  margin-left: 16rpx;
+  flex-shrink: 0;
+}
+
+.hero-ico {
+  font-size: 28rpx;
+  color: #D8B878;
+}
+
+.hero-stats {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: rgba(255, 255, 255, 0.09);
 }
 
 .stat-item {
-    flex: 1;
-    align-items: center;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
 }
 
 .stat-num {
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #FFFFFF;
-    margin-bottom: 4rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #D8B878;
+  margin-right: 8rpx;
+}
+
+.stat-num--sub {
+  color: #FFFFFF;
 }
 
 .stat-label {
-    font-size: 22rpx;
-    color: rgba(255, 255, 255, 0.8);
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.56);
 }
 
 .stat-divider {
-    width: 1rpx;
-    height: 48rpx;
-    background-color: rgba(255, 255, 255, 0.25);
-    margin: 0 24rpx;
+  width: 1rpx;
+  height: 26rpx;
+  background-color: rgba(255, 255, 255, 0.14);
+  margin: 0 28rpx;
 }
 
-/* 内容区域 */
-.content-scroll {
-    flex: 1;
-}
-
-.content-wrapper {
-    padding: 32rpx;
-}
-
-/* 人工智能生成内容告知 */
+/* AI 生成合规声明卡 */
 .ai-disclosure-card {
-    flex-direction: row;
-    align-items: flex-start;
-    padding: 24rpx;
-    margin-bottom: 36rpx;
-    background-color: #EDF6FF;
-    border-width: 2rpx;
-    border-color: #A8CCFF;
-    border-radius: 16rpx;
+  background-color: #FAF6EC;
+  border-radius: 22rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #EAE0C8;
+  padding: 20rpx 22rpx;
+  margin-bottom: 26rpx;
+}
+
+.ai-disclosure-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 8rpx;
 }
 
 .ai-disclosure-badge {
-    flex-shrink: 0;
-    padding: 6rpx 12rpx;
-    margin-right: 18rpx;
-    background-color: #0D7CFF;
-    border-radius: 8rpx;
+  display: flex;
+  height: 36rpx;
+  padding: 0 12rpx;
+  border-radius: 10rpx;
+  background-color: #141821;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
 }
 
 .ai-disclosure-badge-text {
-    color: #FFFFFF;
-    font-size: 22rpx;
-    font-weight: 600;
-    line-height: 30rpx;
-}
-
-.ai-disclosure-content {
-    flex: 1;
-    min-width: 0;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #D8B878;
 }
 
 .ai-disclosure-title {
-    color: #174A7E;
-    font-size: 28rpx;
-    font-weight: 700;
-    line-height: 38rpx;
-    margin-bottom: 8rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #141821;
 }
 
 .ai-disclosure-text {
-    color: #46698D;
-    font-size: 24rpx;
-    line-height: 38rpx;
+  font-size: 22rpx;
+  color: #6B6558;
+  line-height: 34rpx;
 }
 
-.safe-bottom {
-    height: 160rpx;
-}
-
-/* 区块 */
 .section {
-    margin-bottom: 40rpx;
+  margin-bottom: 26rpx;
 }
 
-.section-header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 24rpx;
-}
-
-.section-title-group {
-    flex: 1;
+.section-head {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 6rpx;
+  margin-bottom: 16rpx;
 }
 
 .section-title {
-    font-size: 32rpx;
-    font-weight: 700;
-    color: #1A1A1A;
-    margin-bottom: 4rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #141821;
 }
 
-.section-subtitle {
-    font-size: 24rpx;
-    color: #999999;
+.section-sub {
+  font-size: 22rpx;
+  color: #8E939E;
 }
 
 .section-action {
-    flex-direction: row;
-    align-items: center;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
 }
 
 .action-text {
-    font-size: 26rpx;
-    color: #0D7CFF;
-    margin-right: 4rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #9A7836;
+  margin-right: 6rpx;
 }
 
-.section-action .icon {
-    font-size: 20rpx;
-    color: #0D7CFF;
+.action-arrow {
+  font-size: 18rpx;
+  color: #9A7836;
 }
 
-/* 推荐话术 - 两列网格 */
+/* 2x2 推荐话术卡 */
 .template-grid {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 
 .template-card {
-    width: 48.5%;
-    background-color: #FFFFFF;
-    border-radius: 16rpx;
-    padding: 28rpx;
-    margin-bottom: 20rpx;
-    box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+  display: flex;
+  width: 48.5%;
+  background-color: #FFFFFF;
+  border-radius: 24rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 24rpx 22rpx;
+  margin-bottom: 18rpx;
+  box-sizing: border-box;
+  flex-direction: column;
 }
 
 .template-card-top {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
 }
 
-.template-icon {
-    width: 72rpx;
-    height: 72rpx;
-    border-radius: 18rpx;
-    align-items: center;
-    justify-content: center;
+.template-ico-box {
+  display: flex;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+  background-color: #F6EFE0;
+  align-items: center;
+  justify-content: center;
 }
 
-.template-icon .icon {
-    font-size: 30rpx;
+.template-ico {
+  font-size: 26rpx;
+  color: #9A7836;
 }
-
-/* 图标颜色变体 */
-.template-icon.blue { background-color: #EBF5FF; }
-.template-icon.blue .icon { color: #0D7CFF; }
-.template-icon.green { background-color: #E8F8F2; }
-.template-icon.green .icon { color: #00B578; }
-.template-icon.orange { background-color: #FFF5EB; }
-.template-icon.orange .icon { color: #FF8C00; }
-.template-icon.purple { background-color: #F3EEFF; }
-.template-icon.purple .icon { color: #7C3AED; }
-.template-icon.cyan { background-color: #E6FFFE; }
-.template-icon.cyan .icon { color: #06B6D4; }
-.template-icon.red { background-color: #FFF0F0; }
-.template-icon.red .icon { color: #EF4444; }
 
 .template-badge {
-    background-color: #F5F7FA;
-    border-radius: 20rpx;
-    padding: 4rpx 14rpx;
+  display: flex;
+  height: 36rpx;
+  padding: 0 12rpx;
+  border-radius: 18rpx;
+  background-color: #F4F3EF;
+  align-items: center;
+  justify-content: center;
 }
 
 .badge-text {
-    font-size: 20rpx;
-    color: #999999;
+  font-size: 20rpx;
+  color: #8E939E;
 }
 
 .template-title {
-    font-size: 28rpx;
-    font-weight: 600;
-    color: #1A1A1A;
-    margin-bottom: 8rpx;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  line-height: 38rpx;
+  margin-bottom: 6rpx;
 }
 
 .template-desc {
-    font-size: 22rpx;
-    color: #999999;
-    lines: 2;
-    text-overflow: ellipsis;
+  font-size: 22rpx;
+  color: #8E939E;
+  line-height: 32rpx;
 }
 
-/* 对话列表 */
-.conversation-list {
-    background-color: #FFFFFF;
-    border-radius: 16rpx;
-    overflow: hidden;
-    box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+/* 最近对话卡 */
+.conversation-card-wrap {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 0 24rpx;
 }
 
-.conversation-card {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 28rpx 28rpx;
-    border-bottom: 1rpx solid #F5F7FA;
+.conversation-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 0;
+  border-bottom-width: 1rpx;
+  border-bottom-style: solid;
+  border-bottom-color: #F2F1EC;
 }
 
-.conversation-card:last-child {
-    border-bottom: none;
+.conversation-row--last {
+  border-bottom-width: 0;
 }
 
 .conv-left {
-    flex-direction: row;
-    align-items: center;
-    flex: 1;
-}
-
-.conv-indicator {
-    width: 8rpx;
-    height: 8rpx;
-    border-radius: 4rpx;
-    margin-right: 16rpx;
-    flex-shrink: 0;
-}
-
-.conv-indicator.status-active { background-color: #0D7CFF; }
-.conv-indicator.status-done { background-color: #00B578; }
-.conv-indicator.status-signed { background-color: #999999; }
-
-.conv-info {
-    flex: 1;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  margin-right: 16rpx;
 }
 
 .conv-title {
-    font-size: 28rpx;
-    font-weight: 600;
-    color: #1A1A1A;
-    margin-bottom: 8rpx;
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 10rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .conv-meta {
-    flex-direction: row;
-    align-items: center;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
 }
 
-.conv-status {
-    font-size: 22rpx;
+.conv-status-pill {
+  display: flex;
+  height: 34rpx;
+  padding: 0 12rpx;
+  border-radius: 17rpx;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12rpx;
 }
 
-.conv-status.status-active { color: #0D7CFF; }
-.conv-status.status-done { color: #00B578; }
-.conv-status.status-signed { color: #999999; }
+.pill-active { background-color: #FBF4EB; }
+.pill-done { background-color: #EAF5F1; }
+.pill-signed { background-color: #F6EFE0; }
+.pill-default { background-color: #F0EFEA; }
 
-.conv-dot {
-    font-size: 22rpx;
-    color: #DCDFE6;
-    margin: 0 8rpx;
+.conv-status-text {
+  font-size: 19rpx;
+  font-weight: 600;
 }
+
+.text-active { color: #B8742A; }
+.text-done { color: #2E7D6B; }
+.text-signed { color: #9A7836; }
+.text-default { color: #8E939E; }
 
 .conv-messages {
-    font-size: 22rpx;
-    color: #999999;
+  font-size: 22rpx;
+  color: #8E939E;
 }
 
 .conv-right {
-    align-items: flex-end;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .conv-time {
-    font-size: 22rpx;
-    color: #CCCCCC;
-    margin-bottom: 8rpx;
+  font-size: 22rpx;
+  color: #9EA2AC;
+  margin-right: 10rpx;
 }
 
 .conv-arrow {
-    font-size: 20rpx;
-    color: #DCDFE6;
+  font-size: 20rpx;
+  color: #C4C7CE;
 }
 
 /* 空状态 */
-.empty-state {
-    align-items: center;
-    padding: 60rpx 0;
+.empty-card {
+  display: flex;
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border-width: 1rpx;
+  border-style: solid;
+  border-color: #ECEAE3;
+  padding: 68rpx 40rpx;
+  align-items: center;
 }
 
-.empty-icon-wrapper {
-    width: 120rpx;
-    height: 120rpx;
-    border-radius: 60rpx;
-    background-color: #F5F7FA;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 24rpx;
+.empty-ico-box {
+  display: flex;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 48rpx;
+  background-color: #F4F3EF;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18rpx;
 }
 
-.empty-icon-wrapper .icon {
-    font-size: 48rpx;
-    color: #DCDFE6;
+.empty-ico {
+  font-size: 38rpx;
+  color: #9A7836;
 }
 
-.empty-text {
-    font-size: 28rpx;
-    color: #666666;
-    margin-bottom: 8rpx;
+.empty-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 8rpx;
 }
 
-.empty-hint {
-    font-size: 24rpx;
-    color: #CCCCCC;
-    margin-bottom: 24rpx;
+.empty-desc {
+  font-size: 23rpx;
+  color: #8E939E;
+  text-align: center;
 }
 
 .retry-btn {
-    flex-direction: row;
-    align-items: center;
-    padding: 16rpx 32rpx;
-    background-color: #0D7CFF;
-    border-radius: 32rpx;
+  display: flex;
+  margin-top: 24rpx;
+  height: 64rpx;
+  padding: 0 28rpx;
+  border-radius: 32rpx;
+  background-color: #141821;
+  flex-direction: row;
+  align-items: center;
 }
 
-.retry-btn .icon {
-    font-size: 24rpx;
-    color: #FFFFFF;
-    margin-right: 8rpx;
+.retry-ico {
+  font-size: 22rpx;
+  color: #D8B878;
+  margin-right: 8rpx;
 }
 
 .retry-text {
-    font-size: 26rpx;
-    color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #D8B878;
 }
 
-/* 底部按钮 */
+.footer-spacer {
+  height: calc(156rpx + env(safe-area-inset-bottom));
+}
+
+/* 底部固定主操作栏 */
 .fixed-footer {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background-color: #FFFFFF;
-    padding: 16rpx 32rpx;
-    padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
-    box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.05);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-top-width: 1rpx;
+  border-top-style: solid;
+  border-top-color: #E7E4DC;
+  padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+  z-index: 90;
 }
 
 .action-button {
-    height: 92rpx;
-    border-radius: 16rpx;
-    background-color: #00B578;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 8rpx 24rpx rgba(0, 181, 120, 0.2);
+  display: flex;
+  height: 90rpx;
+  border-radius: 45rpx;
+  background-color: #141821;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
 }
 
-.btn-icon {
-    font-size: 26rpx;
-    color: #FFFFFF;
-    margin-right: 12rpx;
+.btn-ico {
+  font-size: 24rpx;
+  color: #D8B878;
+  margin-right: 12rpx;
 }
 
 .btn-text {
-    font-size: 30rpx;
-    font-weight: 600;
-    color: #FFFFFF;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #D8B878;
 }
 </style>

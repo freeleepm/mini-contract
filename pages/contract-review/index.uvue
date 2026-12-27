@@ -2,11 +2,11 @@
 	export default {
 		data() {
 			return {
-				title: '天眼审查'
+				title: '法眼审查'
 			}
 		},
 		onLoad() {
-			console.log('天眼审查页面加载成功')
+			console.log('法眼审查页面加载成功')
 		},
 		methods: {
 			goBack(): void {
@@ -23,7 +23,7 @@
 		</view>
 		
 		<view class="content">
-			<text class="text">天眼审查页面</text>
+			<text class="text">法眼审查页面</text>
 			<button class="btn" @click="goBack">返回首页</button>
 		</view>
 	</view>

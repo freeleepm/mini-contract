@@ -1,104 +1,206 @@
 <template>
-  <view class="page-container">
-    <!-- 内容区域 -->
-    <scroll-view class="content-scroll" scroll-y="true">
-        <!-- 总体评分卡片 -->
-        <view class="score-card">
-          <view class="score-header">
-            <text class="score-title">AI天眼审查报告</text>
-          </view>
-          <view class="score-time-row">
-            <text class="score-time">审查时间：{{ formatTime(report.endTime) }}</text>
-          </view>
+  <view class="page-root">
+    <!-- 顶部曜石墨黑金「法眼审查评分仪表卡」 -->
+    <view class="hero-card">
+      <view class="hero-top">
+        <text class="hero-eyebrow">AI AUDIT REPORT</text>
+        <view class="model-pill">
+          <text class="fa fa-shield-halved model-ico"></text>
+          <text class="model-text">法眼法务引擎</text>
+        </view>
+      </view>
 
-          <!-- 评分圆环 -->
-          <view class="score-circle-wrapper">
-            <view class="score-circle" :class="getScoreLevel()">
-              <text class="score-number">{{ report.overallScore || 0 }}</text>
-              <text class="score-unit">分</text>
-            </view>
-            <text class="score-label">{{ getScoreText() }}</text>
-          </view>
-
-          <!-- 统计信息 -->
-          <view class="stats-row">
-            <view class="stat-item">
-              <text class="stat-number high-risk">{{ report.highRiskCount || 0 }}</text>
-              <text class="stat-label">高危风险</text>
-            </view>
-            <view class="stat-divider"></view>
-            <view class="stat-item">
-              <text class="stat-number medium-risk">{{ report.mediumRiskCount || 0 }}</text>
-              <text class="stat-label">中危风险</text>
-            </view>
-            <view class="stat-divider"></view>
-            <view class="stat-item">
-              <text class="stat-number low-risk">{{ report.lowRiskCount || 0 }}</text>
-              <text class="stat-label">低危风险</text>
-            </view>
-          </view>
+      <!-- 核心评分环 + 风险结论 -->
+      <view class="score-main">
+        <view class="score-ring" :class="'score-ring--' + getScoreLevel()">
+          <text class="score-num" :class="'score-num--' + getScoreLevel()">{{ report.overallScore || 0 }}</text>
+          <text class="score-unit">分</text>
         </view>
 
-        <!-- 风险列表 -->
-        <view class="risk-list" v-if="risks.length > 0">
-          <view class="list-header">
-            <text class="list-title">风险详情</text>
-            <text class="list-count">共{{ risks.length }}条</text>
-          </view>
+        <view class="score-meta">
+          <text class="score-verdict">{{ getScoreText() }}</text>
+          <text class="score-time">审查时间：{{ formatTime(report.endTime) }}</text>
+          <text class="score-tip">共识别 {{ risks.length }} 处关注条款，点击下方可逐条查看修订方案</text>
+        </view>
+      </view>
 
-          <view 
-            class="risk-item" 
-            v-for="(risk, index) in risks" 
-            :key="risk.id"
-            @click="goToDetail(risk.id)"
-          >
-            <!-- 风险等级标签 -->
-            <view class="risk-level-tag" :class="getRiskLevelClass(risk.riskLevel)">
-              <text class="risk-level-text">{{ getRiskLevelText(risk.riskLevel) }}</text>
-            </view>
+      <!-- 三级风险统计条（可点击筛选） -->
+      <view class="stats-bar">
+        <view
+          class="stat-cell"
+          :class="{ 'stat-cell--active': riskFilter === 1 }"
+          @click="toggleRiskFilter(1)"
+        >
+          <text class="stat-num stat-num--high">{{ report.highRiskCount || 0 }}</text>
+          <text class="stat-label">高危风险</text>
+        </view>
+        <view class="stat-sep"></view>
+        <view
+          class="stat-cell"
+          :class="{ 'stat-cell--active': riskFilter === 2 }"
+          @click="toggleRiskFilter(2)"
+        >
+          <text class="stat-num stat-num--med">{{ report.mediumRiskCount || 0 }}</text>
+          <text class="stat-label">中危风险</text>
+        </view>
+        <view class="stat-sep"></view>
+        <view
+          class="stat-cell"
+          :class="{ 'stat-cell--active': riskFilter === 3 }"
+          @click="toggleRiskFilter(3)"
+        >
+          <text class="stat-num stat-num--low">{{ report.lowRiskCount || 0 }}</text>
+          <text class="stat-label">低危风险</text>
+        </view>
+      </view>
+    </view>
 
-            <!-- 风险信息 -->
-            <view class="risk-info">
-              <text class="risk-type">{{ risk.riskType }}</text>
-              <text class="risk-location">
-                <text class="fa fa-map-marker"></text>
-                {{ getLocationText(risk) }}
+    <!-- 风险分级快捷筛选胶囊 -->
+    <view class="filter-row" v-if="risks.length > 0">
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': riskFilter === 0 }"
+        @click="riskFilter = 0"
+      >
+        <text class="filter-text" :class="{ 'filter-text--active': riskFilter === 0 }">全部 {{ risks.length }}</text>
+      </view>
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': riskFilter === 1 }"
+        @click="riskFilter = 1"
+      >
+        <text class="filter-text" :class="{ 'filter-text--active': riskFilter === 1 }">高危 {{ report.highRiskCount || 0 }}</text>
+      </view>
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': riskFilter === 2 }"
+        @click="riskFilter = 2"
+      >
+        <text class="filter-text" :class="{ 'filter-text--active': riskFilter === 2 }">中危 {{ report.mediumRiskCount || 0 }}</text>
+      </view>
+      <view
+        class="filter-pill"
+        :class="{ 'filter-pill--active': riskFilter === 3 }"
+        @click="riskFilter = 3"
+      >
+        <text class="filter-text" :class="{ 'filter-text--active': riskFilter === 3 }">低危 {{ report.lowRiskCount || 0 }}</text>
+      </view>
+    </view>
+
+    <!-- 风险详情卡片列表 -->
+    <view class="risk-list" v-if="filteredRisks.length > 0">
+      <view
+        class="risk-card v2-pressable"
+        v-for="(risk, index) in filteredRisks"
+        :key="risk.id || index"
+        @click="goToDetail(risk.id)"
+      >
+        <view class="risk-top">
+          <view class="risk-top-left">
+            <view class="level-pill" :class="'level-pill--' + getRiskLevelClass(risk.riskLevel)">
+              <text class="level-text" :class="'level-text--' + getRiskLevelClass(risk.riskLevel)">
+                {{ getRiskLevelText(risk.riskLevel) }}
               </text>
             </view>
+            <text class="risk-type">{{ risk.riskType || '风险条款' }}</text>
+          </view>
+          <text class="fa fa-chevron-right risk-arrow"></text>
+        </view>
 
-            <!-- 风险描述 -->
-            <text class="risk-description">{{ risk.riskDescription }}</text>
+        <view class="location-row">
+          <text class="fa fa-file-lines location-ico"></text>
+          <text class="location-text">{{ getLocationText(risk) }}</text>
+        </view>
 
-            <!-- 查看详情箭头 -->
-            <text class="fa fa-chevron-right detail-arrow"></text>
+        <text class="risk-desc">{{ risk.riskDescription }}</text>
+
+        <view class="suggestion-box" v-if="risk.suggestion">
+          <text class="suggestion-label">修改建议：</text>
+          <text class="suggestion-text">{{ risk.suggestion }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 筛选无结果 -->
+    <view class="empty-card" v-else-if="risks.length > 0">
+      <text class="empty-title">该风险等级下暂无条款</text>
+      <text class="empty-desc">可切换上方等级查看其余风险详情</text>
+    </view>
+
+    <!-- 零风险安全态 -->
+    <view class="empty-card" v-else>
+      <view class="safe-ico-box">
+        <text class="fa fa-check safe-ico"></text>
+      </view>
+      <text class="empty-title">未发现明显法律风险</text>
+      <text class="empty-desc">该合同核心条款结构完整，未检出高/中/低危风险点</text>
+    </view>
+
+    <text class="disclaimer">本报告由人工智能生成，仅供参考，不构成正式法律意见</text>
+
+    <view class="footer-spacer"></view>
+
+    <!-- 底部固定操作栏 -->
+    <view class="fixed-footer">
+      <view class="footer-btn footer-btn--secondary v2-pressable" @click="openExportSheet">
+        <text class="fa fa-download btn-ico-secondary"></text>
+        <text class="btn-text-secondary">导出报告</text>
+      </view>
+      <view class="footer-btn footer-btn--primary v2-pressable" @click="goToContract">
+        <text class="fa fa-file-lines btn-ico-primary"></text>
+        <text class="btn-text-primary">查看原合同</text>
+      </view>
+    </view>
+
+    <!-- 同源暖瓷黑金贴底「导出报告抽屉」 -->
+    <view class="sheet-mask" v-if="showExportSheet" @click="closeExportSheet">
+      <view class="sheet-panel" @click.stop>
+        <view class="sheet-handle"></view>
+
+        <view class="sheet-header">
+          <view class="sheet-title-col">
+            <text class="sheet-title">导出审查报告</text>
+            <text class="sheet-sub">选择适合的方式保存或分享本次 AI 审查结果</text>
+          </view>
+          <view class="sheet-close v2-pressable" @click="closeExportSheet">
+            <text class="fa fa-xmark sheet-close-ico"></text>
           </view>
         </view>
 
-        <!-- 空状态 -->
-        <view class="empty-state" v-else>
-          <text class="fa fa-check-circle empty-icon"></text>
-          <text class="empty-text">未发现风险</text>
-          <text class="empty-hint">该合同未发现明显风险点</text>
+        <view class="sheet-item v2-pressable" @click="handleExportText">
+          <view class="sheet-ico-box">
+            <text class="fa fa-copy sheet-item-ico"></text>
+          </view>
+          <view class="sheet-item-body">
+            <text class="sheet-item-title">复制完整文本报告</text>
+            <text class="sheet-item-desc">一键复制评分、风险点与修改建议到剪贴板</text>
+          </view>
+          <text class="fa fa-chevron-right sheet-arrow"></text>
         </view>
 
-        <!-- AI信息 -->
-        <view class="ai-info">
-          <text class="ai-model">
-            <text class="fa fa-robot"></text>
-            AI模型：{{ report.aiModel || '通义千问' }}
-          </text>
-      </view>
-    </scroll-view>
+        <view class="sheet-item v2-pressable" @click="handleExportImage">
+          <view class="sheet-ico-box">
+            <text class="fa fa-images sheet-item-ico"></text>
+          </view>
+          <view class="sheet-item-body">
+            <text class="sheet-item-title">保存长图指引</text>
+            <text class="sheet-item-desc">通过手机系统截屏保存可视化审查报告</text>
+          </view>
+          <text class="fa fa-chevron-right sheet-arrow"></text>
+        </view>
 
-    <!-- 底部操作栏 -->
-    <view class="bottom-bar">
-      <view class="bottom-btn secondary" @click="downloadReport">
-        <text class="fa fa-download btn-icon"></text>
-        <text class="btn-text">导出报告</text>
-      </view>
-      <view class="bottom-btn primary" @click="goToContract">
-        <text class="fa fa-file-text btn-icon"></text>
-        <text class="btn-text">查看合同</text>
+        <view class="sheet-item sheet-item--last v2-pressable" @click="handleOpenFayanWeb">
+          <view class="sheet-ico-box">
+            <text class="fa fa-globe sheet-item-ico"></text>
+          </view>
+          <view class="sheet-item-body">
+            <text class="sheet-item-title">前往法眼 Web 专业版</text>
+            <text class="sheet-item-desc">fayan.leepm.com · 电脑端大屏批注与深度修订</text>
+          </view>
+          <view class="sheet-copy-chip v2-pressable" @click.stop="handleCopyFayanWeb">
+            <text class="sheet-copy-text">复制</text>
+          </view>
+        </view>
       </view>
     </view>
   </view>
@@ -106,11 +208,14 @@
 
 <script lang="uts">
 import { get } from '../../api/index';
+import { APP_FAYAN_WEBSITE } from '../../config/app.config';
 
 export default {
   data() {
     return {
       taskId: 0,
+      riskFilter: 0, // 0=全部, 1=高危, 2=中危, 3=低危
+      showExportSheet: false,
       report: {
         contractId: 0,
         overallScore: 0,
@@ -128,740 +233,826 @@ export default {
         suggestion?: string;
         [key: string]: any;
       }>
+    };
+  },
+  computed: {
+    filteredRisks(): any[] {
+      if (this.riskFilter === 0) return this.risks;
+      return this.risks.filter((r: any) => r.riskLevel === this.riskFilter);
     }
   },
   onLoad(options) {
-    console.log('[报告页面] onLoad options:', options)
-    if (options.taskId) {
-      this.taskId = parseInt(options.taskId)
-      console.log('[报告页面] taskId:', this.taskId)
-      this.loadReport()
-      this.loadRisks()
+    if (options && options.taskId) {
+      this.taskId = parseInt(options.taskId);
+      this.loadReport();
+      this.loadRisks();
     } else {
-      console.error('[报告页面] 缺少taskId参数')
       uni.showToast({
         title: '参数错误',
         icon: 'none'
-      })
+      });
     }
   },
   methods: {
-    // 加载报告
+    toggleRiskFilter(level: number) {
+      this.riskFilter = this.riskFilter === level ? 0 : level;
+    },
+
+    openExportSheet() {
+      this.showExportSheet = true;
+    },
+
+    closeExportSheet() {
+      this.showExportSheet = false;
+    },
+
+    handleExportText() {
+      this.closeExportSheet();
+      this.exportAsText();
+    },
+
+    handleExportImage() {
+      this.closeExportSheet();
+      this.saveAsImage();
+    },
+
+    handleCopyFayanWeb() {
+      this.closeExportSheet();
+      uni.setClipboardData({
+        data: APP_FAYAN_WEBSITE,
+        success: () => {
+          uni.showToast({
+            title: '已复制 fayan.leepm.com',
+            icon: 'success'
+          });
+        }
+      });
+    },
+
+    handleOpenFayanWeb() {
+      this.closeExportSheet();
+      const url = APP_FAYAN_WEBSITE;
+      // #ifdef H5
+      window.open(url, '_blank');
+      // #endif
+      // #ifndef H5
+      uni.navigateTo({
+        url: `/pages/template-preview/h5-preview?url=${encodeURIComponent(url)}&title=${encodeURIComponent('法眼审查')}`
+      });
+      // #endif
+    },
+
     async loadReport() {
       try {
-        console.log('[报告页面] 开始加载报告, taskId:', this.taskId)
         const data = await get<any>('/api/v1/seal/audit/report', {
           taskId: this.taskId
-        })
-        console.log('[报告页面] 报告数据:', data)
-        this.report = data
-      } catch (error) {
-        console.error('[报告页面] 加载报告失败', error)
-          uni.showToast({
-          title: (error instanceof Error ? error.message : String(error)) || '加载失败',
-            icon: 'none'
-          })
+        });
+        if (data) {
+          this.report = data;
         }
+      } catch (error) {
+        console.error('[报告页面] 加载报告失败', error);
+        uni.showToast({
+          title: (error instanceof Error ? error.message : String(error)) || '加载失败',
+          icon: 'none'
+        });
+      }
     },
 
-    // 加载风险列表
     async loadRisks() {
       try {
-        console.log('[报告页面] 开始加载风险列表, taskId:', this.taskId)
         const data = await get<any>('/api/v1/seal/audit/risks', {
           taskId: this.taskId
-        })
-        console.log('[报告页面] 风险列表数据:', data)
-        this.risks = data || []
+        });
+        this.risks = data || [];
       } catch (error) {
-        console.error('[报告页面] 加载风险列表失败', error)
-        }
-    },
-
-    // 获取评分等级
-    getScoreLevel() {
-      const score = this.report.overallScore || 0
-      if (score >= 80) return 'excellent'
-      if (score >= 60) return 'good'
-      if (score >= 40) return 'warning'
-      return 'danger'
-    },
-
-    // 获取评分文字
-    getScoreText() {
-      const score = this.report.overallScore || 0
-      if (score >= 80) return '合同风险较低'
-      if (score >= 60) return '合同存在一定风险'
-      if (score >= 40) return '合同风险较高'
-      return '合同风险很高'
-    },
-
-    // 获取风险等级样式类
-    getRiskLevelClass(level) {
-      const classMap = {
-        1: 'high',
-        2: 'medium',
-        3: 'low'
+        console.error('[报告页面] 加载风险列表失败', error);
       }
-      return classMap[level] || 'low'
     },
 
-    // 获取风险等级文字
-    getRiskLevelText(level) {
-      const textMap = {
-        1: '高危',
-        2: '中危',
-        3: '低危'
-      }
-      return textMap[level] || '未知'
+    getScoreLevel(): string {
+      const score = this.report.overallScore || 0;
+      if (score >= 80) return 'excellent';
+      if (score >= 60) return 'good';
+      return 'danger';
     },
 
-    // 获取位置文字
-    getLocationText(risk) {
+    getScoreText(): string {
+      const score = this.report.overallScore || 0;
+      if (score >= 80) return '合同整体风险较低';
+      if (score >= 60) return '合同存在一定风险';
+      if (score >= 40) return '合同风险较高，建议修订';
+      return '合同风险极高，务必修改';
+    },
+
+    getRiskLevelClass(level: any): string {
+      if (level === 1) return 'high';
+      if (level === 2) return 'medium';
+      return 'low';
+    },
+
+    getRiskLevelText(level: any): string {
+      if (level === 1) return '高危';
+      if (level === 2) return '中危';
+      if (level === 3) return '低危';
+      return '提示';
+    },
+
+    getLocationText(risk: any): string {
       if (risk.locationType === 1 && risk.startPos != null) {
-        return `字符 ${risk.startPos}-${risk.endPos}`
-      } else if (risk.locationType === 2) {
-        return risk.locationValue
-      } else if (risk.locationType === 3) {
-        return `第${risk.locationValue}段`
+        return `正文字符 ${risk.startPos}-${risk.endPos}`;
+      } else if (risk.locationType === 2 && risk.locationValue) {
+        return String(risk.locationValue);
+      } else if (risk.locationType === 3 && risk.locationValue) {
+        return `第 ${risk.locationValue} 段`;
       }
-      return '位置未知'
+      return '全文条款';
     },
 
-    // 格式化时间
     formatTime(timeStr: any): string {
-      if (!timeStr) return '-'
-      
-      // 如果是数字类型（时间戳），转换为日期
-      if (typeof timeStr === 'number') {
-        const date = new Date(timeStr)
-        const year = date.getFullYear()
-        const month = String(date.getMonth() + 1).padStart(2, '0')
-        const day = String(date.getDate()).padStart(2, '0')
-        const hour = String(date.getHours()).padStart(2, '0')
-        const minute = String(date.getMinutes()).padStart(2, '0')
-        const second = String(date.getSeconds()).padStart(2, '0')
-        return `${year}-${month}-${day} ${hour}:${minute}:${second}`
+      if (!timeStr) return '—';
+      if (typeof timeStr === 'number' || /^\d+$/.test(String(timeStr))) {
+        const date = new Date(Number(timeStr));
+        if (isNaN(date.getTime())) return '—';
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hour = String(date.getHours()).padStart(2, '0');
+        const minute = String(date.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day} ${hour}:${minute}`;
       }
-      
-      // 确保转换为字符串
-      const str = String(timeStr)
-      
-      // 如果是纯数字字符串（时间戳），转换为日期
-      if (/^\d+$/.test(str)) {
-        const timestamp = parseInt(str)
-        const date = new Date(timestamp)
-        const year = date.getFullYear()
-        const month = String(date.getMonth() + 1).padStart(2, '0')
-        const day = String(date.getDate()).padStart(2, '0')
-        const hour = String(date.getHours()).padStart(2, '0')
-        const minute = String(date.getMinutes()).padStart(2, '0')
-        const second = String(date.getSeconds()).padStart(2, '0')
-        return `${year}-${month}-${day} ${hour}:${minute}:${second}`
-      }
-      
-      // 处理 ISO 8601 格式: 2024-01-01T12:00:00
+      const str = String(timeStr);
       if (str.includes('T')) {
-        return str.replace('T', ' ').substring(0, 19)
+        return str.replace('T', ' ').substring(0, 16);
       }
-      
-      // 已经是格式化的字符串，直接返回
-      return str.substring(0, 19)
+      return str.substring(0, 16);
     },
 
-    // 跳转到详情
-    goToDetail(riskId) {
+    goToDetail(riskId: any) {
+      if (!riskId) return;
       uni.navigateTo({
         url: `/pages/contract-audit/risk-detail?riskId=${riskId}&contractId=${this.report.contractId}`
-      })
+      });
     },
 
-    // 导出报告
-    async downloadReport() {
-      uni.showActionSheet({
-        itemList: ['保存为图片', '生成PDF', '复制文本'],
-        success: (res) => {
-          if (res.tapIndex === 0) {
-            this.saveAsImage()
-          } else if (res.tapIndex === 1) {
-            this.saveAsPDF()
-          } else if (res.tapIndex === 2) {
-            this.exportAsText()
-          }
-        }
-      })
+    saveAsImage() {
+      uni.showModal({
+        title: '保存报告图片',
+        content: '可使用手机系统截屏功能保存当前报告：\n\niPhone：同时按【电源键 + 音量上键】\nAndroid：同时按【电源键 + 音量下键】',
+        confirmText: '知道了',
+        confirmColor: '#141821',
+        showCancel: false
+      });
     },
-    
-    // 保存为图片
-    async saveAsImage() {
-      uni.showLoading({
-        title: '准备保存...',
-        mask: true
-      })
-      
+
+    exportAsText() {
+      uni.showLoading({ title: '生成报告中...', mask: true });
       try {
-        // 延迟确保loading显示
-        setTimeout(() => {
-          uni.hideLoading()
-          
-          // 引导用户使用系统截图功能
-          uni.showModal({
-            title: '保存报告图片',
-            content: '请使用手机的截图功能保存当前报告：\n\niPhone: 同时按【电源键+音量上键】\nAndroid: 同时按【电源键+音量下键】\n\n截图后可在相册中查看',
-            confirmText: '知道了',
-            showCancel: false
-          })
-        }, 300)
-      } catch (error) {
-        console.error('保存图片失败', error)
-        uni.hideLoading()
-        uni.showToast({
-          title: '操作失败',
-          icon: 'none'
-        })
-      }
-    },
-    
-    // 生成PDF
-    async saveAsPDF() {
-      uni.showLoading({
-        title: '准备生成...',
-        mask: true
-      })
-      
-      try {
-        setTimeout(() => {
-          uni.hideLoading()
-          
-          // PDF生成说明
-          uni.showModal({
-            title: '生成PDF',
-            content: 'PDF导出功能需要后端支持，暂时可以通过以下方式：\n\n1. 先截图保存为图片\n2. 使用第三方APP将图片转为PDF\n\n或选择"复制文本"后粘贴到文档中',
-            confirmText: '截图保存',
-            cancelText: '复制文本',
-            success: (res) => {
-              if (res.confirm) {
-                this.saveAsImage()
-              } else if (res.cancel) {
-                this.exportAsText()
-              }
-            }
-          })
-        }, 300)
-      } catch (error) {
-        console.error('生成PDF失败', error)
-        uni.hideLoading()
-        uni.showToast({
-          title: '操作失败',
-          icon: 'none'
-        })
-      }
-    },
-    
-    // 文本导出
-    async exportAsText() {
-      uni.showLoading({
-        title: '生成报告中...',
-        mask: true
-      })
-      
-      try {
-        // 生成报告内容
-        const reportContent = this.generateReportContent()
-        const textContent = reportContent.join('\n')
-        
-        // 复制到剪贴板
+        const textContent = this.generateReportContent().join('\n');
         uni.setClipboardData({
           data: textContent,
           success: () => {
-            uni.hideLoading()
+            uni.hideLoading();
             uni.showToast({
-              title: '报告已复制到剪贴板',
+              title: '完整报告已复制',
               icon: 'success',
               duration: 2000
-            })
+            });
           },
           fail: () => {
-            uni.hideLoading()
-            uni.showToast({
-              title: '导出失败',
-              icon: 'none'
-            })
+            uni.hideLoading();
+            uni.showToast({ title: '复制失败', icon: 'none' });
           }
-        })
+        });
       } catch (error) {
-        console.error('导出报告失败', error)
-        uni.hideLoading()
-        uni.showToast({
-          title: '导出失败',
-          icon: 'none'
-        })
+        uni.hideLoading();
+        uni.showToast({ title: '导出失败', icon: 'none' });
       }
     },
-    
-    // 生成报告内容
-    generateReportContent(): Array<string> {
-      const lines: Array<string> = []
-      
-      lines.push('═══════════════════════════')
-      lines.push('    AI天眼审查报告')
-      lines.push('═══════════════════════════')
-      lines.push('')
-      lines.push(`审查时间：${this.formatTime(this.report.endTime)}`)
-      lines.push(`AI模型：${this.report.aiModel || '通义千问'}`)
-      lines.push('')
-      lines.push('─────────────────────────')
-      lines.push('  总体评分')
-      lines.push('─────────────────────────')
-      lines.push(`综合评分：${this.report.overallScore || 0}分`)
-      lines.push(`风险等级：${this.getScoreText()}`)
-      lines.push('')
-      lines.push('─────────────────────────')
-      lines.push('  风险统计')
-      lines.push('─────────────────────────')
-      lines.push(`高危风险：${this.report.highRiskCount || 0}条`)
-      lines.push(`中危风险：${this.report.mediumRiskCount || 0}条`)
-      lines.push(`低危风险：${this.report.lowRiskCount || 0}条`)
-      lines.push('')
-      
-      if (this.risks.length > 0) {
-        lines.push('─────────────────────────')
-        lines.push('  风险详情')
-        lines.push('─────────────────────────')
-        lines.push('')
-        
-        this.risks.forEach((risk, index) => {
-          lines.push(`【${index + 1}】${risk.riskType}`)
-          lines.push(`风险等级：${this.getRiskLevelText(risk.riskLevel)}`)
-          lines.push(`位置：${this.getLocationText(risk)}`)
-          lines.push(`说明：${risk.riskDescription}`)
-          if (risk.suggestion) {
-            lines.push(`建议：${risk.suggestion}`)
-          }
-          lines.push('')
-        })
-      }
-      
-      lines.push('─────────────────────────')
-      lines.push('报告由 AI天眼系统 自动生成')
-      lines.push('═══════════════════════════')
-      
-      return lines
-    },
-    
 
-    // 查看合同
+    generateReportContent(): Array<string> {
+      const lines: Array<string> = [];
+      lines.push('【AI 法眼合同审查报告】');
+      lines.push(`审查时间：${this.formatTime(this.report.endTime)}`);
+      lines.push('审查引擎：法眼法务引擎');
+      lines.push(`综合评分：${this.report.overallScore || 0} 分（${this.getScoreText()}）`);
+      lines.push(`风险统计：高危 ${this.report.highRiskCount || 0} / 中危 ${this.report.mediumRiskCount || 0} / 低危 ${this.report.lowRiskCount || 0}`);
+      lines.push('');
+
+      if (this.risks.length > 0) {
+        lines.push('--- 风险条款明细 ---');
+        this.risks.forEach((risk, index) => {
+          lines.push(`${index + 1}. [${this.getRiskLevelText(risk.riskLevel)}] ${risk.riskType || '风险条款'}`);
+          lines.push(`   位置：${this.getLocationText(risk)}`);
+          lines.push(`   说明：${risk.riskDescription || ''}`);
+          if (risk.suggestion) {
+            lines.push(`   建议：${risk.suggestion}`);
+          }
+          lines.push('');
+        });
+      }
+      return lines;
+    },
+
     goToContract() {
+      if (!this.report.contractId) return;
       uni.navigateTo({
         url: `/pages/contract-detail/index?id=${this.report.contractId}`
-      })
-    },
-
-    // 返回
-    goBack() {
-      uni.navigateBack()
+      });
     }
   }
-}
+};
 </script>
 
-<style>
-.page-container {
-  flex: 1;
-  background-color: #F7F9FC;
-}
+<style lang="scss">
+@import url("../../static/styles/fontawesome.css");
 
-/* 内容滚动区 */
-.content-scroll {
-  flex: 1;
-  padding: 0;
-  padding-bottom: 120rpx;
-}
-
-/* 评分卡片 */
-.score-card {
-  background-color: #FFFFFF;
-  border-radius: 0;
-  padding: 32rpx 16rpx;
-  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.04);
-  margin-bottom: 0;
-}
-
-.score-header {
-  align-items: center;
-  margin-bottom: 20rpx;
-}
-
-.score-title {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: #303133;
-  text-align: center;
-}
-
-.score-time-row {
-  align-items: center;
-  margin-bottom: 32rpx;
-}
-
-.score-time {
-  font-size: 24rpx;
-  color: #909399;
-  text-align: center;
-}
-
-.score-circle-wrapper {
-  align-items: center;
-  margin-bottom: 40rpx;
-}
-
-.score-circle {
-  width: 240rpx;
-  height: 240rpx;
-  border-radius: 120rpx;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20rpx;
-}
-
-.score-circle.excellent {
-  background: linear-gradient(135deg, rgba(0, 194, 138, 0.1) 0%, rgba(0, 194, 138, 0.2) 100%);
-  border: 4rpx solid #00C28A;
-}
-
-.score-circle.good {
-  background: linear-gradient(135deg, rgba(24, 144, 255, 0.1) 0%, rgba(24, 144, 255, 0.2) 100%);
-  border: 4rpx solid #1890FF;
-}
-
-.score-circle.warning {
-  background: linear-gradient(135deg, rgba(250, 173, 20, 0.1) 0%, rgba(250, 173, 20, 0.2) 100%);
-  border: 4rpx solid #FAAD14;
-}
-
-.score-circle.danger {
-  background: linear-gradient(135deg, rgba(245, 108, 108, 0.1) 0%, rgba(245, 108, 108, 0.2) 100%);
-  border: 4rpx solid #F56C6C;
-}
-
-.score-number {
-  font-size: 72rpx;
-  font-weight: 700;
-}
-
-.score-circle.excellent .score-number,
-.score-circle.excellent .score-unit {
-  color: #00C28A;
-}
-
-.score-circle.good .score-number,
-.score-circle.good .score-unit {
-  color: #1890FF;
-}
-
-.score-circle.warning .score-number,
-.score-circle.warning .score-unit {
-  color: #FAAD14;
-}
-
-.score-circle.danger .score-number,
-.score-circle.danger .score-unit {
-  color: #F56C6C;
-}
-
-.score-unit {
-  font-size: 28rpx;
-  font-weight: 500;
-  margin-left: 8rpx;
-}
-
-.score-label {
-  font-size: 28rpx;
-  color: #606266;
-}
-
-.stats-row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-around;
-}
-
-.stat-item {
-  flex: 1;
-  align-items: center;
-}
-
-.stat-number {
-  font-size: 48rpx;
-  font-weight: 600;
-  margin-bottom: 8rpx;
-}
-
-.stat-number.high-risk {
-  color: #F56C6C;
-}
-
-.stat-number.medium-risk {
-  color: #FAAD14;
-}
-
-.stat-number.low-risk {
-  color: #1890FF;
-}
-
-.stat-label {
-  font-size: 24rpx;
-  color: #909399;
-}
-
-.stat-divider {
-  width: 1rpx;
-  height: 60rpx;
-  background-color: #E4E7ED;
-}
-
-/* 风险列表 */
-.risk-list {
-  background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 0;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
-  margin: 16rpx;
-  margin-bottom: 16rpx;
-}
-
-.list-header {
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24rpx;
-  padding: 24rpx 24rpx 16rpx 24rpx;
-  border-bottom: 1rpx solid #F0F2F5;
-}
-
-.list-title {
-  font-size: 34rpx;
-  font-weight: 600;
-  color: #303133;
-}
-
-.list-count {
-  font-size: 26rpx;
-  color: #909399;
-  background-color: #F7F9FC;
-  padding: 4rpx 12rpx;
-  border-radius: 12rpx;
-}
-
-.risk-item {
-  padding: 24rpx;
-  background-color: #F7F9FC;
-  border-radius: 12rpx;
-  margin: 0 24rpx 16rpx 24rpx;
-  position: relative;
-  border: 1rpx solid #E8EBF0;
-}
-
-.risk-item:active {
-  background-color: #F0F2F5;
-}
-
-.risk-item:last-child {
-  margin-bottom: 24rpx;
-}
-
-.risk-level-tag {
-  padding: 6rpx 16rpx;
-  border-radius: 24rpx;
-  align-self: flex-start;
-  margin-bottom: 16rpx;
-}
-
-.risk-level-tag.high {
-  background-color: rgba(245, 108, 108, 0.15);
-  border: 1rpx solid rgba(245, 108, 108, 0.3);
-}
-
-.risk-level-tag.medium {
-  background-color: rgba(250, 173, 20, 0.15);
-  border: 1rpx solid rgba(250, 173, 20, 0.3);
-}
-
-.risk-level-tag.low {
-  background-color: rgba(24, 144, 255, 0.15);
-  border: 1rpx solid rgba(24, 144, 255, 0.3);
-}
-
-.risk-level-text {
-  font-size: 24rpx;
-  font-weight: 600;
-}
-
-.risk-level-tag.high .risk-level-text {
-  color: #F56C6C;
-}
-
-.risk-level-tag.medium .risk-level-text {
-  color: #FAAD14;
-}
-
-.risk-level-tag.low .risk-level-text {
-  color: #1890FF;
-}
-
-.risk-info {
-  flex-direction: column;
-  gap: 8rpx;
-  margin-bottom: 16rpx;
-}
-
-.risk-type {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #303133;
-  line-height: 42rpx;
-}
-
-.risk-location {
-  font-size: 24rpx;
-  color: #909399;
-  flex-direction: row;
-  align-items: center;
-}
-
-.risk-location .fa {
-  margin-right: 6rpx;
-}
-
-.risk-description {
-  font-size: 28rpx;
-  color: #606266;
-  line-height: 40rpx;
-  padding-right: 40rpx;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.detail-arrow {
-  position: absolute;
-  right: 24rpx;
-  top: 50%;
-  transform: translateY(-50%);
-  font-family: FontAwesome;
-  font-size: 24rpx;
-  color: #C0C4CC;
-}
-
-/* 空状态 */
-.empty-state {
-  background-color: #FFFFFF;
-  border-radius: 16rpx;
-  padding: 80rpx 40rpx;
-  align-items: center;
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-  margin-bottom: 30rpx;
-}
-
-.empty-icon {
-  font-family: FontAwesome;
-  font-size: 120rpx;
-  color: #00C28A;
-  margin-bottom: 20rpx;
-}
-
-.empty-text {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: #303133;
-  margin-bottom: 12rpx;
-}
-
-.empty-hint {
-  font-size: 26rpx;
-  color: #909399;
-}
-
-/* AI信息 */
-.ai-info {
-  align-items: center;
-  padding: 20rpx 0;
-}
-
-.ai-model {
-  font-size: 24rpx;
-  color: #909399;
-}
-
-/* 底部操作栏 */
-.bottom-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background-color: #FFFFFF;
-  padding: 12rpx 16rpx;
-  box-shadow: 0 -2rpx 8rpx rgba(0, 0, 0, 0.05);
-  flex-direction: row;
-}
-
-.bottom-btn {
-  flex: 1;
-  height: 88rpx;
-  border-radius: 44rpx;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-}
-
-.bottom-btn.secondary {
-  background-color: #F5F7FA;
-  border: 1rpx solid #DCDFE6;
-  margin-right: 20rpx;
-}
-
-.bottom-btn.primary {
-  background-color: #00C28A;
-}
-
-.bottom-btn:active {
-  opacity: 0.9;
-}
-
-.btn-icon {
-  font-family: FontAwesome;
-  font-size: 28rpx;
-  margin-right: 8rpx;
-}
-
-.bottom-btn.secondary .btn-icon,
-.bottom-btn.secondary .btn-text {
-  color: #606266;
-}
-
-.bottom-btn.primary .btn-icon,
-.bottom-btn.primary .btn-text {
-  color: #FFFFFF;
-}
-
-.btn-text {
-  font-size: 30rpx;
-  font-weight: 500;
-}
-
-/* FontAwesome 6 Free 图标样式 */
 .fa {
   font-family: 'Font Awesome 6 Free';
   font-weight: 900;
-  font-size: 26rpx;
   font-style: normal;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  display: inline-block;
-  line-height: 1;
-  text-rendering: auto;
+}
+
+.page-root {
+  min-height: 100vh;
+  background-color: #F4F3EF;
+  padding: 20rpx 28rpx 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶部曜石墨黑金评分仪表卡 */
+.hero-card {
+  background-color: #141821;
+  border-radius: 30rpx;
+  padding: 28rpx 26rpx 24rpx;
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.hero-eyebrow {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: #D8B878;
+  letter-spacing: 2rpx;
+}
+
+.model-pill {
+  height: 40rpx;
+  padding: 0 16rpx;
+  border-radius: 20rpx;
+  background-color: rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.model-ico {
+  font-size: 19rpx;
+  color: #D8B878;
+  margin-right: 8rpx;
+}
+
+.model-text {
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.score-main {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 26rpx;
+}
+
+.score-ring {
+  width: 152rpx;
+  height: 152rpx;
+  border-radius: 76rpx;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 5rpx solid #D8B878;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: center;
+  padding-top: 46rpx;
+  box-sizing: border-box;
+  margin-right: 26rpx;
+  flex-shrink: 0;
+}
+
+.score-ring--excellent { border-color: #6CD4B8; }
+.score-ring--good { border-color: #D8B878; }
+.score-ring--danger { border-color: #F28B82; }
+
+.score-num {
+  font-size: 52rpx;
+  font-weight: 700;
+  line-height: 54rpx;
+}
+
+.score-num--excellent { color: #6CD4B8; }
+.score-num--good { color: #D8B878; }
+.score-num--danger { color: #F28B82; }
+
+.score-unit {
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.6);
+  margin-left: 4rpx;
+}
+
+.score-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.score-verdict {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 42rpx;
+  margin-bottom: 8rpx;
+}
+
+.score-time {
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.52);
+  margin-bottom: 8rpx;
+}
+
+.score-tip {
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 32rpx;
+}
+
+/* 三级风险统计条 */
+.stats-bar {
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.stat-cell {
+  flex: 1;
+  padding: 10rpx 0;
+  border-radius: 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-cell--active {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.stat-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 42rpx;
+  margin-bottom: 6rpx;
+}
+
+.stat-num--high { color: #F28B82; }
+.stat-num--med { color: #F0B45B; }
+.stat-num--low { color: #D8B878; }
+
+.stat-label {
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.stat-sep {
+  width: 1rpx;
+  height: 44rpx;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* 筛选胶囊 */
+.filter-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+
+.filter-pill {
+  height: 56rpx;
+  padding: 0 22rpx;
+  border-radius: 28rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  margin-right: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filter-pill--active {
+  background-color: #141821;
+  border-color: #141821;
+}
+
+.filter-text {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #5C616B;
+}
+
+.filter-text--active {
+  color: #D8B878;
+}
+
+/* 风险详情卡片 */
+.risk-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.risk-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 26rpx 24rpx;
+  margin-bottom: 18rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.risk-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.risk-top-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.level-pill {
+  height: 38rpx;
+  padding: 0 14rpx;
+  border-radius: 10rpx;
+  margin-right: 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.level-pill--high { background-color: #FCEEEE; }
+.level-pill--medium { background-color: #FBF4EB; }
+.level-pill--low { background-color: #F0EFEA; }
+
+.level-text {
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.level-text--high { color: #B83B3B; }
+.level-text--medium { color: #B8742A; }
+.level-text--low { color: #5C616B; }
+
+.risk-type {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #141821;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.risk-arrow {
+  font-size: 20rpx;
+  color: #C4C7CE;
+  margin-left: 12rpx;
+  flex-shrink: 0;
+}
+
+.location-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.location-ico {
+  font-size: 20rpx;
+  color: #9A7836;
+  margin-right: 8rpx;
+}
+
+.location-text {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.risk-desc {
+  font-size: 25rpx;
+  color: #2B303A;
+  line-height: 38rpx;
+}
+
+.suggestion-box {
+  margin-top: 16rpx;
+  background-color: #FAF6EC;
+  border-radius: 16rpx;
+  padding: 16rpx 18rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.suggestion-label {
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #9A7836;
+  margin-bottom: 4rpx;
+}
+
+.suggestion-text {
+  font-size: 23rpx;
+  color: #5C5548;
+  line-height: 34rpx;
+}
+
+/* 空状态 */
+.empty-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 80rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.safe-ico-box {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 52rpx;
+  background-color: #EAF5F1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.safe-ico {
+  font-size: 44rpx;
+  color: #2E7D6B;
+}
+
+.empty-title {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 8rpx;
+}
+
+.empty-desc {
+  font-size: 23rpx;
+  color: #8E939E;
+  text-align: center;
+}
+
+.disclaimer {
+  display: block;
+  text-align: center;
+  font-size: 21rpx;
+  color: #A0A4AE;
+  padding: 20rpx 0 8rpx;
+}
+
+.footer-spacer {
+  height: calc(156rpx + env(safe-area-inset-bottom));
+}
+
+/* 底部固定栏 */
+.fixed-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-top: 1rpx solid #E7E4DC;
+  padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  z-index: 90;
+}
+
+.footer-btn {
+  height: 88rpx;
+  border-radius: 44rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-btn--secondary {
+  flex: 1;
+  background-color: #FFFFFF;
+  border: 1rpx solid #E5E2D9;
+}
+
+.footer-btn--primary {
+  flex: 1.5;
+  background-color: #141821;
+}
+
+.btn-ico-secondary {
+  font-size: 24rpx;
+  color: #141821;
+  margin-right: 10rpx;
+}
+
+.btn-text-secondary {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #141821;
+}
+
+.btn-ico-primary {
+  font-size: 24rpx;
+  color: #D8B878;
+  margin-right: 10rpx;
+}
+
+.btn-text-primary {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #D8B878;
+}
+
+/* 暖瓷黑金贴底导出抽屉 */
+.sheet-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(20, 24, 33, 0.52);
+  z-index: 999;
+}
+
+.sheet-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-radius: 36rpx 36rpx 0 0;
+  padding: 20rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  z-index: 1000;
+}
+
+.sheet-handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background-color: #D8D4C9;
+  margin: 0 auto 22rpx;
+}
+
+.sheet-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22rpx;
+}
+
+.sheet-title-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 4rpx;
+}
+
+.sheet-sub {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.sheet-close {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 30rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-close-ico {
+  font-size: 26rpx;
+  color: #5C616B;
+}
+
+.sheet-item {
+  background-color: #FFFFFF;
+  border-radius: 24rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.sheet-item--last {
+  margin-bottom: 0;
+}
+
+.sheet-ico-box {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 18rpx;
+  background-color: #F6EFE0;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-item-ico {
+  font-size: 28rpx;
+  color: #9A7836;
+}
+
+.sheet-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-item-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 4rpx;
+}
+
+.sheet-item-desc {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.sheet-arrow {
+  font-size: 22rpx;
+  color: #C4C7CE;
+  margin-left: 12rpx;
+}
+
+.sheet-copy-chip {
+  height: 48rpx;
+  padding: 0 20rpx;
+  border-radius: 24rpx;
+  background-color: #F4F3EF;
+  border: 1rpx solid #E5E2D9;
+  margin-left: 12rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet-copy-text {
+  font-size: 21rpx;
+  font-weight: 600;
+  color: #141821;
 }
 </style>
-

@@ -1,34 +1,40 @@
 <template>
 	<view class="purchase-page">
-		<scroll-view scroll-y="true" class="content">
+		<scroll-view scroll-y="true" :show-scrollbar="false" :enhanced="true" class="content">
 			<view class="detail-content">
-				<!-- 当前余额 -->
+				<!-- 当前余额（曜石墨黑金配额卡） -->
 				<QuotaBalanceCard :enterpriseId="enterpriseId" :showActions="false" ref="balanceCardRef" />
 
 				<!-- 套餐列表 -->
 				<view class="section-title">
-					<text class="section-title-text">选择套餐</text>
+					<text class="section-title-text">选择签署套餐</text>
+					<text class="section-title-sub">永久有效 · 按需选购</text>
 				</view>
 
 				<view v-if="!loading">
 					<view class="package-card" v-for="pkg in packageList" :key="pkg.id"
 						:class="{ 'selected': selectedPackageId === pkg.id }" @click="selectPackage(pkg.id)">
 						<view class="package-info">
-							<text class="package-name">{{ pkg.name }}</text>
-							<view class="package-quota">
-								<text class="quota-count">{{ pkg.quotaCount }}</text>
-								<text class="quota-unit">份合同</text>
+							<view class="package-head-row">
+								<text class="package-name" :class="{ 'package-name--selected': selectedPackageId === pkg.id }">{{ pkg.name }}</text>
+								<view class="package-check" v-if="selectedPackageId === pkg.id">
+									<text class="icon icon-check check-icon"></text>
+								</view>
+								<view class="package-uncheck" v-else></view>
 							</view>
-							<view class="package-price">
-								<text class="price-current">¥{{ formatPrice(pkg.price) }}</text>
-								<text class="price-original" v-if="pkg.originalPrice && pkg.originalPrice > pkg.price">
-									¥{{ formatPrice(pkg.originalPrice) }}
-								</text>
+							<view class="package-bottom-row">
+								<view class="package-quota">
+									<text class="quota-count" :class="{ 'quota-count--selected': selectedPackageId === pkg.id }">{{ pkg.quotaCount }}</text>
+									<text class="quota-unit" :class="{ 'quota-unit--selected': selectedPackageId === pkg.id }">份合同</text>
+								</view>
+								<view class="package-price">
+									<text class="price-original" v-if="pkg.originalPrice && pkg.originalPrice > pkg.price">
+										¥{{ formatPrice(pkg.originalPrice) }}
+									</text>
+									<text class="price-current" :class="{ 'price-current--selected': selectedPackageId === pkg.id }">¥{{ formatPrice(pkg.price) }}</text>
+								</view>
 							</view>
-							<text class="package-desc" v-if="pkg.description">{{ pkg.description }}</text>
-						</view>
-						<view class="package-check" v-if="selectedPackageId === pkg.id">
-							<text class="icon icon-check check-icon"></text>
+							<text class="package-desc" :class="{ 'package-desc--selected': selectedPackageId === pkg.id }" v-if="pkg.description">{{ pkg.description }}</text>
 						</view>
 					</view>
 				</view>
@@ -188,7 +194,7 @@
 	
 	.purchase-page {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 
 	.content {
@@ -196,115 +202,161 @@
 	}
 
 	.detail-content {
-		padding: 30rpx;
-		padding-bottom: 140rpx;
+		padding: 24rpx 28rpx 160rpx;
 	}
 
 	.section-title {
-		margin-top: 24rpx;
-		margin-bottom: 16rpx;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 32rpx;
+		margin-bottom: 18rpx;
+		padding: 0 4rpx;
 	}
 
 	.section-title-text {
 		font-size: 30rpx;
-		font-weight: 600;
-		color: #303133;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	.section-title-sub {
+		font-size: 22rpx;
+		color: #8A8E99;
 	}
 
 	.package-card {
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 24rpx;
-		margin-bottom: 16rpx;
-		border-width: 2rpx;
-		border-color: #E4E7ED;
+		border-radius: 26rpx;
+		padding: 28rpx 26rpx;
+		margin-bottom: 18rpx;
+		border-width: 1rpx;
+		border-color: #ECEAE3;
 		border-style: solid;
 	}
 
 	.package-card.selected {
-		border-color: #00C28A;
-		background: linear-gradient(135deg, rgba(0, 194, 138, 0.08) 0%, rgba(0, 168, 118, 0.08) 100%);
+		border-color: #141821;
+		background-color: #141821;
 	}
 
 	.package-info {
 		flex: 1;
 	}
 
+	.package-head-row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 14rpx;
+	}
+
 	.package-name {
 		font-size: 30rpx;
-		font-weight: 600;
-		color: #303133;
-		margin-bottom: 8rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	.package-name--selected {
+		color: #FFFFFF;
+	}
+
+	.package-bottom-row {
+		flex-direction: row;
+		align-items: baseline;
+		justify-content: space-between;
 	}
 
 	.package-quota {
 		flex-direction: row;
 		align-items: baseline;
-		margin-bottom: 8rpx;
 	}
 
 	.quota-count {
 		font-size: 44rpx;
 		font-weight: 700;
-		color: #00C28A;
+		color: #141821;
+	}
+
+	.quota-count--selected {
+		color: #D8B878;
 	}
 
 	.quota-unit {
-		font-size: 24rpx;
-		color: #606266;
-		margin-left: 6rpx;
+		font-size: 23rpx;
+		color: #8A8E99;
+		margin-left: 8rpx;
+	}
+
+	.quota-unit--selected {
+		color: rgba(255, 255, 255, 0.7);
 	}
 
 	.package-price {
 		flex-direction: row;
 		align-items: baseline;
-		margin-bottom: 6rpx;
 	}
 
 	.price-current {
-		font-size: 34rpx;
-		font-weight: 600;
-		color: #f56c6c;
+		font-size: 36rpx;
+		font-weight: 700;
+		color: #9A7836;
+	}
+
+	.price-current--selected {
+		color: #D8B878;
 	}
 
 	.price-original {
-		font-size: 24rpx;
-		color: #C0C4CC;
+		font-size: 22rpx;
+		color: #A0A4AE;
 		text-decoration: line-through;
-		margin-left: 8rpx;
+		margin-right: 10rpx;
 	}
 
 	.package-desc {
 		font-size: 22rpx;
-		color: #909399;
+		color: #8A8E99;
+		margin-top: 12rpx;
+	}
+
+	.package-desc--selected {
+		color: rgba(255, 255, 255, 0.56);
 	}
 
 	.package-check {
-		width: 40rpx;
-		height: 40rpx;
-		background-color: #00C28A;
-		border-radius: 20rpx;
+		width: 42rpx;
+		height: 42rpx;
+		background-color: #D8B878;
+		border-radius: 21rpx;
 		align-items: center;
 		justify-content: center;
 	}
 
+	.package-uncheck {
+		width: 40rpx;
+		height: 40rpx;
+		border-radius: 20rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #D5D2C8;
+	}
+
 	.check-icon {
-		font-family: FontAwesome;
-		font-size: 20rpx;
-		color: #FFFFFF;
+		font-family: 'Font Awesome 6 Free';
+		font-weight: 900;
+		font-size: 19rpx;
+		color: #141821;
 	}
 
 	.loading-container {
 		align-items: center;
-		padding: 40rpx;
+		padding: 60rpx;
 	}
 
 	.loading-text {
-		font-size: 28rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 	}
 
 	.bottom-bar {
@@ -313,27 +365,32 @@
 		left: 0;
 		right: 0;
 		background-color: #FFFFFF;
-		padding: 20rpx 30rpx;
-		box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
+		border-top-width: 1rpx;
+		border-top-style: solid;
+		border-top-color: #ECEAE3;
+		padding: 20rpx 28rpx;
 		padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
 	}
 
 	.purchase-btn {
-		background-color: #00C28A;
+		background-color: #141821;
 		height: 88rpx;
-		border-radius: 16rpx;
+		border-radius: 999rpx;
 		align-items: center;
 		justify-content: center;
 	}
 
 	.purchase-btn.disabled {
-		background-color: #A0CFBE;
-		opacity: 0.8;
+		background-color: #D5D2C8;
 	}
 
 	.purchase-btn-text {
-		font-size: 30rpx;
-		font-weight: 500;
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.purchase-btn.disabled .purchase-btn-text {
 		color: #FFFFFF;
 	}
 

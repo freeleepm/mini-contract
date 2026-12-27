@@ -20,11 +20,11 @@
 		flex: 1;
 		align-items: center;
 		justify-content: center;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 
 	.redirect-text {
 		font-size: 28rpx;
-		color: #64748B;
+		color: #8A8E99;
 	}
 </style>

@@ -1,105 +1,139 @@
 <template>
-  <view class="page-container">
-    <!-- 消息列表区域 -->
-    <scroll-view 
-      class="messages-scroll" 
+  <view class="chat-root">
+    <!-- 消息列表区 -->
+    <scroll-view
+      class="messages-scroll"
       scroll-y="true"
       :scroll-into-view="scrollIntoView"
       :scroll-with-animation="true"
+      :show-scrollbar="false"
+      :enhanced="true"
     >
       <view class="messages-container">
-        <!-- AI 生成内容告知：进入对话后保持首屏可见，随消息自然滚动 -->
+        <!-- AI 生成内容告知（严格保留微信审核合规文案，上下舒展轻盈排版） -->
         <view class="chat-ai-disclosure">
-          <view class="chat-ai-disclosure-badge">
-            <text class="chat-ai-disclosure-badge-text">AI生成内容</text>
+          <view class="chat-ai-disclosure-head">
+            <view class="chat-ai-disclosure-badge">
+              <text class="chat-ai-disclosure-badge-text">AI生成内容</text>
+            </view>
+            <text class="chat-ai-disclosure-title">使用前请仔细核对条款</text>
           </view>
           <text class="chat-ai-disclosure-text">本对话使用人工智能生成合同内容，生成结果仅供参考，不构成法律意见，请核对确认后使用。</text>
         </view>
 
-        <!-- 消息列表 -->
-        <view 
-          v-for="(message, index) in messageList" 
-          :key="message.id"
-          :id="'msg-' + index"
-          class="message-item"
-          :class="message.role === 'user' ? 'message-user' : 'message-ai'"
-        >
-          <!-- AI消息 -->
-          <view v-if="message.role === 'assistant'" class="message-wrapper">
-            <view class="message-avatar message-avatar-ai">
-              <text class="avatar-text">AI</text>
+        <!-- 空对话欢迎引导卡 -->
+        <view v-if="messageList.length === 0 && !sending" class="welcome-card">
+          <view class="welcome-ico-box">
+            <text class="fa fa-feather-pointed welcome-ico"></text>
+          </view>
+          <text class="welcome-title">神笔起草助手</text>
+          <text class="welcome-desc">告诉我合同类型、双方主体、金额或核心约定，我将为您梳理并起草专业合同条款</text>
+
+          <view class="sample-list">
+            <view
+              v-for="(sample, sidx) in quickSamples"
+              :key="sidx"
+              class="sample-pill v2-pressable"
+              @click="useSample(sample)"
+            >
+              <text class="sample-text">{{ sample }}</text>
+              <text class="fa fa-arrow-right sample-arrow"></text>
             </view>
-            <view class="message-content">
-              <view class="message-bubble message-bubble-ai">
-                <rich-text class="message-text" :nodes="parseMarkdown(message.content)"></rich-text>
+          </view>
+        </view>
+
+        <!-- 对话消息流 -->
+        <view
+          v-for="(message, index) in messageList"
+          :key="message.id || index"
+          :id="'msg-' + index"
+          class="message-row"
+          :class="message.role === 'user' ? 'message-row--user' : 'message-row--ai'"
+        >
+          <!-- AI 助手消息 -->
+          <view v-if="message.role === 'assistant'" class="msg-wrap msg-wrap--ai">
+            <view class="avatar avatar--ai">
+              <text class="fa fa-feather-pointed avatar-ico-ai"></text>
+            </view>
+            <view class="msg-body msg-body--ai">
+              <view class="bubble bubble--ai">
+                <rich-text class="bubble-rich" :nodes="parseMarkdown(message.content)"></rich-text>
               </view>
-              <text class="message-time">{{ formatTime(message.createTime) }}</text>
+              <text class="msg-time">{{ formatTime(message.createTime) }}</text>
             </view>
           </view>
 
           <!-- 用户消息 -->
-          <view v-else class="message-wrapper">
-            <view class="message-content">
-              <view class="message-bubble message-bubble-user">
-                <text class="message-text">{{ message.content }}</text>
+          <view v-else class="msg-wrap msg-wrap--user">
+            <view class="msg-body msg-body--user">
+              <view class="bubble bubble--user">
+                <text class="bubble-user-text">{{ message.content }}</text>
               </view>
-              <text class="message-time">{{ formatTime(message.createTime) }}</text>
+              <text class="msg-time msg-time--user">{{ formatTime(message.createTime) }}</text>
             </view>
-            <view class="message-avatar message-avatar-user">
-              <text class="avatar-text">{{ getUserInitial() }}</text>
+            <view class="avatar avatar--user">
+              <text class="avatar-char">{{ getUserInitial() }}</text>
             </view>
           </view>
         </view>
 
-        <!-- 加载中提示 -->
-        <view v-if="sending" class="message-item message-ai">
-          <view class="message-wrapper">
-            <view class="message-avatar message-avatar-ai">
-              <text class="avatar-text">AI</text>
+        <!-- AI 思考中气泡 -->
+        <view v-if="sending" id="msg-loading" class="message-row message-row--ai">
+          <view class="msg-wrap msg-wrap--ai">
+            <view class="avatar avatar--ai">
+              <text class="fa fa-feather-pointed avatar-ico-ai"></text>
             </view>
-            <view class="message-content">
-              <view class="message-bubble message-bubble-ai">
-                <text class="message-text loading-text">
-                  <text class="dot">·</text>
-                  <text class="dot">·</text>
-                  <text class="dot">·</text>
-                </text>
+            <view class="msg-body msg-body--ai">
+              <view class="bubble bubble--ai bubble--thinking">
+                <text class="thinking-text">正在为您梳理合同条款...</text>
               </view>
             </view>
           </view>
         </view>
+
+        <view class="bottom-pad"></view>
       </view>
     </scroll-view>
 
-    <!-- 输入区域 -->
-    <view class="input-area">
-      <view class="input-container">
-        <textarea 
-          v-model="inputText"
-          class="input-field"
-          placeholder="输入您的问题或需求..."
-          :auto-height="true"
-          :maxlength="500"
-          @input="handleInput"
-        />
-        <view 
-          class="send-button"
-          :class="{ 'send-button-disabled': !canSend }"
-          @click="handleSend"
+    <!-- 底部一体式法务输入台 -->
+    <view class="composer-dock">
+      <!-- 快捷工具条 -->
+      <view class="tool-bar">
+        <view v-if="contractId > 0" class="tool-pill tool-pill--gold v2-pressable" @click="viewPdf">
+          <text class="fa fa-file-pdf tool-ico-gold"></text>
+          <text class="tool-text-gold">查看 PDF</text>
+        </view>
+        <view
+          class="tool-pill tool-pill--primary v2-pressable"
+          @click="handleGenerateContract"
         >
-          <text class="fa fa-send send-icon"></text>
+          <text class="fa fa-file-signature tool-ico-primary"></text>
+          <text class="tool-text-primary">生成正式合同</text>
+        </view>
+        <view class="tool-pill tool-pill--ghost v2-pressable" @click="handleViewHistory">
+          <text class="fa fa-clock-rotate-left tool-ico-ghost"></text>
+          <text class="tool-text-ghost">历史对话</text>
         </view>
       </view>
-      
-      <!-- 快捷操作 -->
-      <view class="quick-actions">
-        <view class="action-button" @click="handleGenerateContract">
-          <text class="fa fa-file-text action-icon"></text>
-          <text class="action-text">生成合同</text>
-        </view>
-        <view class="action-button" @click="handleViewHistory">
-          <text class="fa fa-history action-icon"></text>
-          <text class="action-text">查看历史</text>
+
+      <!-- 纯白输入胶囊 -->
+      <view class="input-box">
+        <textarea
+          v-model="inputText"
+          class="input-field"
+          placeholder="描述您的合同需求、主体或条款要求..."
+          placeholder-style="color: #9EA2AC;"
+          :auto-height="true"
+          :maxlength="500"
+          :cursor-spacing="20"
+          @input="handleInput"
+        />
+        <view
+          class="send-btn v2-pressable"
+          :class="{ 'send-btn--disabled': !canSend }"
+          @click="handleSend"
+        >
+          <text class="fa fa-arrow-up send-ico"></text>
         </view>
       </view>
     </view>
@@ -107,9 +141,8 @@
 </template>
 
 <script>
-import { getMessageList, sendMessage, generateContract } from '../../api/ai-draft/index.uts'
+import { getConversation, getMessageList, sendMessage, generateContract } from '../../api/ai-draft/index.uts';
 
-// 消息项接口定义
 interface MessageItem {
   id: number;
   role: string;
@@ -121,487 +154,646 @@ export default {
   data() {
     return {
       conversationId: 0,
+      contractId: 0,
       messageList: [] as MessageItem[],
       inputText: '',
       sending: false,
       scrollIntoView: '',
-      initialPrompt: ''
-    }
+      initialPrompt: '',
+      quickSamples: [
+        '起草一份软件外包开发合同，总额 8 万元分三期付款',
+        '帮我写一份个人房屋租赁合同，押一付三，租期一年',
+        '拟定一份员工保密与竞业限制协议，保护核心技术资料'
+      ] as string[]
+    };
   },
   computed: {
-    canSend() {
-      return this.inputText.trim().length > 0 && !this.sending
+    canSend(): boolean {
+      return this.inputText.trim().length > 0 && !this.sending;
     }
   },
   onLoad(options) {
-    this.conversationId = parseInt(options.conversationId || '0')
+    this.conversationId = parseInt(options.conversationId || '0');
     const decoded = decodeURIComponent(options.prompt ?? '');
-    this.initialPrompt = decoded || ''
-    
+    this.initialPrompt = decoded || '';
+
     if (this.conversationId) {
-      this.loadMessages()
+      this.loadMessages();
     }
-    
-    // 如果有初始提示词，自动发送
+
     if (this.initialPrompt) {
-      this.inputText = this.initialPrompt
-      this.handleSend()
+      this.inputText = this.initialPrompt;
+      this.handleSend();
     }
   },
+  onShow() {
+    if (this.conversationId > 0) this.refreshContract();
+  },
   methods: {
+    async refreshContract() {
+      const id = this.conversationId;
+      // 先从本地映射立即恢复，避免等待接口期间按钮闪烁
+      try {
+        const rawMap = uni.getStorageSync('ai_draft_conv_contract_map');
+        if (rawMap) {
+          const map = typeof rawMap === 'string' ? JSON.parse(rawMap) : rawMap;
+          const cachedId = Number(map[String(id)] || 0);
+          if (cachedId > 0 && this.contractId === 0) {
+            this.contractId = cachedId;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const res = await getConversation(id) as any;
+        // request() 已自动解包，直接返回 ConversationRespVO（同时兼容未解包的 { code, data }）
+        const data = (res && res.code === 0 && res.data) ? res.data : res;
+        const serverContractId = Number(data?.contractId || 0);
+        if (this.conversationId === id && serverContractId > 0) {
+          this.contractId = serverContractId;
+          try {
+            const rawMap = uni.getStorageSync('ai_draft_conv_contract_map');
+            const map = rawMap ? (typeof rawMap === 'string' ? JSON.parse(rawMap) : rawMap) : {};
+            map[String(id)] = serverContractId;
+            uni.setStorageSync('ai_draft_conv_contract_map', JSON.stringify(map));
+          } catch (e) {}
+        }
+      } catch (e) { /* 对话消息可独立加载 */ }
+    },
+    viewPdf() {
+      if (this.contractId > 0) uni.navigateTo({ url: '/pages/ai-draft/preview?from=chat&contractId=' + this.contractId });
+    },
+    useSample(text: string) {
+      this.inputText = text;
+      this.handleSend();
+    },
+
     async loadMessages() {
       try {
-        const res = await getMessageList(this.conversationId)
+        const res = await getMessageList(this.conversationId);
         if (res.code === 0) {
-          this.messageList = (res.data || []) as MessageItem[]
-          // 延迟滚动确保DOM更新完成
+          this.messageList = (res.data || []) as MessageItem[];
           setTimeout(() => {
-            this.scrollToBottom()
-          }, 300)
+            this.scrollToBottom();
+          }, 260);
         }
       } catch (error: any) {
-        console.error('加载消息失败:', error)
+        console.error('加载消息失败:', error);
         uni.showToast({
           title: '加载失败',
           icon: 'none'
-        })
+        });
       }
     },
-    
+
     async handleSend() {
-      if (!this.canSend) return
-      
-      const content = this.inputText.trim()
-      this.inputText = ''
-      this.sending = true
-      
-      // 显示"AI正在思考"后立即滚动
-      setTimeout(() => {
-        this.scrollToBottom()
-      }, 100)
-      
+      if (!this.canSend) return;
+
+      const content = this.inputText.trim();
+      const tempId = -Date.now();
+      this.inputText = '';
+
+      // 乐观更新：发送瞬间立即上屏展示用户消息，无需等待 AI 回复完成
+      this.messageList.push({
+        id: tempId,
+        role: 'user',
+        content,
+        createTime: new Date().toISOString()
+      });
+      this.sending = true;
+
+      this.$nextTick(() => {
+        this.scrollIntoView = 'msg-loading';
+      });
+
       try {
         const res = await sendMessage({
           conversationId: this.conversationId,
           content: content
-        })
-        
+        });
+
         if (res.code === 0) {
-          // 重新加载消息列表
-          await this.loadMessages()
-          // 确保滚动到最新消息（加载完成后再次滚动）
+          await this.loadMessages();
           setTimeout(() => {
-            this.scrollToBottom()
-          }, 400)
+            this.scrollToBottom();
+          }, 260);
         } else {
+          this.messageList = this.messageList.filter(m => m.id !== tempId);
+          this.inputText = content;
           uni.showToast({
             title: res.msg || '发送失败',
             icon: 'none'
-          })
+          });
         }
       } catch (error: any) {
-        console.error('发送消息失败:', error)
+        console.error('发送消息失败:', error);
+        this.messageList = this.messageList.filter(m => m.id !== tempId);
+        this.inputText = content;
         uni.showToast({
-          title: error?.message || 'AI服务暂时不可用，请稍后重试',
+          title: error?.message || 'AI 服务暂时不可用，请稍后重试',
           icon: 'none'
-        })
+        });
       } finally {
-        this.sending = false
+        this.sending = false;
       }
     },
-    
+
     handleInput(e: { detail: { value: string } }) {
-      this.inputText = e.detail.value
+      this.inputText = e.detail.value;
     },
-    
+
     async handleGenerateContract() {
-      // 检查conversationId
       if (!this.conversationId) {
         uni.showToast({
           title: '会话ID无效',
           icon: 'none'
-        })
-        return
+        });
+        return;
       }
-      
+
       uni.showModal({
-        title: '生成合同',
-        content: '确定根据当前对话生成合同内容吗？',
+        title: '生成正式合同',
+        content: '确定根据当前对话内容生成完整合同文书吗？',
+        confirmColor: '#141821',
         success: async (res) => {
           if (res.confirm) {
-            console.log('开始生成合同，conversationId:', this.conversationId)
-            uni.showLoading({ title: '生成中...' })
+            uni.showLoading({ title: '生成中...' });
             try {
               const result = await generateContract({
                 conversationId: this.conversationId
-              })
-              console.log('生成合同结果:', result)
-              uni.hideLoading()
-              
+              });
+              uni.hideLoading();
+
               if (result.code === 0 && result.data) {
+                this.contractId = Number(result.data);
+                try {
+                  const rawMap = uni.getStorageSync('ai_draft_conv_contract_map');
+                  const map = rawMap ? (typeof rawMap === 'string' ? JSON.parse(rawMap) : rawMap) : {};
+                  map[String(this.conversationId)] = result.data;
+                  uni.setStorageSync('ai_draft_conv_contract_map', JSON.stringify(map));
+                } catch (e) {}
+
                 uni.showToast({
-                  title: '生成成功',
+                  title: '合同已生成',
                   icon: 'success'
-                })
-                // 跳转到合同编辑页
+                });
                 setTimeout(() => {
                   uni.navigateTo({
                     url: `/pages/ai-draft/editor?contractId=${result.data}`
-                  })
-                }, 1500)
+                  });
+                }, 1200);
               } else {
-                console.error('生成失败，result:', result)
                 uni.showToast({
                   title: result.msg || '生成失败',
                   icon: 'none'
-                })
+                });
               }
             } catch (error: any) {
-              console.error('生成合同异常:', error)
-              uni.hideLoading()
+              uni.hideLoading();
               uni.showToast({
-                title: error?.message || 'AI生成失败，请稍后重试',
+                title: error?.message || 'AI 生成失败，请稍后重试',
                 icon: 'none'
-              })
+              });
             }
           }
         }
-      })
+      });
     },
-    
+
     handleViewHistory() {
       uni.navigateTo({
         url: '/pages/ai-draft/history'
-      })
+      });
     },
-    
+
     scrollToBottom() {
       if (this.messageList.length > 0) {
-        this.scrollIntoView = 'msg-' + (this.messageList.length - 1)
+        this.scrollIntoView = 'msg-' + (this.messageList.length - 1);
       }
     },
-    
+
     formatTime(time: string | undefined) {
-      if (!time) return ''
-      const date = new Date(time)
-      const hours = date.getHours().toString().padStart(2, '0')
-      const minutes = date.getMinutes().toString().padStart(2, '0')
-      return `${hours}:${minutes}`
+      if (!time) return '';
+      const date = new Date(time);
+      if (isNaN(date.getTime())) return '';
+      const hours = date.getHours().toString().padStart(2, '0');
+      const minutes = date.getMinutes().toString().padStart(2, '0');
+      return `${hours}:${minutes}`;
     },
-    
+
     getUserInitial() {
-      // 获取用户名首字母，这里暂时返回固定值
-      // 实际应该从用户信息中获取
-      const userName = uni.getStorageSync('userName') || '用户'
-      return userName.substring(0, 1)
+      try {
+        const raw = uni.getStorageSync('userInfo');
+        if (raw) {
+          const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          const name = obj?.nickname || obj?.name || '';
+          if (name) return String(name).substring(0, 1);
+        }
+      } catch (e) {}
+      const userName = uni.getStorageSync('userName') || '我';
+      return String(userName).substring(0, 1);
     },
-    
+
     parseMarkdown(content: string | undefined) {
-      if (!content) return ''
-      
-      let html = content
-      
-      // 转义HTML特殊字符
+      if (!content) return '';
+      let html = content;
       html = html.replace(/&/g, '&amp;')
                  .replace(/</g, '&lt;')
-                 .replace(/>/g, '&gt;')
-      
-      // 解析标题 (##)
-      html = html.replace(/^### (.*?)$/gm, '<div style="font-size: 32rpx; font-weight: 600; margin: 16rpx 0; color: #303133;">$1</div>')
-      html = html.replace(/^## (.*?)$/gm, '<div style="font-size: 36rpx; font-weight: 600; margin: 20rpx 0; color: #303133;">$1</div>')
-      html = html.replace(/^# (.*?)$/gm, '<div style="font-size: 40rpx; font-weight: 600; margin: 24rpx 0; color: #303133;">$1</div>')
-      
-      // 解析加粗 **text**
-      html = html.replace(/\*\*([^*]+?)\*\*/g, '<span style="font-weight: 600; color: #303133;">$1</span>')
-      
-      // 解析斜体 *text*
-      html = html.replace(/\*([^*]+?)\*/g, '<span style="font-style: italic;">$1</span>')
-      
-      // 解析无序列表
-      html = html.replace(/^[-*] (.+)$/gm, '<div style="margin: 8rpx 0 8rpx 24rpx;">• $1</div>')
-      
-      // 解析有序列表
-      html = html.replace(/^(\d+)\. (.+)$/gm, '<div style="margin: 8rpx 0 8rpx 24rpx;">$1. $2</div>')
-      
-      // 解析换行
-      html = html.replace(/\n/g, '<br/>')
-      
-      // 包装在div中
-      return `<div style="font-size: 28rpx; line-height: 1.6; color: #303133; word-wrap: break-word;">${html}</div>`
+                 .replace(/>/g, '&gt;');
+      html = html.replace(/^### (.*?)$/gm, '<div style="font-size: 28rpx; font-weight: 700; margin: 14rpx 0 8rpx; color: #141821;">$1</div>');
+      html = html.replace(/^## (.*?)$/gm, '<div style="font-size: 30rpx; font-weight: 700; margin: 18rpx 0 10rpx; color: #141821;">$1</div>');
+      html = html.replace(/^# (.*?)$/gm, '<div style="font-size: 32rpx; font-weight: 700; margin: 20rpx 0 12rpx; color: #141821;">$1</div>');
+      html = html.replace(/\*\*([^*]+?)\*\*/g, '<span style="font-weight: 700; color: #141821;">$1</span>');
+      html = html.replace(/\*([^*]+?)\*/g, '<span style="font-style: italic;">$1</span>');
+      html = html.replace(/^[-*] (.+)$/gm, '<div style="margin: 6rpx 0 6rpx 18rpx;">• $1</div>');
+      html = html.replace(/^(\d+)\. (.+)$/gm, '<div style="margin: 6rpx 0 6rpx 18rpx;">$1. $2</div>');
+      html = html.replace(/\n/g, '<br/>');
+      return `<div style="font-size: 26rpx; line-height: 1.65; color: #2B303A; word-wrap: break-word;">${html}</div>`;
     }
   }
-}
+};
 </script>
 
-<style>
-.page-container {
-  flex: 1;
-  background-color: #F7F9FC;
+<style lang="scss">
+@import url("../../static/styles/fontawesome.css");
+
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
+}
+
+.chat-root {
+  height: 100vh;
+  background-color: #F4F3EF;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .messages-scroll {
   flex: 1;
+  height: 0;
 }
 
 .messages-container {
-  padding: 30rpx;
+  padding: 20rpx 28rpx 20rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
-/* 对话页人工智能生成内容告知 */
+/* 暖金轻盈合规告知条（上下舒展排版） */
 .chat-ai-disclosure {
+  background-color: #FAF6EC;
+  border: 1rpx solid #EAE0C8;
+  border-radius: 20rpx;
+  padding: 18rpx 22rpx;
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-ai-disclosure-head {
+  display: flex;
   flex-direction: row;
-  align-items: flex-start;
-  padding: 20rpx 22rpx;
-  margin-bottom: 30rpx;
-  background-color: #EDF6FF;
-  border-width: 2rpx;
-  border-color: #A8CCFF;
-  border-radius: 14rpx;
+  align-items: center;
+  margin-bottom: 8rpx;
 }
 
 .chat-ai-disclosure-badge {
-  flex-shrink: 0;
-  padding: 5rpx 10rpx;
-  margin-right: 16rpx;
-  background-color: #0D7CFF;
+  height: 34rpx;
+  padding: 0 12rpx;
   border-radius: 8rpx;
+  background-color: #EFE5CE;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .chat-ai-disclosure-badge-text {
-  color: #FFFFFF;
-  font-size: 21rpx;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #8E6D2F;
+}
+
+.chat-ai-disclosure-title {
+  font-size: 22rpx;
   font-weight: 600;
-  line-height: 30rpx;
+  color: #5C5342;
 }
 
 .chat-ai-disclosure-text {
-  flex: 1;
-  min-width: 0;
-  color: #46698D;
-  font-size: 24rpx;
+  font-size: 21rpx;
+  color: #7D7566;
+  line-height: 32rpx;
+}
+
+/* 欢迎引导卡 */
+.welcome-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 40rpx 26rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.welcome-ico-box {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 24rpx;
+  background-color: #141821;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.welcome-ico {
+  font-size: 36rpx;
+  color: #D8B878;
+}
+
+.welcome-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 10rpx;
+}
+
+.welcome-desc {
+  font-size: 23rpx;
+  color: #8E939E;
+  text-align: center;
   line-height: 36rpx;
+  margin-bottom: 28rpx;
 }
 
-.message-item {
-  margin-bottom: 30rpx;
+.sample-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.message-wrapper {
+.sample-pill {
+  background-color: #FAF9F6;
+  border: 1rpx solid #ECEAE3;
+  border-radius: 18rpx;
+  padding: 20rpx 22rpx;
+  margin-bottom: 14rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sample-pill:last-child {
+  margin-bottom: 0;
+}
+
+.sample-text {
+  flex: 1;
+  font-size: 23rpx;
+  color: #2B303A;
+  line-height: 34rpx;
+  margin-right: 14rpx;
+}
+
+.sample-arrow {
+  font-size: 20rpx;
+  color: #9A7836;
+  flex-shrink: 0;
+}
+
+/* 消息行 */
+.message-row {
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-wrap {
+  display: flex;
   flex-direction: row;
   align-items: flex-start;
 }
 
-.message-ai .message-wrapper {
-  justify-content: flex-start;
-}
-
-.message-user .message-wrapper {
+.msg-wrap--user {
   justify-content: flex-end;
 }
 
-.message-avatar {
-  width: 70rpx;
-  height: 70rpx;
-  border-radius: 35rpx;
+.avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-/* AI头像 - 渐变背景 */
-.message-avatar-ai {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border: 2rpx solid rgba(102, 126, 234, 0.3);
+.avatar--ai {
+  background-color: #141821;
+  margin-right: 16rpx;
 }
 
-/* 用户头像 - 标准文字头像 */
-.message-avatar-user {
-  background-color: #F0F7FF;
-  border: 1rpx solid rgba(24, 144, 255, 0.2);
+.avatar-ico-ai {
+  font-size: 26rpx;
+  color: #D8B878;
 }
 
-/* 头像文字 */
-.avatar-text {
-  font-size: 28rpx;
-  font-weight: 600;
+.avatar--user {
+  background-color: #F6EFE0;
+  margin-left: 16rpx;
 }
 
-.message-avatar-ai .avatar-text {
-  color: #FFFFFF;
+.avatar-char {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #9A7836;
 }
 
-.message-avatar-user .avatar-text {
-  color: #1890FF;
+.msg-body {
+  max-width: 78%;
+  display: flex;
+  flex-direction: column;
 }
 
-.message-content {
-  flex: 1;
-  max-width: 70%;
-}
-
-.message-ai .message-content {
-  margin-left: 20rpx;
-  align-items: flex-start;
-}
-
-.message-user .message-content {
-  margin-right: 20rpx;
+.msg-body--user {
   align-items: flex-end;
 }
 
-.message-bubble {
-  padding: 24rpx 30rpx;
-  border-radius: 16rpx;
-  margin-bottom: 8rpx;
+.bubble {
+  padding: 22rpx 24rpx;
+  border-radius: 24rpx;
+  box-sizing: border-box;
 }
 
-.message-bubble-ai {
+.bubble--ai {
   background-color: #FFFFFF;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+  border: 1rpx solid #ECEAE3;
+  border-top-left-radius: 8rpx;
 }
 
-.message-bubble-user {
-  background-color: #1890FF;
+.bubble--user {
+  background-color: #141821;
+  border-top-right-radius: 8rpx;
 }
 
-.message-text {
-  font-size: 28rpx;
-  line-height: 1.6;
-}
-
-.message-bubble-ai .message-text {
-  color: #303133;
-}
-
-.message-bubble-user .message-text {
+.bubble-user-text {
+  font-size: 26rpx;
   color: #FFFFFF;
+  line-height: 40rpx;
+  word-break: break-all;
 }
 
-.loading-text {
-  color: #909399;
-  font-size: 32rpx;
+.bubble--thinking {
+  padding: 18rpx 24rpx;
+}
+
+.thinking-text {
+  font-size: 24rpx;
+  color: #9A7836;
+}
+
+.msg-time {
+  font-size: 20rpx;
+  color: #A0A4AE;
+  margin-top: 8rpx;
+  padding: 0 6rpx;
+}
+
+.msg-time--user {
+  text-align: right;
+}
+
+.bottom-pad {
+  height: 24rpx;
+}
+
+/* 底部一体式法务输入台 */
+.composer-dock {
+  background-color: #F4F3EF;
+  border-top: 1rpx solid #E7E4DC;
+  padding: 16rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tool-bar {
+  flex-wrap: wrap;
+  row-gap: 10rpx;
   display: flex;
   flex-direction: row;
   align-items: center;
+  margin-bottom: 14rpx;
 }
 
-.loading-text .dot {
-  animation: loading 1.4s infinite;
-  margin: 0 4rpx;
+.tool-pill {
+  height: 54rpx;
+  padding: 0 22rpx;
+  border-radius: 27rpx;
+  margin-right: 14rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
 }
 
-.loading-text .dot:nth-child(1) {
-  animation-delay: 0s;
+.tool-pill--primary {
+  background-color: #141821;
 }
 
-.loading-text .dot:nth-child(2) {
-  animation-delay: 0.2s;
+.tool-pill--gold {
+  background-color: #FAF6EC;
+  border: 1rpx solid #E5D4AC;
 }
 
-.loading-text .dot:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes loading {
-  0%, 60%, 100% {
-    opacity: 0.3;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-10rpx);
-  }
-}
-
-.message-time {
-  font-size: 22rpx;
-  color: #909399;
-}
-
-/* 输入区域 */
-.input-area {
+.tool-pill--ghost {
   background-color: #FFFFFF;
-  border-top: 1rpx solid #EBEEF5;
-  padding: 20rpx 30rpx;
+  border: 1rpx solid #E5E2D9;
 }
 
-.input-container {
+.tool-ico-primary {
+  font-size: 21rpx;
+  color: #D8B878;
+  margin-right: 8rpx;
+}
+
+.tool-text-primary {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #D8B878;
+}
+
+.tool-ico-gold {
+  font-size: 21rpx;
+  color: #9A7836;
+  margin-right: 8rpx;
+}
+
+.tool-text-gold {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #9A7836;
+}
+
+.tool-ico-ghost {
+  font-size: 21rpx;
+  color: #5C616B;
+  margin-right: 8rpx;
+}
+
+.tool-text-ghost {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #5C616B;
+}
+
+.input-box {
+  background-color: #FFFFFF;
+  border: 1rpx solid #ECEAE3;
+  border-radius: 30rpx;
+  padding: 12rpx 12rpx 12rpx 24rpx;
+  display: flex;
   flex-direction: row;
   align-items: flex-end;
-  margin-bottom: 20rpx;
 }
 
 .input-field {
   flex: 1;
-  min-height: 70rpx;
-  max-height: 200rpx;
-  padding: 16rpx 20rpx;
-  background-color: #F5F7FA;
-  border-radius: 16rpx;
-  font-size: 28rpx;
-  color: #303133;
-  margin-right: 16rpx;
+  min-width: 0;
+  min-height: 48rpx;
+  max-height: 180rpx;
+  font-size: 26rpx;
+  color: #141821;
+  line-height: 40rpx;
+  padding: 8rpx 0;
 }
 
-.send-button {
-  width: 70rpx;
-  height: 70rpx;
-  border-radius: 35rpx;
-  background-color: #00C28A;
+.send-btn {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 32rpx;
+  background-color: #141821;
+  margin-left: 14rpx;
+  flex-shrink: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  padding: 0;
-  transition: all 0.3s ease;
 }
 
-.send-button:active {
-  background-color: #00A070;
-  transform: scale(0.95);
+.send-btn--disabled {
+  background-color: #D8D4C9;
 }
 
-.send-button-disabled {
-  background-color: #A0CFBE;
-  opacity: 0.6;
-}
-
-.send-icon {
-  font-size: 32rpx;
-  color: #FFFFFF;
-}
-
-.quick-actions {
-  flex-direction: row;
-  gap: 20rpx;
-}
-
-.action-button {
-  flex: 1;
-  height: 80rpx;
-  background-color: #FFFFFF;
-  border-radius: 12rpx;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  border: 1rpx solid #EBEEF5;
-  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
-}
-
-.action-button:active {
-  background-color: #F5F7FA;
-  transform: scale(0.98);
-}
-
-.action-icon {
-  font-size: 32rpx;
-  color: #00C28A;
-  margin-right: 8rpx;
-}
-
-.action-text {
-  font-size: 28rpx;
-  color: #303133;
-  font-weight: 500;
+.send-ico {
+  font-size: 26rpx;
+  color: #D8B878;
 }
 </style>

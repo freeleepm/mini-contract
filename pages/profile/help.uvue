@@ -29,8 +29,8 @@
 					},
 					{
 						id: 3,
-						title: '什么是天眼审查？',
-						content: '天眼审查是 AI 驱动的合同风险审核功能，帮助您在签署前识别潜在法律风险。使用方法：\n1. 在合同详情页面点击"天眼审查"按钮\n2. AI 自动分析合同全文内容\n3. 系统列出发现的风险项并标注风险等级\n4. 针对每个风险项给出具体修改建议\n建议在签署重要合同前使用此功能进行风险把控。'
+						title: '什么是法眼审查？',
+						content: '法眼审查是 AI 驱动的合同风险审核功能，帮助您在签署前识别潜在法律风险。使用方法：\n1. 在合同详情页面点击"法眼审查"按钮\n2. AI 自动分析合同全文内容\n3. 系统列出发现的风险项并标注风险等级\n4. 针对每个风险项给出具体修改建议\n建议在签署重要合同前使用此功能进行风险把控。'
 					},
 					{
 						id: 4,
@@ -227,7 +227,7 @@
 <template>
 	<view class="container">
 		<!-- 内容区域 -->
-		<scroll-view class="content-section" scroll-y="true">
+		<scroll-view class="content-section" scroll-y="true" :show-scrollbar="false" :enhanced="true">
 			<!-- 搜索框 -->
 			<view class="search-box">
 				<text class="search-icon fa fa-search"></text>
@@ -327,97 +327,105 @@
 	
 	.container {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 	
-	/* 内容区域样式 */
 	.content-section {
 		flex: 1;
-		padding: 30rpx;
+		padding: 24rpx 28rpx 48rpx;
 	}
 	
-	/* 搜索框样式 */
+	/* 搜索框 */
 	.search-box {
 		background-color: #FFFFFF;
-		height: 80rpx;
-		border-radius: 40rpx;
+		height: 82rpx;
+		border-radius: 999rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
 		flex-direction: row;
 		align-items: center;
-		padding: 0 30rpx;
-		margin-bottom: 30rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+		padding: 0 28rpx;
+		margin-bottom: 24rpx;
 	}
 	
 	.search-icon {
-		font-size: 30rpx;
-		color: #909399;
-		margin-right: 20rpx;
+		font-size: 26rpx;
+		color: #8A8E99;
+		margin-right: 16rpx;
 	}
 	
 	.search-input {
 		flex: 1;
-		height: 80rpx;
-		font-size: 28rpx;
-		color: #303133;
+		height: 82rpx;
+		font-size: 27rpx;
+		color: #141821;
 	}
 	
 	.clear-icon {
-		font-size: 28rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 		margin-left: 10rpx;
 	}
 	
 	/* 搜索结果提示 */
 	.no-result {
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 60rpx 30rpx;
-		margin-bottom: 30rpx;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 64rpx 30rpx;
+		margin-bottom: 24rpx;
 		align-items: center;
 		justify-content: center;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
 	}
 	
 	.no-result-text {
-		font-size: 28rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
 	}
 	
-	/* 常见问题样式 */
+	/* 常见问题卡片 */
 	.faq-section {
 		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 30rpx;
-		margin-bottom: 30rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 28rpx 26rpx;
+		margin-bottom: 24rpx;
 	}
 	
 	.section-header {
-		margin-bottom: 20rpx;
+		margin-bottom: 16rpx;
 	}
 	
 	.section-title {
-		font-size: 32rpx;
-		font-weight: 600;
-		color: #303133;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
 		flex-direction: row;
 		align-items: center;
 	}
 	
 	.result-count {
-		font-size: 24rpx;
-		color: #909399;
-		margin-left: 10rpx;
-		font-weight: normal;
+		font-size: 22rpx;
+		color: #9A7836;
+		margin-left: 12rpx;
+		font-weight: 600;
 	}
 	
 	.faq-item {
-		padding: 20rpx 0;
-		border-bottom: 1rpx solid #EBEEF5;
+		padding: 22rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
 	}
 	
 	.faq-item:last-child {
-		border-bottom: none;
+		border-bottom-width: 0;
+		padding-bottom: 4rpx;
 	}
 	
 	.faq-question {
@@ -427,58 +435,59 @@
 	}
 	
 	.question-text {
-		font-size: 28rpx;
-		color: #303133;
+		font-size: 27rpx;
+		font-weight: 600;
+		color: #141821;
 		flex: 1;
+		padding-right: 16rpx;
 	}
 	
 	.arrow-icon {
-		font-size: 24rpx;
-		color: #909399;
-		width: 40rpx;
+		font-size: 22rpx;
+		color: #A0A4AE;
+		width: 36rpx;
 		text-align: center;
 	}
 	
 	.faq-answer {
-		margin-top: 20rpx;
-		padding: 20rpx;
-		background-color: #F5F7FA;
-		border-radius: 8rpx;
+		margin-top: 16rpx;
+		padding: 20rpx 22rpx;
+		background-color: #F8F7F3;
+		border-radius: 16rpx;
 	}
 	
 	.answer-text {
-		font-size: 26rpx;
-		color: #606266;
-		line-height: 1.6;
+		font-size: 25rpx;
+		color: #5A5F6B;
+		line-height: 38rpx;
 	}
 	
-	/* 联系客服样式 */
+	/* 联系客服黑金卡片 */
 	.contact-section {
-		margin-bottom: 30rpx;
+		margin-bottom: 32rpx;
 	}
 	
 	.contact-card {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 30rpx;
+		background-color: #141821;
+		border-radius: 26rpx;
+		padding: 28rpx 26rpx;
 		flex-direction: row;
 		align-items: center;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
 	}
 	
 	.contact-icon {
-		width: 80rpx;
-		height: 80rpx;
-		border-radius: 40rpx;
-		background-color: rgba(0, 194, 138, 0.1);
+		width: 72rpx;
+		height: 72rpx;
+		border-radius: 20rpx;
+		background-color: rgba(216, 184, 120, 0.16);
 		justify-content: center;
 		align-items: center;
-		margin-right: 20rpx;
+		margin-right: 22rpx;
 	}
 	
 	.icon-service {
-		font-size: 40rpx;
-		color: #00C28A;
+		font-size: 32rpx;
+		color: #D8B878;
 	}
 	
 	.contact-info {
@@ -487,86 +496,96 @@
 	
 	.contact-title {
 		font-size: 28rpx;
-		color: #303133;
-		font-weight: 500;
+		color: #FFFFFF;
+		font-weight: 700;
 	}
 	
 	.contact-desc {
-		font-size: 24rpx;
-		color: #909399;
-		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.56);
+		margin-top: 6rpx;
 	}
 	
 	.arrow-right {
-		font-size: 32rpx;
-		color: #C0C4CC;
+		font-size: 24rpx;
+		color: #D8B878;
 	}
 	
-	/* 弹窗样式 */
+	/* 联系客服弹窗 */
 	.modal-overlay {
 		position: fixed;
 		top: 0;
 		right: 0;
 		bottom: 0;
 		left: 0;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: rgba(20, 24, 33, 0.56);
 		align-items: center;
 		justify-content: center;
 		z-index: 999;
 	}
 	
 	.modal-container {
-		width: 80%;
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
+		width: 620rpx;
+		background-color: #F4F3EF;
+		border-radius: 32rpx;
+		padding: 32rpx 28rpx;
 		overflow: hidden;
-		box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.15);
 	}
 	
 	.modal-header {
-		padding: 30rpx;
+		padding-bottom: 20rpx;
 		flex-direction: row;
 		justify-content: space-between;
 		align-items: center;
-		border-bottom: 1rpx solid #EBEEF5;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
+		margin-bottom: 20rpx;
 	}
 	
 	.modal-title {
 		font-size: 32rpx;
-		font-weight: 600;
-		color: #303133;
+		font-weight: 700;
+		color: #141821;
 	}
 	
 	.close-icon {
-		font-size: 32rpx;
-		color: #909399;
+		font-size: 26rpx;
+		color: #8A8E99;
+		padding: 8rpx;
 	}
 	
 	.modal-body {
-		padding: 30rpx;
+		padding: 0;
 	}
 	
 	.contact-option {
 		flex-direction: row;
 		align-items: center;
-		padding: 20rpx 0;
-		border-bottom: 1rpx solid #EBEEF5;
+		padding: 22rpx 20rpx;
+		background-color: #FFFFFF;
+		border-radius: 20rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-bottom: 14rpx;
 	}
 	
 	.contact-option:last-child {
-		border-bottom: none;
+		margin-bottom: 0;
 	}
 	
 	.option-icon {
-		width: 60rpx;
-		font-size: 36rpx;
-		color: #00C28A;
+		width: 48rpx;
+		font-size: 28rpx;
+		color: #9A7836;
 		text-align: center;
 	}
 	
 	.option-text {
-		font-size: 28rpx;
-		color: #606266;
-		margin-left: 20rpx;
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #141821;
+		margin-left: 16rpx;
 	}
 </style> 

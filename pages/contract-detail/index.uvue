@@ -15,7 +15,7 @@ import type { Contract, GenerateSignLinkParams } from '../../api/contracts/index
 // 已不再需要单独调用模板接口，模板名称从签署任务中获取
 // import { getTemplateDetail } from '../../api/templates/index';
 import { buildContractDownloadFileName, downloadContractFile } from '../../api/utils/download.uts';
-import { post } from '../../api/index';
+import { get, post } from '../../api/index';
 import { getSealPageUrl } from '../../api/seals/index';
 import { buildViewShareConfig, buildSignShareConfig } from '../../utils/share';
 import { buildShareTitle } from '../../config/app.config';
@@ -75,12 +75,15 @@ import {
 		// 🔧 首次加载标记（避免 onShow 重复调用接口）
 		isFirstLoad: true,
 		
-		// 🔗 分享弹窗显示状态
+		// 🔗 分享弹窗与更多操作抽屉显示状态
 		showSharePopup: false,
+		showMoreSheet: false,
 		detailTab: 'participants',
 		shareLinkItems: [] as any[],
 		shareLinkCacheTaskId: '',
-		shareLinkCache: {} as any
+		shareLinkCache: {} as any,
+		// 法眼审查最近记录（已完成或审查中）
+		latestAuditTask: null as any
 	}
 },
 	
@@ -224,6 +227,13 @@ onShow() {
 				// 兜底方案：如果后端没有返回 templateName，显示模板ID
 				this.templateName = `模板 ${detail.templateId}`;
 				console.log('未获取到模板名称，使用兜底方案');
+			}
+
+			// 已完成的合同静默查询是否已有法眼审查报告
+			if (detail.status === this.STATUS_COMPLETED) {
+				this.loadContractAuditHistory();
+			} else {
+				this.latestAuditTask = null;
 			}
 				
 				uni.hideLoading();
@@ -968,6 +978,11 @@ async handleSign(): Promise<void> {
 			case 'CODE_SEND_FAILED': return '验证码发送请求未受理';
 			case 'CODE_SEND_RECORDED': return '验证码发送记录';
 			case 'SIGNING_AUDIT_RECORDED': return '签署确认与验证记录';
+			case 'APPROVAL_SUBMITTED': return '提交企业审批';
+			case 'APPROVAL_APPROVED': return '企业审批通过';
+			case 'APPROVAL_REJECTED': return '企业审批驳回';
+			case 'SEAL_USE_APPROVED': return '用章审批通过';
+			case 'SEAL_USE_REJECTED': return '用章审批驳回';
 			default: return '合同操作';
 		}
 	},
@@ -1010,26 +1025,48 @@ async handleSign(): Promise<void> {
 	},
 	
 	handleMoreActions() {
-		const labels: string[] = [];
-		const actions: string[] = [];
-		if (this.canShare()) { labels.push('分享链接'); actions.push('share'); }
-		if (this.contract != null && this.contract.status === this.STATUS_COMPLETED) {
-			labels.push('AI审查'); actions.push('audit');
-		}
-		if (this.canCancel()) { labels.push('撤销合同'); actions.push('cancel'); }
-		if (this.canDelete()) { labels.push('删除合同'); actions.push('delete'); }
-		if (labels.length === 0) return;
-		uni.showActionSheet({
-			itemList: labels,
-			success: (res) => {
-				const action = actions[res.tapIndex];
-				// 菜单打开后状态可能刷新，执行前重新检查；危险操作仍走原确认弹窗。
-				if (action === 'share' && this.canShare()) this.handleShare();
-				if (action === 'audit' && this.contract != null && this.contract.status === this.STATUS_COMPLETED) this.handleAIAudit();
-				if (action === 'cancel' && this.canCancel()) this.handleCancel();
-				if (action === 'delete' && this.canDelete()) this.handleDelete();
+		if (!this.hasMoreActions()) return;
+		this.showMoreSheet = true;
+	},
+
+	async loadContractAuditHistory() {
+		if (!this.contractId) return;
+		try {
+			const tasks = await get<any[]>('/api/v1/seal/audit/history', {
+				contractId: this.contractId
+			});
+			if (Array.isArray(tasks) && tasks.length > 0) {
+				const completed = tasks.find((t: any) => t.status === 1);
+				const processing = tasks.find((t: any) => t.status === 0);
+				this.latestAuditTask = completed || processing || null;
+			} else {
+				this.latestAuditTask = null;
 			}
-		});
+		} catch (e) {
+			console.warn('[合同详情] 查询法眼审查历史失败:', e);
+		}
+	},
+
+	goToLatestAudit() {
+		if (!this.latestAuditTask) return;
+		if (this.latestAuditTask.status === 1) {
+			uni.navigateTo({
+				url: `/pages/contract-audit/report?taskId=${this.latestAuditTask.id}&contractId=${this.contractId}`
+			});
+		} else {
+			uni.navigateTo({
+				url: `/pages/contract-audit/progress?taskId=${this.latestAuditTask.id}&contractId=${this.contractId}`
+			});
+		}
+	},
+
+	onSelectMoreAction(action: string) {
+		this.showMoreSheet = false;
+		if (action === 'share' && this.canShare()) this.handleShare();
+		if (action === 'audit-report' && this.latestAuditTask != null) this.goToLatestAudit();
+		if (action === 'audit' && this.contract != null && this.contract.status === this.STATUS_COMPLETED) this.handleAIAudit();
+		if (action === 'cancel' && this.canCancel()) this.handleCancel();
+		if (action === 'delete' && this.canDelete()) this.handleDelete();
 	},
 	
 	/**
@@ -1446,7 +1483,79 @@ async handleSign(): Promise<void> {
 				}, 120);
 			},
 
-			handleCopySignLinkFail(copyError: any) {
+		/**
+		 * 获取合同当前全周期里程碑阶段 (1~4)
+		 */
+		getLifecycleStep(): number {
+			if (!this.contract) return 1;
+			const s = this.contract.status;
+			if (s === this.STATUS_COMPLETED) return 4;
+			if (s === this.STATUS_SIGNING || s === this.STATUS_REJECTED || s === this.STATUS_CANCELLED || s === this.STATUS_EXPIRED) return 3;
+			if (s === this.STATUS_FORM_FILLING) return 2;
+			return 1;
+		},
+
+		/**
+		 * 获取横向里程碑进度线宽度
+		 */
+		getStepProgressWidth(): string {
+			const step = this.getLifecycleStep();
+			if (step >= 4) return '75%';
+			if (step === 3) return '50%';
+			if (step === 2) return '25%';
+			return '0%';
+		},
+
+		/**
+		 * 获取已完成签署的参与方数量
+		 */
+		getSignedCount(): number {
+			if (!this.contract || !this.contract.participants) return 0;
+			let count = 0;
+			for (let i = 0; i < this.contract.participants.length; i++) {
+				if (this.contract.participants[i].status === this.PARTICIPANT_SIGNED) {
+					count++;
+				}
+			}
+			return count;
+		},
+
+		/**
+		 * 格式化两位序号 01 / 02
+		 */
+		formatOrderIndex(idx: number): string {
+			return idx < 10 ? ('0' + String(idx)) : String(idx);
+		},
+
+		/**
+		 * 简短时间展示（MM-DD HH:mm）
+		 */
+		formatShortTime(dateStr: any): string {
+			if (!dateStr) return '';
+			const full = this.formatDateTime(String(dateStr));
+			if (full.length >= 16) {
+				return full.substring(5, 16);
+			}
+			return full;
+		},
+
+		/**
+		 * 判断时间轴事件是否为已达成节点
+		 */
+		isTimelineDoneEvent(eventType: any): boolean {
+			const t = String(eventType || '').toUpperCase();
+			return t.indexOf('SIGN') >= 0 || t.indexOf('COMPLETE') >= 0 || t.indexOf('APPROVE') >= 0 || t.indexOf('FINISH') >= 0;
+		},
+
+		/**
+		 * 判断时间轴事件是否为异常/拒签/撤销节点
+		 */
+		isTimelineDangerEvent(eventType: any): boolean {
+			const t = String(eventType || '').toUpperCase();
+			return t.indexOf('REJECT') >= 0 || t.indexOf('CANCEL') >= 0 || t.indexOf('REVOKE') >= 0 || t.indexOf('EXPIRE') >= 0;
+		},
+
+		handleCopySignLinkFail(copyError: any) {
 				let errorMessage = '';
 				if (copyError != null && copyError.errMsg != null) {
 					errorMessage = String(copyError.errMsg);
@@ -1502,180 +1611,247 @@ async handleSign(): Promise<void> {
 		</view>
 		
 		<!-- 合同内容 -->
-	<scroll-view v-if="!loading && contract" class="content-scroll" scroll-y="true">
+	<scroll-view v-if="!loading && contract" class="content-scroll" scroll-y="true" :show-scrollbar="false" :enhanced="true">
 		<view class="content-wrapper">
-			<!-- 🆕 阶段提示卡片（表单填写中时显示） -->
-			<view v-if="contract && contract.status === 7" class="stage-hint-card">
-				<view class="stage-hint-icon">
-					<text class="fa fa-info-circle"></text>
+			<!-- 顶部曜石墨黑金契约卷宗卡（含 4 阶段里程碑进度条） -->
+			<view class="hero-contract-card">
+				<view class="hero-top-row">
+					<view class="hero-eyebrow">
+						<text class="fa fa-shield-halved hero-eyebrow-icon"></text>
+						<text class="hero-eyebrow-text">司法存证 · 电子契约</text>
+					</view>
+					<view class="hero-status-pill" :style="{ backgroundColor: getStatusColor(contract.status) + '26' }">
+						<text class="hero-status-text" :style="{ color: getStatusColor(contract.status) === '#9A7836' ? '#D8B878' : getStatusColor(contract.status) }">{{ getSmartStatusName() }}</text>
+					</view>
 				</view>
-				<view class="stage-hint-content">
-					<view class="stage-hint-title"><text class="fa fa-pencil-square-o stage-hint-title-icon"></text> 当前处于表单填写阶段</view>
-					<view class="stage-hint-desc">所有参与人填写完表单后，将自动进入签署阶段</view>
+
+				<text class="hero-contract-title">{{ contract.name }}</text>
+
+				<!-- 4 阶段横向黑金里程碑进度条 -->
+				<view class="hero-stepper">
+					<view class="stepper-track"></view>
+					<view class="stepper-track-active" :style="{ width: getStepProgressWidth() }"></view>
+
+					<view class="step-col">
+						<view class="step-dot" :class="getLifecycleStep() >= 1 ? 'step-dot--done' : 'step-dot--todo'">
+							<text class="fa fa-check step-dot-ico"></text>
+						</view>
+						<text class="step-label step-label--on">已发起</text>
+					</view>
+
+					<view class="step-col">
+						<view
+							class="step-dot"
+							:class="getLifecycleStep() > 2 ? 'step-dot--done' : (getLifecycleStep() === 2 ? 'step-dot--curr' : 'step-dot--todo')"
+						>
+							<text v-if="getLifecycleStep() > 2" class="fa fa-check step-dot-ico"></text>
+							<view v-else-if="getLifecycleStep() === 2" class="step-dot-core"></view>
+						</view>
+						<text class="step-label" :class="{ 'step-label--on': getLifecycleStep() >= 2 }">填表确认</text>
+					</view>
+
+					<view class="step-col">
+						<view
+							class="step-dot"
+							:class="getLifecycleStep() > 3 ? 'step-dot--done' : (getLifecycleStep() === 3 ? 'step-dot--curr' : 'step-dot--todo')"
+						>
+							<text v-if="getLifecycleStep() > 3" class="fa fa-check step-dot-ico"></text>
+							<view v-else-if="getLifecycleStep() === 3" class="step-dot-core"></view>
+						</view>
+						<text class="step-label" :class="{ 'step-label--on': getLifecycleStep() >= 3 }">各方签署</text>
+					</view>
+
+					<view class="step-col">
+						<view
+							class="step-dot"
+							:class="getLifecycleStep() >= 4 ? 'step-dot--done' : 'step-dot--todo'"
+						>
+							<text v-if="getLifecycleStep() >= 4" class="fa fa-check step-dot-ico"></text>
+						</view>
+						<text class="step-label" :class="{ 'step-label--on': getLifecycleStep() >= 4 }">存证生效</text>
+					</view>
+				</view>
+
+				<!-- 表单填写阶段内嵌暗金微提示条（克制优雅，不再单独堆大黄框） -->
+				<view v-if="contract.status === 7" class="hero-stage-tip">
+					<text class="fa fa-circle-info hero-stage-tip-icon"></text>
+					<text class="hero-stage-tip-text">所有参与人填写完表单后，将自动进入签署阶段</text>
+				</view>
+
+				<!-- 底部核心元信息 -->
+				<view class="hero-meta-grid">
+					<view class="hero-meta-item">
+						<text class="hero-meta-label">发起时间</text>
+						<text class="hero-meta-val">{{ formatDateTime(contract.createTime) }}</text>
+					</view>
+					<view class="hero-meta-item" v-if="contract.deadline">
+						<text class="hero-meta-label">签署截止</text>
+						<text class="hero-meta-val hero-meta-val--gold">{{ formatDateTime(contract.deadline) }}</text>
+					</view>
+					<view class="hero-meta-item" v-if="contract.templateId">
+						<text class="hero-meta-label">合同模板</text>
+						<text class="hero-meta-val">{{ templateName || '标准模板' }}</text>
+					</view>
 				</view>
 			</view>
-			
-			<!-- 合同基本信息卡片 -->
-			<view class="info-card">
-					<!-- 合同标题 + 状态标签（内联） -->
-					<view class="contract-header">
-						<view class="title-row">
-							<text class="contract-title">{{ contract.name }}</text>
-						</view>
-						<view class="contract-status-tag" :style="{ backgroundColor: getStatusColor(contract.status) + '1A', borderColor: getStatusColor(contract.status) }">
-							<text class="contract-status-tag-text" :style="{ color: getStatusColor(contract.status) }">{{ getSmartStatusName() }}</text>
-						</view>
+
+			<!-- 法眼审查报告直达卡（已审查或审查中时自动呈现） -->
+			<view v-if="latestAuditTask" class="audit-banner v2-pressable" @click="goToLatestAudit">
+				<view class="audit-banner-left">
+					<view class="audit-score-badge" :class="latestAuditTask.status === 1 ? 'audit-score-badge--done' : 'audit-score-badge--ing'">
+						<text v-if="latestAuditTask.status === 1" class="audit-score-num">{{ latestAuditTask.overallScore || 0 }}</text>
+						<text v-if="latestAuditTask.status === 1" class="audit-score-unit">分</text>
+						<text v-else class="fa fa-eye audit-ing-ico"></text>
 					</view>
-					
-					<!-- 基本信息 -->
-					<view class="detail-section">
-						<view class="detail-row">
-							<text class="fa fa-clock detail-icon"></text>
-							<text class="detail-label">创建时间</text>
-							<text class="detail-value">{{ formatDateTime(contract.createTime) }}</text>
-						</view>
-						
-						<view class="detail-row" v-if="contract.deadline">
-							<text class="fa fa-calendar detail-icon"></text>
-							<text class="detail-label">截止时间</text>
-							<text class="detail-value">{{ formatDateTime(contract.deadline) }}</text>
-						</view>
-						
-						<view class="detail-row" v-if="contract.templateId">
-							<text class="fa fa-file-text detail-icon"></text>
-							<text class="detail-label">合同模板</text>
-							<text class="detail-value">{{ templateName || '加载中...' }}</text>
-						</view>
+					<view class="audit-banner-info">
+						<text class="audit-banner-title">
+							{{ latestAuditTask.status === 1 ? '法眼审查报告已生成' : '法眼审查进行中' }}
+						</text>
+						<text class="audit-banner-sub" v-if="latestAuditTask.status === 1">
+							高危 {{ latestAuditTask.highRiskCount || 0 }} · 中危 {{ latestAuditTask.mediumRiskCount || 0 }} · 低危 {{ latestAuditTask.lowRiskCount || 0 }}
+						</text>
+						<text class="audit-banner-sub" v-else>点击查看实时审查进度</text>
 					</view>
 				</view>
-				
-			<!-- 参与人信息卡片 -->
-			<view class="info-card participants-card" v-if="contract">
-				<view class="detail-tabs">
-					<view class="detail-tab" :class="{ 'detail-tab-active': detailTab === 'participants' }" @click="detailTab = 'participants'">
-						<text class="detail-tab-text">参与方</text>
-						<text class="detail-tab-count">{{ contract.participants ? contract.participants.length : 0 }}</text>
-					</view>
-					<view class="detail-tab" :class="{ 'detail-tab-active': detailTab === 'timeline' }" @click="detailTab = 'timeline'">
-						<text class="detail-tab-text">合同流程</text>
-						<text class="detail-tab-count">{{ contract.timeline ? contract.timeline.length : 0 }}</text>
-					</view>
+				<view class="audit-banner-btn">
+					<text class="audit-banner-btn-text">{{ latestAuditTask.status === 1 ? '查看报告' : '查看进度' }}</text>
+					<text class="fa fa-chevron-right audit-banner-arrow"></text>
 				</view>
-				<view v-show="detailTab === 'participants'">
-				<!-- 有参与人时显示列表 -->
-				<view v-if="contract.participants && contract.participants.length > 0" class="participants-list">
-		<view 
-			v-for="(participant, index) in contract.participants" 
-			:key="index"
-			class="participant-item"
-			:class="{
-				'signed': participant.status === PARTICIPANT_SIGNED,
-				'form-filled': participant.status === PARTICIPANT_FORM_FILLED,
-				'rejected': participant.status === PARTICIPANT_REJECTED,
-				'pending': participant.status === PARTICIPANT_PENDING
-			}"
-		>
-				<!-- 左侧：头像区域 -->
-				<view class="participant-avatar">
-					<view 
-						class="avatar-circle" 
-						:style="{ 
-							backgroundColor: getAvatarColor(participant.userId)[0]
-						}"
+			</view>
+
+			<!-- 区块一：签署方进度（一镜到底，无需切换） -->
+			<view class="info-card" v-if="contract">
+				<view class="sec-head">
+					<text class="sec-title">签署方进度</text>
+					<text class="sec-sub">已完成 {{ getSignedCount() }} / {{ contract.participants ? contract.participants.length : 0 }} 方</text>
+				</view>
+
+				<view v-if="contract.participants && contract.participants.length > 0" class="party-list">
+					<view
+						v-for="(participant, index) in contract.participants"
+						:key="index"
+						class="party-row"
 					>
-						<!-- 🔧 使用姓名首字作为头像 -->
-						<text class="avatar-text">{{ getParticipantName(participant).substring(0, 1) }}</text>
-					</view>
-					<!-- 🔧 签署顺序徽章 -->
-					<view class="order-badge" v-if="contract.participants && contract.participants.length > 1">
-						<text class="order-num">{{ participant.order || (index + 1) }}</text>
-					</view>
-				</view>
-						
-						<!-- 中间：参与人信息 -->
-						<view class="participant-content">
-							<!-- 姓名 -->
-							<view class="name-row">
-								<text class="participant-name">{{ getParticipantName(participant) }}</text>
-				<!-- 状态标签 -->
-				<view class="status-tag" :class="{
-					'status-signed': participant.status === PARTICIPANT_SIGNED,
-					'status-form-filled': participant.status === PARTICIPANT_FORM_FILLED,
-					'status-form-filling': participant.status === PARTICIPANT_PENDING && participant.flowMode === 'TWO_STAGE',
-					'status-pending': participant.status === PARTICIPANT_PENDING && (!participant.flowMode || participant.flowMode !== 'TWO_STAGE'),
-					'status-rejected': participant.status === PARTICIPANT_REJECTED,
-					'status-cancelled': participant.status === PARTICIPANT_CANCELLED
-				}">
-					<!-- 已签署 -->
-					<text class="fa fa-check-circle status-icon" v-if="participant.status === PARTICIPANT_SIGNED"></text>
-					<!-- 表单已填写 -->
-					<text class="fa fa-file-check status-icon" v-if="participant.status === PARTICIPANT_FORM_FILLED"></text>
-					<!-- 待填表（两阶段流程的待处理状态） -->
-					<text class="fa fa-edit status-icon" v-if="participant.status === PARTICIPANT_PENDING && participant.flowMode === 'TWO_STAGE'"></text>
-					<!-- 待签署（直接签署流程的待处理状态） -->
-					<text class="fa fa-clock status-icon" v-if="participant.status === PARTICIPANT_PENDING && (!participant.flowMode || participant.flowMode !== 'TWO_STAGE')"></text>
-					<!-- 已拒绝 -->
-					<text class="fa fa-times-circle status-icon" v-if="participant.status === PARTICIPANT_REJECTED"></text>
-					<!-- 已取消 -->
-					<text class="fa fa-ban status-icon" v-if="participant.status === PARTICIPANT_CANCELLED"></text>
-					<text class="status-text">{{ getParticipantStatusText(participant) }}</text>
-				</view>
+						<view
+							class="party-idx"
+							:class="{
+								'party-idx--done': participant.status === PARTICIPANT_SIGNED,
+								'party-idx--danger': participant.status === PARTICIPANT_REJECTED,
+								'party-idx--wait': participant.status !== PARTICIPANT_SIGNED && participant.status !== PARTICIPANT_REJECTED
+							}"
+						>
+							<text
+								class="party-idx-text"
+								:class="{
+									'party-idx-text--done': participant.status === PARTICIPANT_SIGNED,
+									'party-idx-text--danger': participant.status === PARTICIPANT_REJECTED
+								}"
+							>{{ formatOrderIndex(participant.order || (index + 1)) }}</text>
+						</view>
+
+						<view class="party-info">
+							<view class="party-name-line">
+								<text class="party-name">{{ getParticipantName(participant) }}</text>
+								<text
+									v-if="participant.isCurrentUser && participant.userMobile && currentUserMobile && participant.userMobile !== currentUserMobile"
+									class="history-phone-tag"
+								>历史号</text>
 							</view>
-							
-				<!-- 联系方式：手机号或企业信息 -->
-				<view v-if="participant.userMobile || participant.enterpriseName" class="info-row contact-info">
-					<text class="fa fa-phone info-icon" v-if="participant.userMobile"></text>
-					<text class="fa fa-building info-icon" v-if="!participant.userMobile && participant.enterpriseName"></text>
-					<text class="info-text">{{ participant.userMobile ? maskPhone(participant.userMobile) : participant.enterpriseName || '' }}</text>
-					<text class="history-phone-tag" v-if="participant.isCurrentUser && participant.userMobile && currentUserMobile && participant.userMobile !== currentUserMobile">历史手机号</text>
-				</view>
-					
-					<!-- 🔧 签署时间（只在已签署时显示） -->
-					<view v-if="participant.status === PARTICIPANT_SIGNED && participant.signTime" class="info-row">
-						<text class="fa fa-calendar-check info-icon"></text>
-						<text class="info-text">签署于 {{ formatDateTime(participant.signTime) }}</text>
-					</view>
-					
-					<!-- 🔧 拒签时间（已拒签时显示） -->
-					<view v-if="participant.status === PARTICIPANT_REJECTED && participant.signTime" class="info-row">
-						<text class="fa fa-calendar-times info-icon"></text>
-						<text class="info-text">拒签于 {{ formatDateTime(participant.signTime) }}</text>
-					</view>
-					
-					<!-- 🔧 拒签原因（已拒签时显示） -->
-					<view v-if="participant.status === PARTICIPANT_REJECTED && participant.rejectReason" class="info-row">
-						<text class="fa fa-comment-dots info-icon"></text>
-						<text class="info-text">{{ participant.rejectReason }}</text>
-					</view>
-					
-					<!-- 使用的印章（只在已签署时显示） -->
-					<view v-if="participant.status === PARTICIPANT_SIGNED && participant.sealName" class="info-row">
-						<text class="fa fa-stamp info-icon"></text>
-						<text class="info-text">{{ getParticipantSealName(participant) }}</text>
-					</view>
+							<text class="party-sub" v-if="participant.status === PARTICIPANT_SIGNED && participant.sealName">
+								{{ getParticipantSealName(participant) }}
+							</text>
+							<text class="party-sub party-sub--danger" v-else-if="participant.status === PARTICIPANT_REJECTED && participant.rejectReason">
+								拒签原因：{{ participant.rejectReason }}
+							</text>
+							<text class="party-sub" v-else-if="participant.userMobile || participant.enterpriseName">
+								{{ participant.userMobile ? maskPhone(participant.userMobile) : participant.enterpriseName }}
+							</text>
+						</view>
+
+						<view class="party-right">
+							<view
+								class="status-tag"
+								:class="{
+									'status-signed': participant.status === PARTICIPANT_SIGNED,
+									'status-form-filled': participant.status === PARTICIPANT_FORM_FILLED,
+									'status-form-filling': participant.status === PARTICIPANT_PENDING && participant.flowMode === 'TWO_STAGE',
+									'status-pending': participant.status === PARTICIPANT_PENDING && (!participant.flowMode || participant.flowMode !== 'TWO_STAGE'),
+									'status-rejected': participant.status === PARTICIPANT_REJECTED,
+									'status-cancelled': participant.status === PARTICIPANT_CANCELLED
+								}"
+							>
+								<text class="status-text">{{ getParticipantStatusText(participant) }}</text>
+							</view>
+							<text v-if="(participant.status === PARTICIPANT_SIGNED || participant.status === PARTICIPANT_REJECTED) && participant.signTime" class="party-time">
+								{{ formatShortTime(participant.signTime) }}
+							</text>
+							<text v-else class="party-time">顺位 {{ participant.order || (index + 1) }}</text>
 						</view>
 					</view>
 				</view>
-				
-				<!-- 无参与人时显示空状态 -->
+
 				<view v-else class="empty-participants">
 					<text class="fa fa-user-slash empty-icon"></text>
 					<text class="empty-text">暂无参与人信息</text>
 				</view>
+			</view>
+
+			<!-- 区块二：签署全流程立体时间轴（默认展开，完整呈现从发起到签署生效） -->
+			<view class="info-card" v-if="contract">
+				<view class="sec-head">
+					<text class="sec-title">签署全流程时间轴</text>
+					<text class="sec-sub">共 {{ contract.timeline ? contract.timeline.length : 0 }} 条存证记录</text>
 				</view>
-				<view v-show="detailTab === 'timeline'">
-					<text class="timeline-note">仅展示真实记录。历史合同可能缺少部分环节，不代表这些操作未发生。</text>
-					<scroll-view v-if="contract.timeline && contract.timeline.length > 0" scroll-y class="timeline-scroll">
-						<view v-for="event in contract.timeline" :key="event.id" class="timeline-event">
-							<text class="timeline-title">{{ timelineLabel(event.eventType) }}</text>
-							<text class="timeline-time">{{ event.occurredAt ?? '时间未记录' }}</text>
-							<text class="timeline-actor">{{ event.actorName ?? '操作人未记录' }}</text>
-							<text v-if="event.detail" class="timeline-note">{{ event.detail }}</text>
-							<text v-if="event.source === 'BUSINESS_RECORD'" class="timeline-time">来自已有业务记录</text>
+
+				<view v-if="contract.timeline && contract.timeline.length > 0" class="tl-list">
+					<view
+						v-for="(event, tIdx) in contract.timeline"
+						:key="event.id || tIdx"
+						class="tl-item"
+					>
+						<!-- 左侧轨道与立体状态圆徽 -->
+						<view class="tl-rail">
+							<view
+								class="tl-node"
+								:class="{
+									'tl-node--latest': tIdx === 0 && !isTimelineDangerEvent(event.eventType),
+									'tl-node--danger': isTimelineDangerEvent(event.eventType),
+									'tl-node--done': tIdx > 0 && isTimelineDoneEvent(event.eventType) && !isTimelineDangerEvent(event.eventType)
+								}"
+							>
+								<text v-if="isTimelineDangerEvent(event.eventType)" class="fa fa-times tl-node-ico tl-node-ico--white"></text>
+								<text v-else-if="isTimelineDoneEvent(event.eventType)" class="fa fa-check tl-node-ico" :class="tIdx === 0 ? 'tl-node-ico--gold' : 'tl-node-ico--white'"></text>
+								<view v-else class="tl-node-dot" :class="{ 'tl-node-dot--gold': tIdx === 0 }"></view>
+							</view>
+							<view v-if="tIdx < contract.timeline.length - 1" class="tl-line"></view>
 						</view>
-					</scroll-view>
-					<text v-else class="timeline-note">暂无可核实的流程记录</text>
+
+						<!-- 右侧结构化事件卡片 -->
+						<view class="tl-card" :class="{ 'tl-card--latest': tIdx === 0 }">
+							<view class="tl-card-top">
+								<text class="tl-card-title">{{ timelineLabel(event.eventType) }}</text>
+								<text class="tl-card-time">{{ event.occurredAt ? formatShortTime(event.occurredAt) : '时间未记录' }}</text>
+							</view>
+							<view class="tl-card-actor-row">
+								<text class="tl-card-actor">{{ event.actorName || '系统记录' }}</text>
+								<view v-if="event.source === 'BUSINESS_RECORD'" class="tl-source-tag">
+									<text class="tl-source-text">业务存证</text>
+								</view>
+								<view v-else-if="isTimelineDoneEvent(event.eventType)" class="tl-source-tag tl-source-tag--ok">
+									<text class="tl-source-text tl-source-text--ok">已存证</text>
+								</view>
+							</view>
+							<text v-if="event.detail" class="tl-card-detail">{{ event.detail }}</text>
+						</view>
+					</view>
 				</view>
+
+				<view v-else class="empty-timeline">
+					<text class="fa fa-clock empty-tl-icon"></text>
+					<text class="empty-tl-text">暂无可核实的流程记录</text>
+				</view>
+
+				<text class="tl-disclaimer">仅展示真实存证记录；历史合同可能缺少部分环节，不代表相关操作未发生。</text>
 			</view>
 			
 			<!-- 拒绝原因（如果有） -->
@@ -1728,63 +1904,131 @@ async handleSign(): Promise<void> {
 	</view>
 	</view>
 	
-	<!-- 🆕 分享链接弹窗 -->
-	<view v-if="showSharePopup && contract" class="share-popup-mask" @click="showSharePopup = false">
+	<!-- 更多操作暖瓷黑金底部抽屉（替代丑陋的微信原生 ActionSheet） -->
+	<view v-if="showMoreSheet && contract" class="share-popup-root">
+		<view class="share-popup-mask" @click="showMoreSheet = false"></view>
 		<view class="share-popup-container" @click.stop>
+			<view class="share-handle-bar">
+				<view class="share-handle"></view>
+			</view>
 			<view class="share-popup-header">
-				<text class="share-popup-title">分享签署链接</text>
-				<text class="fa fa-times close-icon" @click="showSharePopup = false"></text>
-			</view>
-			
-			<view class="share-popup-content">
-				<view class="share-tip">
-					<text class="fa fa-info-circle tip-icon"></text>
-					<text class="tip-text">请选择需要分享的参与人，复制后可粘贴发送</text>
+				<view class="share-title-wrap">
+					<text class="share-popup-title">更多操作</text>
+					<text class="share-popup-subtitle">管理当前合同的分享、审查与状态操作</text>
 				</view>
-				
-				<scroll-view class="share-participant-list" scroll-y="true">
-					<view 
-						v-for="(p, index) in shareLinkItems" 
-						:key="index"
-						class="share-participant-item"
-					>
-						<view class="share-participant-info">
-							<text class="share-participant-name">{{ getParticipantName(p) }}</text>
-							<text class="share-participant-status">{{ getParticipantStatusText(p) }}</text>
-						</view>
-						<view class="copy-btn" @click="copySignLink(p)">
-							<text class="fa fa-copy"></text>
-							<text class="copy-btn-text">复制链接</text>
-						</view>
+				<view class="share-close-btn" @click="showMoreSheet = false">
+					<text class="fa fa-times share-close-icon"></text>
+				</view>
+			</view>
+
+			<view class="more-action-list">
+				<view v-if="canShare()" class="more-action-card v2-pressable" @click="onSelectMoreAction('share')">
+					<view class="more-ico-box more-ico-box--gold">
+						<text class="fa fa-link more-ico more-ico--gold"></text>
 					</view>
-				</scroll-view>
+					<view class="more-action-body">
+						<text class="more-action-title">分享签署链接</text>
+						<text class="more-action-desc">生成参与人专属链接，复制发送即可签署</text>
+					</view>
+					<text class="fa fa-chevron-right more-action-arrow"></text>
+				</view>
+
+				<view v-if="latestAuditTask" class="more-action-card v2-pressable" @click="onSelectMoreAction('audit-report')">
+					<view class="more-ico-box more-ico-box--gold">
+						<text class="fa fa-eye more-ico more-ico--gold"></text>
+					</view>
+					<view class="more-action-body">
+						<text class="more-action-title">{{ latestAuditTask.status === 1 ? '查看法眼审查报告' : '查看法眼审查进度' }}</text>
+						<text class="more-action-desc">
+							{{ latestAuditTask.status === 1 ? ('综合评分 ' + (latestAuditTask.overallScore || 0) + ' 分，点击查看风险详情') : '当前合同正在法眼审查中' }}
+						</text>
+					</view>
+					<text class="fa fa-chevron-right more-action-arrow"></text>
+				</view>
+
+				<view v-if="contract && contract.status === STATUS_COMPLETED" class="more-action-card v2-pressable" @click="onSelectMoreAction('audit')">
+					<view class="more-ico-box more-ico-box--ink">
+						<text class="fa fa-shield-halved more-ico more-ico--bright-gold"></text>
+					</view>
+					<view class="more-action-body">
+						<text class="more-action-title">{{ latestAuditTask ? '重新发起法眼审查' : 'AI 法眼审查' }}</text>
+						<text class="more-action-desc">智能识别合同风险条款与合规隐患</text>
+					</view>
+					<text class="fa fa-chevron-right more-action-arrow"></text>
+				</view>
+
+				<view v-if="canCancel()" class="more-action-card more-action-card--danger v2-pressable" @click="onSelectMoreAction('cancel')">
+					<view class="more-ico-box more-ico-box--danger">
+						<text class="fa fa-undo more-ico more-ico--danger"></text>
+					</view>
+					<view class="more-action-body">
+						<text class="more-action-title more-action-title--danger">撤销合同</text>
+						<text class="more-action-desc">终止当前签署流程，撤销后无法恢复</text>
+					</view>
+					<text class="fa fa-chevron-right more-action-arrow"></text>
+				</view>
+
+				<view v-if="canDelete()" class="more-action-card more-action-card--danger v2-pressable" @click="onSelectMoreAction('delete')">
+					<view class="more-ico-box more-ico-box--danger">
+						<text class="fa fa-trash more-ico more-ico--danger"></text>
+					</view>
+					<view class="more-action-body">
+						<text class="more-action-title more-action-title--danger">删除合同</text>
+						<text class="more-action-desc">从合同记录列表中永久移除</text>
+					</view>
+					<text class="fa fa-chevron-right more-action-arrow"></text>
+				</view>
+			</view>
+		</view>
+	</view>
+
+	<!-- 分享签署链接底部抽屉（与 IdentitySwitcherSheet 同源贴底规范） -->
+	<view v-if="showSharePopup && contract" class="share-popup-root">
+		<view class="share-popup-mask" @click="showSharePopup = false"></view>
+		<view class="share-popup-container" @click.stop>
+			<!-- 顶部拖拽条 -->
+			<view class="share-handle-bar">
+				<view class="share-handle"></view>
+			</view>
+
+			<!-- 标题栏（副标题直出，去除冗余黄色提示条） -->
+			<view class="share-popup-header">
+				<view class="share-title-wrap">
+					<text class="share-popup-title">分享签署链接</text>
+					<text class="share-popup-subtitle">选择参与人复制专属链接，粘贴即可发送签署</text>
+				</view>
+				<view class="share-close-btn" @click="showSharePopup = false">
+					<text class="fa fa-times share-close-icon"></text>
+				</view>
 			</view>
 			
-			<view class="share-popup-footer">
-				<button class="close-btn" @click="showSharePopup = false">取消</button>
-			</view>
+			<scroll-view class="share-participant-list" scroll-y="true" :show-scrollbar="false" :enhanced="true">
+				<view 
+					v-for="(p, index) in shareLinkItems" 
+					:key="index"
+					class="share-participant-item"
+				>
+					<view class="share-party-idx">
+						<text class="share-party-idx-text">{{ formatOrderIndex(p.order || (index + 1)) }}</text>
+					</view>
+					<view class="share-participant-info">
+						<text class="share-participant-name">{{ getParticipantName(p) }}</text>
+						<text class="share-participant-status">{{ getParticipantStatusText(p) }}</text>
+					</view>
+					<view class="copy-btn v2-pressable" @click="copySignLink(p)">
+						<text class="fa fa-copy copy-btn-icon"></text>
+						<text class="copy-btn-text">复制链接</text>
+					</view>
+				</view>
+			</scroll-view>
 		</view>
 	</view>
 </template>
 
 <style>
-.detail-tabs { flex-direction: row; padding: 8rpx; margin-bottom: 28rpx; border-radius: 16rpx; background-color: #F3F6F8; }
-.detail-tab { flex: 1; flex-direction: row; align-items: center; justify-content: center; padding: 20rpx 8rpx; border-radius: 12rpx; }
-.detail-tab-text { font-size: 28rpx; color: #708078; }
-.detail-tab-count { font-size: 22rpx; color: #708078; margin-left: 12rpx; }
-.detail-tab-active { background-color: #FFFFFF; }
-.detail-tab-active .detail-tab-text { color: #008F72; font-weight: 600; }
-.detail-tab-active .detail-tab-count { color: #008F72; }
-.timeline-scroll { height: 600rpx; }
-.timeline-event { border-left: 2rpx solid #DCE8E3; padding: 0 0 28rpx 24rpx; margin-top: 24rpx; }
-.timeline-title { font-size: 28rpx; font-weight: 600; color: #008F72; display: block; }
-.timeline-time { font-size: 22rpx; color: #7C8B85; display: block; margin-top: 8rpx; }
-.timeline-actor { font-size: 26rpx; color: #243D38; display: block; margin-top: 10rpx; }
-.timeline-note { font-size: 24rpx; color: #70867F; line-height: 36rpx; display: block; margin-top: 8rpx; }
-/* 引入FontAwesome样式 */
+/* 引入FontAwesome样式（@import 必须位于所有样式规则之前） */
 @import url("../../static/styles/fontawesome.css");
 
-/* 🔧 FontAwesome基础样式（确保图标正确显示） */
 .fa {
 	font-family: 'Font Awesome 6 Free';
 	font-weight: 900;
@@ -1793,26 +2037,26 @@ async handleSign(): Promise<void> {
 	-moz-osx-font-smoothing: grayscale;
 }
 
-	.contract-detail {
-		flex: 1;
-	background-color: #F7F9FC;
+.contract-detail {
+	flex: 1;
+	background-color: #F4F3EF;
 }
 
 /* ==================== 加载状态 ==================== */
 .loading-container {
-		flex: 1;
-		align-items: center;
+	flex: 1;
+	align-items: center;
 	justify-content: center;
 }
 
 .loading-spinner {
-		width: 80rpx;
-		height: 80rpx;
-	border: 4rpx solid #EBEEF5;
-	border-top-color: #00C28A;
+	width: 64rpx;
+	height: 64rpx;
+	border: 4rpx solid #E8E6DE;
+	border-top-color: #141821;
 	border-radius: 50%;
 	animation: spin 1s linear infinite;
-	margin-bottom: 20rpx;
+	margin-bottom: 18rpx;
 }
 
 @keyframes spin {
@@ -1821,8 +2065,8 @@ async handleSign(): Promise<void> {
 }
 
 .loading-text {
-	font-size: 28rpx;
-	color: #909399;
+	font-size: 26rpx;
+	color: #8A8E99;
 }
 
 /* ==================== 内容区域 ==================== */
@@ -1831,33 +2075,225 @@ async handleSign(): Promise<void> {
 }
 
 .content-wrapper {
-	padding: 30rpx;
+	padding: 24rpx 28rpx 32rpx;
 }
 
-/* ==================== 🆕 阶段提示卡片 ==================== */
-.stage-hint-card {
-	background: linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 100%);
-	border-radius: 16rpx;
-	padding: 24rpx;
+/* ==================== 顶部曜石墨黑金契约摘要卡 ==================== */
+.hero-contract-card {
+	background-color: #141821;
+	border-radius: 30rpx;
+	padding: 30rpx 28rpx;
 	margin-bottom: 24rpx;
-	border: 2rpx solid rgba(245, 158, 11, 0.3);
+}
+
+.hero-top-row {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 18rpx;
+}
+
+.hero-eyebrow {
+	flex-direction: row;
+	align-items: center;
+}
+
+.hero-eyebrow-icon {
+	font-size: 20rpx;
+	color: #D8B878;
+	margin-right: 8rpx;
+}
+
+.hero-eyebrow-text {
+	font-size: 21rpx;
+	font-weight: 600;
+	color: #D8B878;
+	letter-spacing: 1.5rpx;
+}
+
+.hero-status-pill {
+	padding: 6rpx 16rpx;
+	border-radius: 999rpx;
+}
+
+.hero-status-text {
+	font-size: 21rpx;
+	font-weight: 700;
+}
+
+.hero-contract-title {
+	font-size: 35rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+	line-height: 48rpx;
+	margin-bottom: 26rpx;
+}
+
+/* 4 阶段横向黑金里程碑进度条 */
+.hero-stepper {
+	flex-direction: row;
+	align-items: flex-start;
+	justify-content: space-between;
+	position: relative;
+	padding: 6rpx 0 24rpx;
+	margin-bottom: 20rpx;
+	border-bottom-width: 1rpx;
+	border-bottom-style: solid;
+	border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.stepper-track {
+	position: absolute;
+	top: 22rpx;
+	left: 12.5%;
+	right: 12.5%;
+	height: 3rpx;
+	background-color: rgba(255, 255, 255, 0.14);
+}
+
+.stepper-track-active {
+	position: absolute;
+	top: 22rpx;
+	left: 12.5%;
+	height: 3rpx;
+	background-color: #D8B878;
+}
+
+.step-col {
+	flex: 1;
+	align-items: center;
+	z-index: 2;
+}
+
+.step-dot {
+	width: 34rpx;
+	height: 34rpx;
+	border-radius: 17rpx;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 10rpx;
+}
+
+.step-dot--done {
+	background-color: #D8B878;
+}
+
+.step-dot--curr {
+	background-color: #141821;
+	border-width: 3rpx;
+	border-style: solid;
+	border-color: #D8B878;
+}
+
+.step-dot--todo {
+	background-color: #252B39;
+	border-width: 2rpx;
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.22);
+}
+
+.step-dot-ico {
+	font-size: 16rpx;
+	color: #141821;
+}
+
+.step-dot-core {
+	width: 12rpx;
+	height: 12rpx;
+	border-radius: 6rpx;
+	background-color: #D8B878;
+}
+
+.step-label {
+	font-size: 20rpx;
+	color: rgba(255, 255, 255, 0.44);
+}
+
+.step-label--on {
+	color: #D8B878;
+	font-weight: 600;
+}
+
+.hero-stage-tip {
+	flex-direction: row;
+	align-items: center;
+	background-color: rgba(216, 184, 120, 0.10);
+	border-radius: 14rpx;
+	padding: 14rpx 18rpx;
+	margin-bottom: 20rpx;
+}
+
+.hero-stage-tip-icon {
+	font-size: 22rpx;
+	color: #D8B878;
+	margin-right: 12rpx;
+	flex-shrink: 0;
+}
+
+.hero-stage-tip-text {
+	font-size: 22rpx;
+	color: rgba(216, 184, 120, 0.92);
+	line-height: 30rpx;
+	flex: 1;
+}
+
+.hero-meta-grid {
+	padding-top: 2rpx;
+}
+
+.hero-meta-item {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14rpx;
+}
+
+.hero-meta-item:last-child {
+	margin-bottom: 0;
+}
+
+.hero-meta-label {
+	font-size: 23rpx;
+	color: rgba(255, 255, 255, 0.52);
+}
+
+.hero-meta-val {
+	font-size: 24rpx;
+	font-weight: 500;
+	color: rgba(255, 255, 255, 0.88);
+}
+
+.hero-meta-val--gold {
+	color: #D8B878;
+	font-weight: 600;
+}
+
+/* ==================== 阶段提示条 ==================== */
+.stage-hint-card {
+	background-color: #FBF4EB;
+	border-radius: 22rpx;
+	padding: 22rpx 24rpx;
+	margin-bottom: 22rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(184, 116, 42, 0.24);
 	flex-direction: row;
 	align-items: flex-start;
 }
 
 .stage-hint-icon {
-	width: 48rpx;
-	height: 48rpx;
-	background-color: #F59E0B;
-	border-radius: 24rpx;
+	width: 44rpx;
+	height: 44rpx;
+	background-color: #B8742A;
+	border-radius: 22rpx;
 	align-items: center;
 	justify-content: center;
-	margin-right: 20rpx;
+	margin-right: 18rpx;
 	flex-shrink: 0;
 }
 
 .stage-hint-icon .fa {
-	font-size: 26rpx;
+	font-size: 22rpx;
 	color: #FFFFFF;
 }
 
@@ -1866,168 +2302,385 @@ async handleSign(): Promise<void> {
 }
 
 .stage-hint-title {
-	font-size: 28rpx;
-	font-weight: 600;
-	color: #92400E;
-	margin-bottom: 8rpx;
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #8A5316;
+	margin-bottom: 6rpx;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 }
 
 .stage-hint-title-icon {
-	font-size: 28rpx;
-	color: #92400E;
+	font-size: 24rpx;
+	color: #8A5316;
 	margin-right: 8rpx;
 }
 
 .stage-hint-desc {
-	font-size: 24rpx;
-	color: #B45309;
-	line-height: 1.5;
+	font-size: 23rpx;
+	color: #9A6628;
+	line-height: 34rpx;
 }
 
-/* ==================== 信息卡片 ==================== */
+/* ==================== 纯白主体卡片 & 分段 Tab ==================== */
 .info-card {
 	background-color: #FFFFFF;
-	border-radius: 16rpx;
-	padding: 30rpx;
+	border-radius: 28rpx;
+	padding: 28rpx 26rpx;
 	margin-bottom: 24rpx;
-	box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
 }
 
 .info-card.warning {
-	border: 2rpx solid #F56C6C;
-	background-color: #FEF0F0;
+	border-color: rgba(184, 59, 59, 0.24);
+	background-color: #FBF0F0;
 }
 
-/* 状态标签（内联样式，与合同标题同行） */
-.contract-status-tag {
-	padding: 4rpx 14rpx;
-	border-radius: 8rpx;
-	border: 1rpx solid transparent;
-	flex-shrink: 0;
-	margin-left: 16rpx;
+/* ==================== 区块标题 & 签署方紧凑进度行 ==================== */
+.sec-head {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 22rpx;
 }
 
-.contract-status-tag-text {
+.sec-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #141821;
+}
+
+.sec-sub {
 	font-size: 22rpx;
-	font-weight: 500;
+	font-weight: 600;
+	color: #9A7836;
 }
 
-/* 合同标题 */
-.contract-header {
-	margin-bottom: 30rpx;
+.party-list {
+	margin-top: 2rpx;
+}
+
+.party-row {
+	flex-direction: row;
+	align-items: center;
+	padding: 20rpx 0;
+	border-bottom-width: 1rpx;
+	border-bottom-style: solid;
+	border-bottom-color: #F2F1EC;
+}
+
+.party-row:first-child {
+	padding-top: 4rpx;
+}
+
+.party-row:last-child {
+	border-bottom-width: 0;
+	padding-bottom: 4rpx;
+}
+
+.party-idx {
+	width: 64rpx;
+	height: 64rpx;
+	border-radius: 18rpx;
+	align-items: center;
+	justify-content: center;
+	margin-right: 20rpx;
+	flex-shrink: 0;
+}
+
+.party-idx--done {
+	background-color: #141821;
+}
+
+.party-idx--wait {
+	background-color: #F7F2E6;
+}
+
+.party-idx--danger {
+	background-color: #FBF0F0;
+}
+
+.party-idx-text {
+	font-size: 24rpx;
+	font-weight: 700;
+	color: #9A7836;
+}
+
+.party-idx-text--done {
+	color: #D8B878;
+}
+
+.party-idx-text--danger {
+	color: #B83B3B;
+}
+
+.party-info {
+	flex: 1;
+	min-width: 0;
+	margin-right: 16rpx;
+}
+
+.party-name-line {
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 6rpx;
+}
+
+.party-name {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	lines: 1;
+}
+
+.party-sub {
+	font-size: 22rpx;
+	color: #8A8E99;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	lines: 1;
+}
+
+.party-sub--danger {
+	color: #B83B3B;
+}
+
+.party-right {
+	align-items: flex-end;
+	flex-shrink: 0;
+}
+
+.party-time {
+	font-size: 20rpx;
+	color: #A0A4AE;
+	margin-top: 8rpx;
+}
+
+/* ==================== 签署全流程立体时间轴 ==================== */
+.tl-list {
+	padding-top: 4rpx;
+}
+
+.tl-item {
+	flex-direction: row;
+	align-items: stretch;
+	padding-bottom: 24rpx;
+}
+
+.tl-item:last-child {
+	padding-bottom: 4rpx;
+}
+
+.tl-rail {
+	width: 38rpx;
+	align-items: center;
+	margin-right: 20rpx;
+	flex-shrink: 0;
+}
+
+.tl-node {
+	width: 32rpx;
+	height: 32rpx;
+	border-radius: 16rpx;
+	background-color: #F7F2E6;
+	border-width: 3rpx;
+	border-style: solid;
+	border-color: #9A7836;
+	align-items: center;
+	justify-content: center;
+	margin-top: 6rpx;
+	flex-shrink: 0;
+}
+
+.tl-node--latest {
+	background-color: #141821;
+	border-color: #D8B878;
+}
+
+.tl-node--done {
+	background-color: #2E7D6B;
+	border-color: #2E7D6B;
+}
+
+.tl-node--danger {
+	background-color: #B83B3B;
+	border-color: #B83B3B;
+}
+
+.tl-node-ico {
+	font-size: 15rpx;
+}
+
+.tl-node-ico--gold { color: #D8B878; }
+.tl-node-ico--white { color: #FFFFFF; }
+
+.tl-node-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 5rpx;
+	background-color: #9A7836;
+}
+
+.tl-node-dot--gold {
+	background-color: #D8B878;
+}
+
+.tl-line {
+	width: 3rpx;
+	flex: 1;
+	background-color: #E8E6DE;
+	margin-top: 8rpx;
+}
+
+.tl-card {
+	flex: 1;
+	background-color: #F8F7F3;
+	border-radius: 20rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 20rpx 22rpx;
+}
+
+.tl-card--latest {
+	background-color: #FFFFFF;
+	border-color: #D8B878;
+}
+
+.tl-card-top {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 10rpx;
+}
+
+.tl-card-title {
+	font-size: 27rpx;
+	font-weight: 700;
+	color: #141821;
+	flex: 1;
+	margin-right: 12rpx;
+}
+
+.tl-card-time {
+	font-size: 21rpx;
+	color: #8A8E99;
+	flex-shrink: 0;
+}
+
+.tl-card-actor-row {
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
 }
 
-.title-row {
+.tl-card-actor {
+	font-size: 23rpx;
+	color: #5A5F6B;
 	flex: 1;
-	flex-shrink: 1;
+	margin-right: 12rpx;
 }
 
-.contract-title {
-		font-size: 36rpx;
+.tl-source-tag {
+	padding: 3rpx 12rpx;
+	border-radius: 8rpx;
+	background-color: #EFECE6;
+	flex-shrink: 0;
+}
+
+.tl-source-tag--ok {
+	background-color: #EEF6F4;
+}
+
+.tl-source-text {
+	font-size: 19rpx;
 	font-weight: 600;
-	color: #303133;
-	line-height: 1.4;
+	color: #7A7F8A;
 }
 
-/* 详情行 */
-.detail-section {
+.tl-source-text--ok {
+	color: #2E7D6B;
+}
+
+.tl-card-detail {
+	font-size: 22rpx;
+	color: #8A8E99;
+	line-height: 32rpx;
+	margin-top: 10rpx;
+}
+
+.empty-timeline {
+	padding: 48rpx 0;
+	align-items: center;
+	justify-content: center;
+}
+
+.empty-tl-icon {
+	font-size: 48rpx;
+	color: #C4C7CE;
+	margin-bottom: 14rpx;
+}
+
+.empty-tl-text {
+	font-size: 24rpx;
+	color: #8A8E99;
+}
+
+.tl-disclaimer {
+	font-size: 21rpx;
+	color: #A0A4AE;
+	line-height: 32rpx;
 	margin-top: 20rpx;
+	padding-top: 16rpx;
+	border-top-width: 1rpx;
+	border-top-style: solid;
+	border-top-color: #F2F1EC;
 }
 
-.detail-row {
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 24rpx;
-	}
-	
-.detail-row:last-child {
-	margin-bottom: 0;
-}
-
-.detail-icon {
-		font-size: 26rpx;
-	color: #909399;
-	width: 40rpx;
-}
-
-.detail-label {
-	font-size: 28rpx;
-	color: #909399;
-	width: 140rpx;
-}
-
-.detail-value {
-		flex: 1;
-	font-size: 28rpx;
-	color: #303133;
-}
-
-/* ==================== 卡片标题 ==================== */
 .card-header {
-		flex-direction: row;
-		align-items: center;
-	margin-bottom: 24rpx;
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 20rpx;
 	padding-bottom: 16rpx;
-	border-bottom: 1rpx solid #EBEEF5;
+	border-bottom-width: 1rpx;
+	border-bottom-style: solid;
+	border-bottom-color: #F2F1EC;
 }
 
 .card-icon {
-	font-size: 32rpx;
-	color: #00C28A;
+	font-size: 28rpx;
+	color: #B83B3B;
 	margin-right: 12rpx;
 }
 
 .card-title {
-	font-size: 32rpx;
-	font-weight: 600;
-	color: #303133;
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #141821;
 }
 
-/* ==================== 参与人信息卡片 ==================== */
-.participants-card .card-header {
-	flex-direction: row;
-	justify-content: space-between;
-	align-items: center;
-}
-
-.header-left {
-	flex-direction: row;
-	align-items: center;
-}
-
-.participant-count {
-	background-color: rgba(0, 194, 138, 0.1);
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-}
-
-.count-text {
-	font-size: 24rpx;
-	color: #00C28A;
-	font-weight: 600;
-}
-
-/* ==================== 参与人列表 ==================== */
+/* ==================== 参与人列表（极简黑金质感） ==================== */
 .participants-list {
-	margin-top: 24rpx;
+	margin-top: 4rpx;
 }
 
-/* 🎨 参与人卡片（优雅简约） */
 .participant-item {
 	flex-direction: row;
 	align-items: flex-start;
-	padding: 24rpx;
-	margin-bottom: 20rpx;
-	background-color: #FFFFFF;
-	border-radius: 16rpx;
-	border: 1rpx solid #E5E7EB;
-	transition: all 0.3s ease;
+	padding: 24rpx 22rpx;
+	margin-bottom: 16rpx;
+	background-color: #F8F7F3;
+	border-radius: 22rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
 	position: relative;
 }
 
@@ -2035,221 +2688,161 @@ async handleSign(): Promise<void> {
 	margin-bottom: 0;
 }
 
-/* 🎨 不同状态的参与人卡片样式（优雅柔和） */
 .participant-item.signed {
-	border-color: rgba(16, 185, 129, 0.15);
-	background-color: rgba(236, 253, 245, 0.5);
-}
-
-.participant-item.form-filled {
-	border-color: rgba(59, 130, 246, 0.15);
-	background-color: rgba(239, 246, 255, 0.5);
-}
-
-.participant-item.pending {
-	border-color: rgba(148, 163, 184, 0.12);
-	background-color: #FAFBFC;
+	background-color: #FFFFFF;
+	border-color: #E8E6DE;
 }
 
 .participant-item.rejected {
-	border-color: rgba(239, 68, 68, 0.15);
-	background-color: rgba(254, 242, 242, 0.5);
+	background-color: #FBF0F0;
+	border-color: rgba(184, 59, 59, 0.22);
 }
 
-/* ==================== 头像区域 ==================== */
 .participant-avatar {
 	position: relative;
 	margin-right: 20rpx;
+	flex-shrink: 0;
 }
 
 .avatar-circle {
-	width: 88rpx;
-	height: 88rpx;
-	border-radius: 44rpx;
+	width: 78rpx;
+	height: 78rpx;
+	border-radius: 22rpx;
 	align-items: center;
 	justify-content: center;
-	background-color: #E4E7ED;
+	background-color: #F7F2E6;
 }
 
-/* 🔧 头像颜色现在通过动态 style 设置，不再使用固定的类 */
-/* 保留这些类仅用于兼容性，但不设置背景色 */
-.avatar-circle.avatar-signed,
-.avatar-circle.avatar-pending,
+.avatar-circle.avatar-signed {
+	background-color: #141821;
+}
+
 .avatar-circle.avatar-rejected {
-	/* 背景色由 style 属性动态设置 */
+	background-color: #FBF0F0;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(184, 59, 59, 0.28);
 }
 
 .avatar-text {
-	font-size: 40rpx;
-	color: #FFFFFF;
-	font-weight: 600;
+	font-size: 32rpx;
+	color: #9A7836;
+	font-weight: 700;
 	line-height: 1;
 }
 
-/* 🎨 签署顺序徽章（低调优雅） */
+.avatar-text--signed {
+	color: #D8B878;
+}
+
+.avatar-text--rejected {
+	color: #B83B3B;
+}
+
 .order-badge {
 	position: absolute;
-	bottom: -4rpx;
-	right: -4rpx;
-	width: 36rpx;
-	height: 36rpx;
-	border-radius: 18rpx;
-	background-color: #64748B;
+	bottom: -6rpx;
+	right: -6rpx;
+	width: 32rpx;
+	height: 32rpx;
+	border-radius: 16rpx;
+	background-color: #141821;
 	align-items: center;
 	justify-content: center;
-	border: 3rpx solid #FFFFFF;
+	border-width: 3rpx;
+	border-style: solid;
+	border-color: #FFFFFF;
 }
 
 .order-num {
-	font-size: 20rpx;
-	color: #FFFFFF;
-	font-weight: 600;
+	font-size: 18rpx;
+	color: #D8B878;
+	font-weight: 700;
 	line-height: 1;
 }
 
-/* ==================== 参与人内容区 ==================== */
 .participant-content {
 	flex: 1;
+	min-width: 0;
 }
 
 .name-row {
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 12rpx;
+	margin-bottom: 10rpx;
 }
 
-/* 🎨 参与人姓名（优雅适中） */
 .participant-name {
-	font-size: 28rpx;
-	font-weight: 500;
-	color: #1F2937;
+	font-size: 29rpx;
+	font-weight: 700;
+	color: #141821;
 	flex: 1;
+	margin-right: 12rpx;
 }
 
-/* ==================== 状态标签 ==================== */
+/* 状态标签 */
 .status-tag {
 	flex-direction: row;
 	align-items: center;
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-	background-color: #F5F7FA;
+	padding: 5rpx 14rpx;
+	border-radius: 999rpx;
+	background-color: #EFECE6;
+	flex-shrink: 0;
 }
 
-/* 🎨 状态标签背景（柔和优雅） */
-.status-tag.status-signed {
-	background-color: rgba(16, 185, 129, 0.1);
-}
-
-.status-tag.status-form-filled {
-	background-color: rgba(59, 130, 246, 0.1);
-}
-
-.status-tag.status-form-filling {
-	background-color: rgba(245, 158, 11, 0.1);
-}
-
-.status-tag.status-pending {
-	background-color: rgba(100, 116, 139, 0.08);
-}
-
-.status-tag.status-rejected {
-	background-color: rgba(239, 68, 68, 0.1);
-}
-
-.status-tag.status-cancelled {
-	background-color: rgba(100, 116, 139, 0.08);
-}
+.status-tag.status-signed { background-color: #EEF6F4; }
+.status-tag.status-form-filled { background-color: #F7F2E6; }
+.status-tag.status-form-filling { background-color: #FBF4EB; }
+.status-tag.status-pending { background-color: #F7F2E6; }
+.status-tag.status-rejected { background-color: #FBF0F0; }
+.status-tag.status-cancelled { background-color: #EFECE6; }
 
 .status-icon {
 	font-family: 'Font Awesome 6 Free';
 	font-weight: 900;
-	font-size: 22rpx;
+	font-size: 19rpx;
 	margin-right: 6rpx;
 }
 
-/* 🎨 状态图标颜色（现代优雅） */
-.status-tag.status-signed .status-icon {
-	color: #10B981;
-}
-
-.status-tag.status-form-filled .status-icon {
-	color: #3B82F6;
-}
-
-.status-tag.status-form-filling .status-icon {
-	color: #F59E0B;
-}
-
-.status-tag.status-pending .status-icon {
-	color: #64748B;
-}
-
-.status-tag.status-rejected .status-icon {
-	color: #EF4444;
-}
-
-.status-tag.status-cancelled .status-icon {
-	color: #64748B;
-}
+.status-tag.status-signed .status-icon { color: #2E7D6B; }
+.status-tag.status-form-filled .status-icon { color: #9A7836; }
+.status-tag.status-form-filling .status-icon { color: #B8742A; }
+.status-tag.status-pending .status-icon { color: #9A7836; }
+.status-tag.status-rejected .status-icon { color: #B83B3B; }
+.status-tag.status-cancelled .status-icon { color: #8A8E99; }
 
 .status-text {
-	font-size: 24rpx;
-	font-weight: 500;
-	color: #606266;
+	font-size: 21rpx;
+	font-weight: 600;
+	color: #5A5F6B;
 }
 
-/* 🎨 状态文字颜色（与图标协调） */
-.status-tag.status-signed .status-text {
-	color: #10B981;
-}
+.status-tag.status-signed .status-text { color: #2E7D6B; }
+.status-tag.status-form-filled .status-text { color: #9A7836; }
+.status-tag.status-form-filling .status-text { color: #B8742A; }
+.status-tag.status-pending .status-text { color: #9A7836; }
+.status-tag.status-rejected .status-text { color: #B83B3B; }
+.status-tag.status-cancelled .status-text { color: #8A8E99; }
 
-.status-tag.status-form-filled .status-text {
-	color: #3B82F6;
-}
-
-.status-tag.status-form-filling .status-text {
-	color: #F59E0B;
-}
-
-.status-tag.status-pending .status-text {
-	color: #64748B;
-}
-
-.status-tag.status-rejected .status-text {
-	color: #EF4444;
-}
-
-.status-tag.status-cancelled .status-text {
-	color: #64748B;
-}
-
-/* ==================== 信息行 ==================== */
+/* 信息行 */
 .info-row {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	margin-top: 10rpx;
-}
-
-/* 🎨 联系信息行样式（柔和蓝） */
-.info-row.contact-info {
 	margin-top: 8rpx;
 }
 
-.info-row.contact-info .info-icon {
-	color: #3B82F6;
-}
-
+.info-row.contact-info .info-icon,
 .info-row.contact-info .info-text {
-	color: #3B82F6;
+	color: #5A5F6B;
 	font-weight: 500;
 }
 
 .history-phone-tag {
-	font-size: 20rpx;
-	color: #909399;
-	background-color: #F5F7FA;
+	font-size: 19rpx;
+	color: #8A8E99;
+	background-color: #EFECE6;
 	padding: 2rpx 10rpx;
 	border-radius: 6rpx;
 	margin-left: 8rpx;
@@ -2258,26 +2851,22 @@ async handleSign(): Promise<void> {
 .info-icon {
 	font-family: 'Font Awesome 6 Free';
 	font-weight: 900;
-	font-size: 24rpx;
-	color: #909399;
+	font-size: 21rpx;
+	color: #A0A4AE;
 	margin-right: 10rpx;
-	width: 28rpx;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
+	width: 26rpx;
 	flex-shrink: 0;
 }
 
 .info-text {
-	font-size: 26rpx;
-	color: #606266;
+	font-size: 23rpx;
+	color: #8A8E99;
 	flex: 1;
 }
 
-
-/* ==================== 空状态 ==================== */
+/* 空状态 */
 .empty-participants {
-	padding: 80rpx 0;
+	padding: 72rpx 0;
 	align-items: center;
 	justify-content: center;
 }
@@ -2285,174 +2874,293 @@ async handleSign(): Promise<void> {
 .empty-icon {
 	font-family: 'Font Awesome 6 Free';
 	font-weight: 900;
-	font-size: 80rpx;
-	color: #DCDFE6;
-	margin-bottom: 24rpx;
-	opacity: 0.6;
+	font-size: 64rpx;
+	color: #C4C7CE;
+	margin-bottom: 18rpx;
 }
 
 .empty-text {
-	font-size: 28rpx;
-	color: #909399;
+	font-size: 26rpx;
+	color: #8A8E99;
 }
 
-/* ==================== 拒绝原因 ==================== */
+/* 拒绝原因 */
 .reason-content {
 	padding: 20rpx;
 	background-color: #FFFFFF;
-	border-radius: 8rpx;
+	border-radius: 16rpx;
 }
 
 .reason-text {
-	font-size: 26rpx;
-	color: #606266;
-	line-height: 1.6;
+	font-size: 25rpx;
+	color: #5A5F6B;
+	line-height: 38rpx;
 }
 
-/* ==================== 🆕 分享弹窗样式 ==================== */
+/* ==================== 分享链接抽屉（贴底暖瓷黑金） ==================== */
+.share-popup-root {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 99999;
+}
+
 .share-popup-mask {
 	position: fixed;
 	top: 0;
 	left: 0;
 	right: 0;
 	bottom: 0;
-	background-color: rgba(0, 0, 0, 0.6);
-	z-index: 99999;
-	display: flex;
-	align-items: flex-end;
+	background-color: rgba(20, 24, 33, 0.56);
 }
 
 .share-popup-container {
-	background-color: #FFFFFF;
-	width: 100%;
-	border-radius: 32rpx 32rpx 0 0;
-	padding-bottom: env(safe-area-inset-bottom);
-	max-height: 70%;
-	display: flex;
-	flex-direction: column;
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background-color: #F4F3EF;
+	border-top-left-radius: 36rpx;
+	border-top-right-radius: 36rpx;
+	padding: 16rpx 28rpx calc(36rpx + env(safe-area-inset-bottom));
+	max-height: 76vh;
+	box-shadow: 0 -12rpx 40rpx rgba(20, 24, 33, 0.16);
+}
+
+.share-handle-bar {
+	align-items: center;
+	justify-content: center;
+	padding-bottom: 18rpx;
+}
+
+.share-handle {
+	width: 68rpx;
+	height: 8rpx;
+	border-radius: 8rpx;
+	background-color: #D5D2C8;
 }
 
 .share-popup-header {
-	padding: 36rpx;
 	flex-direction: row;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
-	border-bottom: 2rpx solid #F3F4F6;
+	padding-bottom: 22rpx;
+	border-bottom-width: 1rpx;
+	border-bottom-style: solid;
+	border-bottom-color: #E8E6DE;
+	margin-bottom: 20rpx;
+}
+
+.share-title-wrap {
+	flex: 1;
+	padding-right: 20rpx;
 }
 
 .share-popup-title {
 	font-size: 34rpx;
-	font-weight: 600;
-	color: #111827;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 6rpx;
 }
 
-.close-icon {
-	font-size: 40rpx;
-	color: #9CA3AF;
-	padding: 10rpx;
+.share-popup-subtitle {
+	font-size: 23rpx;
+	color: #8A8E99;
+	line-height: 32rpx;
 }
 
-.share-popup-content {
-	padding: 24rpx;
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-}
-
-.share-tip {
-	background-color: #F8FAFC;
-	padding: 20rpx;
-	border-radius: 12rpx;
-	margin-bottom: 24rpx;
-	flex-direction: row;
+.share-close-btn {
+	width: 58rpx;
+	height: 58rpx;
+	border-radius: 29rpx;
+	background-color: #FFFFFF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #E8E6DE;
 	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
 }
 
-.tip-icon {
-	color: #3B82F6;
-	margin-right: 12rpx;
+.share-close-icon {
 	font-size: 24rpx;
-}
-
-.tip-text {
-	font-size: 24rpx;
-	color: #64748B;
+	color: #5A5F6B;
 }
 
 .share-participant-list {
-	max-height: 600rpx;
+	max-height: 52vh;
 }
 
 .share-participant-item {
 	flex-direction: row;
 	align-items: center;
-	justify-content: space-between;
-	padding: 30rpx 10rpx;
-	border-bottom: 2rpx solid #F9FAFB;
+	padding: 24rpx 22rpx;
+	background-color: #FFFFFF;
+	border-radius: 24rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	margin-bottom: 16rpx;
+}
+
+.share-participant-item:last-child {
+	margin-bottom: 4rpx;
+}
+
+.share-party-idx {
+	width: 60rpx;
+	height: 60rpx;
+	border-radius: 16rpx;
+	background-color: #F7F2E6;
+	align-items: center;
+	justify-content: center;
+	margin-right: 18rpx;
+	flex-shrink: 0;
+}
+
+.share-party-idx-text {
+	font-size: 23rpx;
+	font-weight: 700;
+	color: #9A7836;
 }
 
 .share-participant-info {
 	flex: 1;
-	flex-direction: column;
+	min-width: 0;
+	margin-right: 16rpx;
 }
 
 .share-participant-name {
-	font-size: 30rpx;
-	font-weight: 500;
-	color: #1F2937;
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
 	margin-bottom: 4rpx;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	lines: 1;
 }
 
 .share-participant-status {
-	font-size: 24rpx;
-	color: #9CA3AF;
+	font-size: 22rpx;
+	color: #8A8E99;
 }
 
 .copy-btn {
-	background-color: rgba(10, 46, 92, 0.05);
+	background-color: #141821;
 	padding: 12rpx 24rpx;
-	border-radius: 30rpx;
+	border-radius: 999rpx;
 	flex-direction: row;
 	align-items: center;
-	border: 1rpx solid rgba(10, 46, 92, 0.1);
+	flex-shrink: 0;
+}
+
+.copy-btn-icon {
+	font-size: 20rpx;
+	color: #D8B878;
 }
 
 .copy-btn-text {
-	font-size: 26rpx;
-	color: #0A2E5C;
+	font-size: 23rpx;
+	color: #FFFFFF;
 	margin-left: 8rpx;
-	font-weight: 500;
+	font-weight: 600;
 }
 
-.share-popup-footer {
-	padding: 24rpx 36rpx 40rpx;
+/* ==================== 更多操作抽屉卡片 ==================== */
+.more-action-list {
+	padding-bottom: 8rpx;
 }
 
-.close-btn {
-	background-color: #F3F4F6;
-	color: #4B5563;
-	font-size: 30rpx;
-	font-weight: 500;
-	border: none;
-	border-radius: 16rpx;
+.more-action-card {
+	flex-direction: row;
+	align-items: center;
+	background-color: #FFFFFF;
+	border-radius: 24rpx;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #ECEAE3;
+	padding: 24rpx 22rpx;
+	margin-bottom: 16rpx;
 }
 
-/* ==================== 底部安全区 ==================== */
+.more-action-card:last-child {
+	margin-bottom: 0;
+}
+
+.more-action-card--danger {
+	border-color: rgba(184, 59, 59, 0.16);
+}
+
+.more-ico-box {
+	width: 68rpx;
+	height: 68rpx;
+	border-radius: 18rpx;
+	align-items: center;
+	justify-content: center;
+	margin-right: 20rpx;
+	flex-shrink: 0;
+}
+
+.more-ico-box--gold { background-color: #F7F2E6; }
+.more-ico-box--ink { background-color: #141821; }
+.more-ico-box--danger { background-color: #FBF0F0; }
+
+.more-ico {
+	font-size: 26rpx;
+}
+
+.more-ico--gold { color: #9A7836; }
+.more-ico--bright-gold { color: #D8B878; }
+.more-ico--danger { color: #B83B3B; }
+
+.more-action-body {
+	flex: 1;
+	min-width: 0;
+	margin-right: 14rpx;
+}
+
+.more-action-title {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 4rpx;
+}
+
+.more-action-title--danger {
+	color: #B83B3B;
+}
+
+.more-action-desc {
+	font-size: 22rpx;
+	color: #8A8E99;
+}
+
+.more-action-arrow {
+	font-size: 20rpx;
+	color: #C4C7CE;
+	flex-shrink: 0;
+}
+
+/* ==================== 底部安全区与悬浮操作栏 ==================== */
 .bottom-safe-area {
 	height: calc(152rpx + env(safe-area-inset-bottom));
 }
 
-/* ==================== 底部操作栏 ==================== */
 .bottom-bar {
-		position: fixed;
+	position: fixed;
 	bottom: 0;
-		left: 0;
-		right: 0;
+	left: 0;
+	right: 0;
 	z-index: 900;
 	background-color: #FFFFFF;
-	padding: 20rpx 24rpx;
+	border-top-width: 1rpx;
+	border-top-style: solid;
+	border-top-color: #ECEAE3;
+	padding: 20rpx 28rpx;
 	padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-	box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
 	flex-direction: row;
 	justify-content: space-between;
 	align-items: center;
@@ -2462,86 +3170,195 @@ async handleSign(): Promise<void> {
 .action-btn {
 	flex: 1;
 	min-width: 0;
-	height: 88rpx;
-	border-radius: 16rpx;
-		flex-direction: row;
-		align-items: center;
+	height: 86rpx;
+	border-radius: 999rpx;
+	flex-direction: row;
+	align-items: center;
 	justify-content: center;
 }
 
 .action-btn .fa {
-	font-size: 28rpx;
+	font-size: 26rpx;
 	margin-right: 8rpx;
 	flex-shrink: 0;
 }
 
 .action-text {
-	font-size: 28rpx;
-	font-weight: 500;
+	font-size: 27rpx;
+	font-weight: 600;
 	flex-shrink: 0;
 }
 
-/* 主要按钮 */
 .action-btn.primary {
-	background-color: #10B981;
+	background-color: #141821;
 }
 
-.action-btn.primary .fa,
+.action-btn.primary .fa {
+	color: #D8B878;
+}
+
 .action-btn.primary .action-text {
 	color: #FFFFFF;
 }
 
 .action-btn.primary:active {
-	opacity: 0.9;
+	opacity: 0.88;
 }
 
-/* 🆕 填写表单按钮 */
 .action-btn.form {
-	background-color: #F59E0B;
+	background-color: #D8B878;
 }
 
 .action-btn.form .fa,
 .action-btn.form .action-text {
-	color: #FFFFFF;
+	color: #141821;
 }
 
 .action-btn.form:active {
-	opacity: 0.9;
+	opacity: 0.88;
 }
 
-/* AI审查按钮 */
 .action-btn.audit {
-	background-color: #1890FF;
+	background-color: #141821;
 }
 
-.action-btn.audit .fa,
+.action-btn.audit .fa {
+	color: #D8B878;
+}
+
 .action-btn.audit .action-text {
 	color: #FFFFFF;
 }
 
-.action-btn.audit:active {
-	opacity: 0.9;
-}
-
-/* 次要按钮 */
 .action-btn.secondary {
-	background-color: #F5F7FA;
-	border: 1rpx solid #DCDFE6;
+	background-color: #F4F3EF;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #E8E6DE;
 }
 
 .action-btn.secondary .fa,
 .action-btn.secondary .action-text {
-	color: #606266;
+	color: #141821;
 }
 
-/* 危险按钮 */
 .action-btn.danger {
-	background-color: #FEF0F0;
-	border: 1rpx solid #F56C6C;
+	background-color: #FBF0F0;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: rgba(184, 59, 59, 0.28);
 }
 
 .action-btn.danger .fa,
 .action-btn.danger .action-text {
-	color: #F56C6C;
+	color: #B83B3B;
+}
+
+/* 法眼审查报告直达卡 */
+.audit-banner {
+	background-color: #FAF8F2;
+	border-width: 1rpx;
+	border-style: solid;
+	border-color: #E5DFD0;
+	border-radius: 26rpx;
+	padding: 22rpx 24rpx;
+	margin-bottom: 22rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.audit-banner-left {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-right: 16rpx;
+}
+
+.audit-score-badge {
+	width: 78rpx;
+	height: 78rpx;
+	border-radius: 20rpx;
+	margin-right: 18rpx;
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	justify-content: center;
+	padding-top: 20rpx;
+	box-sizing: border-box;
+}
+
+.audit-score-badge--done {
+	background-color: #141821;
+}
+
+.audit-score-badge--ing {
+	background-color: #F6EFE0;
+	align-items: center;
+	padding-top: 0;
+}
+
+.audit-score-num {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: #D8B878;
+}
+
+.audit-score-unit {
+	font-size: 16rpx;
+	color: rgba(255, 255, 255, 0.72);
+	margin-left: 2rpx;
+}
+
+.audit-ing-ico {
+	font-size: 28rpx;
+	color: #9A7836;
+}
+
+.audit-banner-info {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.audit-banner-title {
+	font-size: 27rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 6rpx;
+}
+
+.audit-banner-sub {
+	font-size: 21rpx;
+	color: #7A7F8A;
+}
+
+.audit-banner-btn {
+	height: 56rpx;
+	padding: 0 22rpx;
+	border-radius: 28rpx;
+	background-color: #141821;
+	flex-shrink: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.audit-banner-btn-text {
+	font-size: 22rpx;
+	font-weight: 700;
+	color: #D8B878;
+	margin-right: 6rpx;
+}
+
+.audit-banner-arrow {
+	font-size: 18rpx;
+	color: #D8B878;
 }
 </style>

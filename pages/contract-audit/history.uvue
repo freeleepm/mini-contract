@@ -1,102 +1,142 @@
 <template>
-	<view class="page-container">
-		<!-- 内容滚动区域 -->
-		<scroll-view class="content-scroll" scroll-y="true">
-				<!-- 搜索和筛选栏 -->
-				<view class="filter-bar">
-					<view class="filter-item">
-						<text class="filter-label">状态筛选</text>
-						<picker :value="filterStatusIndex" :range="statusOptions" @change="onStatusFilterChange">
-							<view class="picker-text">
-								<text>{{ statusOptions[filterStatusIndex] }}</text>
-								<text class="fa fa-angle-down"></text>
-							</view>
-						</picker>
-					</view>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金「审查档案」头卡 -->
+		<view class="hero-card">
+			<view class="hero-top">
+				<view class="hero-title-wrap">
+					<text class="hero-eyebrow">AI AUDIT ARCHIVE</text>
+					<text class="hero-title">法眼审查档案</text>
 				</view>
-
-				<!-- 历史记录列表 -->
-				<view class="history-list" v-if="historyList.length > 0">
-					<view class="history-item" v-for="item in filteredList" :key="item.id" @click="goToReport(item)">
-						<!-- 头部：合同标题和时间 -->
-						<view class="item-header">
-							<view class="header-left">
-								<text class="contract-title">{{ item.contractTitle || '未知合同' }}</text>
-								<view class="audit-type-tag" :class="item.auditType === 2 ? 'deep' : 'standard'">
-									<text class="tag-text">{{ item.auditType === 2 ? '深度审查' : '标准审查' }}</text>
-								</view>
-							</view>
-							<view class="status-badge" :class="getStatusClass(item.status)">
-								<text class="status-text">{{ getStatusText(item.status) }}</text>
-							</view>
-						</view>
-
-						<!-- 时间信息 -->
-						<view class="item-time">
-							<text class="fa fa-clock time-icon"></text>
-							<text class="time-text">{{ formatTime(item.createTime) }}</text>
-						</view>
-
-						<!-- 审查结果摘要（仅完成状态显示） -->
-						<view class="item-summary" v-if="item.status === 1">
-							<view class="summary-item">
-								<text class="summary-label">综合评分</text>
-								<text class="summary-value score" :class="getScoreClass(item.overallScore)">
-									{{ item.overallScore || 0 }}分
-								</text>
-							</view>
-							<view class="summary-divider"></view>
-							<view class="summary-item">
-								<text class="summary-label">风险点</text>
-								<text class="summary-value">
-									<text class="risk-high" v-if="item.highRiskCount > 0">高{{ item.highRiskCount }}</text>
-									<text class="risk-medium" v-if="item.mediumRiskCount > 0"> 中{{ item.mediumRiskCount }}</text>
-									<text class="risk-low" v-if="item.lowRiskCount > 0"> 低{{ item.lowRiskCount }}</text>
-								</text>
-							</view>
-						</view>
-
-						<!-- 失败原因（仅失败状态显示） -->
-						<view class="item-error" v-if="item.status === 2">
-							<text class="fa fa-exclamation-circle error-icon"></text>
-							<text class="error-text">{{ item.errorMessage || '审查失败，请重试' }}</text>
-						</view>
-
-						<!-- 操作按钮 -->
-						<view class="item-actions" @click.stop>
-							<view class="action-btn view-btn" @click="goToReport(item)" v-if="item.status === 1">
-								<text class="fa fa-file-text"></text>
-								<text class="btn-text">查看报告</text>
-							</view>
-							<view class="action-btn retry-btn" @click="retryAudit(item)" v-if="item.status === 2">
-								<text class="fa fa-redo"></text>
-								<text class="btn-text">重新审查</text>
-							</view>
-							<view class="action-btn progress-btn" @click="goToProgress(item)" v-if="item.status === 0">
-								<text class="fa fa-spinner"></text>
-								<text class="btn-text">查看进度</text>
-							</view>
-						</view>
-					</view>
+				<view class="hero-count-box">
+					<text class="hero-count-num">{{ historyList.length }}</text>
+					<text class="hero-count-label">累计审查</text>
 				</view>
-
-				<!-- 空状态 -->
-				<view class="empty-state" v-if="!loading && historyList.length === 0">
-					<text class="fa fa-folder-open empty-icon"></text>
-					<text class="empty-text">暂无审查历史</text>
-					<text class="empty-hint">点击"选择合同"开始您的第一次AI审查</text>
-					<view class="empty-btn" @click="goToContractList">
-						<text class="fa fa-plus"></text>
-						<text class="btn-text">选择合同</text>
-					</view>
-				</view>
-
-				<!-- 加载状态 -->
-				<view class="loading-state" v-if="loading">
-					<text class="fa fa-spinner fa-spin loading-icon"></text>
-					<text class="loading-text">加载中...</text>
 			</view>
-		</scroll-view>
+
+			<!-- 内嵌 4 段式黑金状态切换器（替代旧 picker） -->
+			<view class="seg-bar">
+				<view
+					v-for="(label, idx) in statusOptions"
+					:key="idx"
+					class="seg-item"
+					:class="{ 'seg-item--active': filterStatusIndex === idx }"
+					@click="selectFilter(idx)"
+				>
+					<text class="seg-text" :class="{ 'seg-text--active': filterStatusIndex === idx }">
+						{{ label }}
+					</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 加载中 -->
+		<view class="state-card" v-if="loading && historyList.length === 0">
+			<text class="state-desc">正在加载审查档案...</text>
+		</view>
+
+		<!-- 筛选后列表 -->
+		<view class="history-list" v-else-if="filteredList.length > 0">
+			<view
+				class="history-card v2-pressable"
+				v-for="item in filteredList"
+				:key="item.id"
+				@click="handleCardClick(item)"
+			>
+				<!-- 顶行：类型标 + 状态胶囊 -->
+				<view class="card-top">
+					<view class="type-chip" :class="{ 'type-chip--deep': item.auditType === 2 }">
+						<text class="type-chip-text" :class="{ 'type-chip-text--deep': item.auditType === 2 }">
+							{{ item.auditType === 2 ? '深度审查' : '标准审查' }}
+						</text>
+					</view>
+					<view class="status-pill" :class="'status-pill--' + getStatusClass(item.status)">
+						<view class="status-dot" :class="'status-dot--' + getStatusClass(item.status)"></view>
+						<text class="status-text" :class="'status-text--' + getStatusClass(item.status)">
+							{{ getStatusText(item.status) }}
+						</text>
+					</view>
+				</view>
+
+				<!-- 合同标题与时间 -->
+				<text class="contract-title">{{ item.contractTitle || '未命名合同' }}</text>
+				<text class="item-time">审查时间：{{ formatTime(item.createTime) || '—' }}</text>
+
+				<!-- 完成态：综合评分与三级风险摘要 -->
+				<view class="summary-panel" v-if="item.status === 1">
+					<view class="score-col">
+						<text class="summary-label">综合安全评分</text>
+						<view class="score-val-row">
+							<text class="score-num" :class="'score--' + getScoreClass(item.overallScore)">
+								{{ item.overallScore || 0 }}
+							</text>
+							<text class="score-unit">分</text>
+						</view>
+					</view>
+
+					<view class="summary-divider"></view>
+
+					<view class="risk-col">
+						<text class="summary-label">风险点分布</text>
+						<view class="risk-pills">
+							<view class="risk-chip risk-chip--high" v-if="(item.highRiskCount || 0) > 0">
+								<text class="risk-text risk-text--high">高 {{ item.highRiskCount }}</text>
+							</view>
+							<view class="risk-chip risk-chip--med" v-if="(item.mediumRiskCount || 0) > 0">
+								<text class="risk-text risk-text--med">中 {{ item.mediumRiskCount }}</text>
+							</view>
+							<view class="risk-chip risk-chip--low" v-if="(item.lowRiskCount || 0) > 0">
+								<text class="risk-text risk-text--low">低 {{ item.lowRiskCount }}</text>
+							</view>
+							<view
+								class="risk-chip risk-chip--safe"
+								v-if="(item.highRiskCount || 0) === 0 && (item.mediumRiskCount || 0) === 0 && (item.lowRiskCount || 0) === 0"
+							>
+								<text class="risk-text risk-text--safe">暂无风险</text>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<!-- 失败态：原因提示 -->
+				<view class="error-banner" v-if="item.status === 2">
+					<text class="fa fa-circle-exclamation error-ico"></text>
+					<text class="error-text">{{ item.errorMessage || '审查执行异常，可点击下方重新审查' }}</text>
+				</view>
+
+				<!-- 底栏操作 -->
+				<view class="card-foot" @click.stop>
+					<text class="foot-hint">
+						{{ item.status === 1 ? 'AI 风险报告已生成' : (item.status === 0 ? '智能引擎正在扫描正文' : '本次审查未完成') }}
+					</text>
+
+					<view class="action-pill action-pill--primary v2-pressable" v-if="item.status === 1" @click="goToReport(item)">
+						<text class="action-text action-text--primary">查看报告</text>
+						<text class="fa fa-chevron-right action-arrow"></text>
+					</view>
+					<view class="action-pill action-pill--outline v2-pressable" v-else-if="item.status === 2" @click="retryAudit(item)">
+						<text class="fa fa-arrows-rotate action-ico-outline"></text>
+						<text class="action-text action-text--outline">重新审查</text>
+					</view>
+					<view class="action-pill action-pill--warn v2-pressable" v-else @click="goToProgress(item)">
+						<text class="action-text action-text--warn">查看进度</text>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 空状态 -->
+		<view class="state-card" v-else>
+			<view class="empty-ico-box">
+				<text class="fa fa-eye empty-ico"></text>
+			</view>
+			<text class="empty-title">{{ historyList.length === 0 ? '暂无审查记录' : '当前筛选下暂无记录' }}</text>
+			<text class="empty-desc">
+				{{ historyList.length === 0 ? '从合同台账中选择一份合同，即可开启 AI 法眼风险排查' : '可切换上方状态标签查看其他审查档案' }}
+			</text>
+			<view v-if="historyList.length === 0" class="empty-cta v2-pressable" @click="goToContractList">
+				<text class="empty-cta-text">前往选择合同</text>
+			</view>
+		</view>
 	</view>
 </template>
 
@@ -109,26 +149,28 @@ export default {
 			loading: false,
 			historyList: [] as any[],
 			filterStatusIndex: 0,
-			statusOptions: ['全部', '审查中', '已完成', '审查失败']
-		}
+			statusOptions: ['全部', '审查中', '已完成', '失败']
+		};
 	},
 	computed: {
-		// 根据筛选条件过滤列表
 		filteredList(): any[] {
 			if (this.filterStatusIndex === 0) {
 				return this.historyList;
 			}
-			// 1-审查中, 2-已完成, 3-审查失败
-			const statusMap = { 1: 0, 2: 1, 3: 2 };
+			const statusMap: Record<number, number> = { 1: 0, 2: 1, 3: 2 };
 			const targetStatus = statusMap[this.filterStatusIndex];
-			return this.historyList.filter(item => item.status === targetStatus);
+			return this.historyList.filter((item: any) => item.status === targetStatus);
 		}
 	},
 	onLoad() {
 		this.loadHistory();
 	},
+	onPullDownRefresh() {
+		this.loadHistory().finally(() => {
+			uni.stopPullDownRefresh();
+		});
+	},
 	methods: {
-		// 加载审查历史
 		async loadHistory() {
 			try {
 				this.loading = true;
@@ -145,42 +187,41 @@ export default {
 			}
 		},
 
-		// 状态筛选变化
-		onStatusFilterChange(e: any) {
-			this.filterStatusIndex = e.detail.value;
+		selectFilter(idx: number) {
+			this.filterStatusIndex = idx;
 		},
 
-		// 获取状态样式类
+		handleCardClick(item: any) {
+			if (item.status === 1) {
+				this.goToReport(item);
+			} else if (item.status === 0) {
+				this.goToProgress(item);
+			}
+		},
+
 		getStatusClass(status: number): string {
-			const classMap = {
-				0: 'processing',
-				1: 'success',
-				2: 'error'
-			};
-			return classMap[status] || 'processing';
+			if (status === 1) return 'success';
+			if (status === 2) return 'error';
+			return 'processing';
 		},
 
-		// 获取状态文字
 		getStatusText(status: number): string {
-			const textMap = {
-				0: '审查中',
-				1: '已完成',
-				2: '审查失败'
-			};
-			return textMap[status] || '未知';
+			if (status === 1) return '已完成';
+			if (status === 2) return '审查失败';
+			if (status === 0) return '审查中';
+			return '未知';
 		},
 
-		// 获取分数样式类
 		getScoreClass(score: number): string {
 			if (score >= 80) return 'high';
 			if (score >= 60) return 'medium';
 			return 'low';
 		},
 
-		// 格式化时间
 		formatTime(timestamp: number): string {
 			if (!timestamp) return '';
 			const date = new Date(timestamp);
+			if (isNaN(date.getTime())) return '';
 			const year = date.getFullYear();
 			const month = String(date.getMonth() + 1).padStart(2, '0');
 			const day = String(date.getDate()).padStart(2, '0');
@@ -189,7 +230,6 @@ export default {
 			return `${year}-${month}-${day} ${hours}:${minutes}`;
 		},
 
-		// 跳转到报告页面
 		goToReport(item: any) {
 			if (item.status === 1) {
 				uni.navigateTo({
@@ -198,46 +238,42 @@ export default {
 			}
 		},
 
-		// 跳转到进度页面
 		goToProgress(item: any) {
 			uni.navigateTo({
 				url: `/pages/contract-audit/progress?taskId=${item.id}&contractId=${item.contractId}`
 			});
 		},
 
-		// 重新审查
 		async retryAudit(item: any) {
 			try {
 				const result = await uni.showModal({
 					title: '确认重新审查',
-					content: '是否重新审查该合同？',
+					content: '是否重新对该合同发起 AI 法眼审查？',
+					confirmColor: '#141821',
 					confirmText: '确认',
 					cancelText: '取消'
 				}) as { confirm: boolean; cancel: boolean } | null;
-				
-				if (!result || !result.confirm) {
-					return;
-				}
+
+				if (!result || !result.confirm) return;
 
 				uni.showLoading({ title: '提交中...' });
 				const data = await post<number>('/api/v1/seal/audit/retry', {
 					taskId: item.id
-			}, {
-				timeout: 180000  // AI审查需要3分钟超时
+				}, {
+					timeout: 180000
 				});
-				
+
 				uni.hideLoading();
 				uni.showToast({
 					title: '已重新提交审查',
 					icon: 'success'
 				});
 
-				// 跳转到进度页面
 				setTimeout(() => {
 					uni.navigateTo({
 						url: `/pages/contract-audit/progress?taskId=${data}&contractId=${item.contractId}`
 					});
-				}, 1000);
+				}, 800);
 			} catch (error) {
 				uni.hideLoading();
 				console.error('重新审查失败', error);
@@ -248,372 +284,464 @@ export default {
 			}
 		},
 
-		// 跳转到合同列表
 		goToContractList() {
 			uni.switchTab({
 				url: '/pages/contract-manage/index'
 			});
 		}
 	}
-}
+};
 </script>
 
 <style lang="scss">
-.page-container {
-	flex: 1;
-	background-color: #F7F9FC;
-}
+@import url("../../static/styles/fontawesome.css");
 
-.content-scroll {
-	flex: 1;
-	padding: 0;
-}
-
-/* 筛选栏 */
-.filter-bar {
-	background-color: #FFFFFF;
-	border-radius: 0;
-	padding: 20rpx 16rpx;
-	margin-bottom: 0;
-	box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.04);
-}
-
-.filter-item {
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-}
-
-.filter-label {
-	font-size: 28rpx;
-	color: #303133;
-	font-weight: 500;
-}
-
-.picker-text {
-	flex-direction: row;
-	align-items: center;
-	color: #1890FF;
-	font-size: 28rpx;
-}
-
-.picker-text .fa {
-	margin-left: 8rpx;
-	font-size: 24rpx;
-}
-
-/* 历史记录列表 */
-.history-list {
-	flex-direction: column;
-	padding: 0;
-	background-color: transparent;
-}
-
-.history-item {
-	background-color: #FFFFFF;
-	border-radius: 8rpx;
-	padding: 24rpx;
-	margin: 16rpx;
-	box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-}
-
-/* 头部 */
-.item-header {
-	flex-direction: row;
-	align-items: flex-start;
-	justify-content: space-between;
-	margin-bottom: 16rpx;
-}
-
-.header-left {
-	flex: 1;
-	flex-direction: row;
-	align-items: center;
-	flex-wrap: wrap;
-}
-
-.contract-title {
-	font-size: 32rpx;
-	color: #303133;
-	font-weight: 600;
-	margin-right: 16rpx;
-}
-
-.audit-type-tag {
-	padding: 4rpx 12rpx;
-	border-radius: 20rpx;
-	background-color: rgba(24, 144, 255, 0.08);
-}
-
-.audit-type-tag.deep {
-	background-color: rgba(128, 0, 128, 0.08);
-}
-
-.audit-type-tag .tag-text {
-	font-size: 22rpx;
-	color: #1890FF;
-}
-
-.audit-type-tag.deep .tag-text {
-	color: #800080;
-}
-
-.status-badge {
-	padding: 6rpx 16rpx;
-	border-radius: 20rpx;
-}
-
-.status-badge.processing {
-	background-color: rgba(24, 144, 255, 0.1);
-}
-
-.status-badge.success {
-	background-color: rgba(0, 194, 138, 0.1);
-}
-
-.status-badge.error {
-	background-color: rgba(245, 108, 108, 0.1);
-}
-
-.status-text {
-	font-size: 24rpx;
-}
-
-.status-badge.processing .status-text {
-	color: #1890FF;
-}
-
-.status-badge.success .status-text {
-	color: #00C28A;
-}
-
-.status-badge.error .status-text {
-	color: #F56C6C;
-}
-
-/* 时间 */
-.item-time {
-	flex-direction: row;
-	align-items: center;
-	margin-bottom: 20rpx;
-}
-
-.time-icon {
-	font-size: 24rpx;
-	color: #909399;
-	margin-right: 8rpx;
-}
-
-.time-text {
-	font-size: 24rpx;
-	color: #909399;
-}
-
-/* 摘要信息 */
-.item-summary {
-	flex-direction: row;
-	align-items: center;
-	padding: 20rpx;
-	background-color: #F7F9FC;
-	border-radius: 12rpx;
-	margin-bottom: 20rpx;
-}
-
-.summary-item {
-	flex: 1;
-	flex-direction: column;
-	align-items: center;
-}
-
-.summary-label {
-	font-size: 24rpx;
-	color: #909399;
-	margin-bottom: 8rpx;
-}
-
-.summary-value {
-	font-size: 28rpx;
-	color: #303133;
-	font-weight: 600;
-}
-
-.summary-value.score.high {
-	color: #00C28A;
-}
-
-.summary-value.score.medium {
-	color: #FAAD14;
-}
-
-.summary-value.score.low {
-	color: #F56C6C;
-}
-
-.risk-high {
-	color: #F56C6C;
-	margin-right: 8rpx;
-}
-
-.risk-medium {
-	color: #FAAD14;
-	margin-right: 8rpx;
-}
-
-.risk-low {
-	color: #1890FF;
-}
-
-.summary-divider {
-	width: 2rpx;
-	height: 60rpx;
-	background-color: #DCDFE6;
-}
-
-/* 错误信息 */
-.item-error {
-	flex-direction: row;
-	align-items: center;
-	padding: 16rpx 20rpx;
-	background-color: rgba(245, 108, 108, 0.1);
-	border-radius: 8rpx;
-	margin-bottom: 20rpx;
-}
-
-.error-icon {
-	font-size: 28rpx;
-	color: #F56C6C;
-	margin-right: 12rpx;
-}
-
-.error-text {
-	flex: 1;
-	font-size: 24rpx;
-	color: #F56C6C;
-	line-height: 36rpx;
-}
-
-/* 操作按钮 */
-.item-actions {
-	flex-direction: row;
-	justify-content: flex-end;
-}
-
-.action-btn {
-	flex-direction: row;
-	align-items: center;
-	padding: 12rpx 24rpx;
-	border-radius: 20rpx;
-	margin-left: 16rpx;
-}
-
-.view-btn {
-	background-color: #1890FF;
-}
-
-.retry-btn {
-	background-color: #FAAD14;
-}
-
-.progress-btn {
-	background-color: #00C28A;
-}
-
-.action-btn .fa {
-	font-size: 24rpx;
-	color: #FFFFFF;
-	margin-right: 8rpx;
-}
-
-.action-btn .btn-text {
-	font-size: 24rpx;
-	color: #FFFFFF;
-}
-
-/* 空状态 */
-.empty-state {
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	padding: 100rpx 40rpx;
-	background-color: #F7F9FC;
-}
-
-.empty-icon {
-	font-size: 120rpx;
-	color: #C0C4CC;
-	margin-bottom: 30rpx;
-}
-
-.empty-text {
-	font-size: 32rpx;
-	color: #909399;
-	margin-bottom: 16rpx;
-}
-
-.empty-hint {
-	font-size: 26rpx;
-	color: #C0C4CC;
-	margin-bottom: 40rpx;
-	text-align: center;
-}
-
-.empty-btn {
-	flex-direction: row;
-	align-items: center;
-	padding: 16rpx 40rpx;
-	background-color: #1890FF;
-	border-radius: 40rpx;
-}
-
-.empty-btn .fa {
-	font-size: 28rpx;
-	color: #FFFFFF;
-	margin-right: 12rpx;
-}
-
-.empty-btn .btn-text {
-	font-size: 28rpx;
-	color: #FFFFFF;
-}
-
-/* 加载状态 */
-.loading-state {
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	padding: 120rpx 60rpx;
-}
-
-.loading-icon {
-	font-size: 80rpx;
-	color: #1890FF;
-	margin-bottom: 30rpx;
-}
-
-.loading-text {
-	font-size: 28rpx;
-	color: #909399;
-}
-
-/* FontAwesome 基础样式 */
 .fa {
 	font-family: 'Font Awesome 6 Free';
 	font-weight: 900;
 	font-style: normal;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
 }
 
-.fa-spin {
-	animation: fa-spin 1s linear infinite;
+.page-root {
+	min-height: 100vh;
+	background-color: #F4F3EF;
+	padding: 20rpx 28rpx calc(56rpx + env(safe-area-inset-bottom));
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
 }
 
-@keyframes fa-spin {
-	0% {
-		transform: rotate(0deg);
-	}
-	100% {
-		transform: rotate(360deg);
-	}
+/* 顶部曜石墨黑金头卡 */
+.hero-card {
+	background-color: #141821;
+	border-radius: 30rpx;
+	padding: 28rpx 26rpx 24rpx;
+	margin-bottom: 24rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.hero-top {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	margin-bottom: 24rpx;
+}
+
+.hero-title-wrap {
+	display: flex;
+	flex-direction: column;
+}
+
+.hero-eyebrow {
+	font-size: 18rpx;
+	font-weight: 700;
+	color: #D8B878;
+	letter-spacing: 2rpx;
+	margin-bottom: 6rpx;
+}
+
+.hero-title {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+	line-height: 46rpx;
+}
+
+.hero-count-box {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
+.hero-count-num {
+	font-size: 40rpx;
+	font-weight: 700;
+	color: #D8B878;
+	line-height: 44rpx;
+}
+
+.hero-count-label {
+	font-size: 21rpx;
+	color: rgba(255, 255, 255, 0.54);
+	margin-top: 4rpx;
+}
+
+/* 4 段式切换器 */
+.seg-bar {
+	display: flex;
+	flex-direction: row;
+	background-color: rgba(255, 255, 255, 0.08);
+	border-radius: 22rpx;
+	padding: 6rpx;
+}
+
+.seg-item {
+	flex: 1;
+	height: 62rpx;
+	border-radius: 18rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.seg-item--active {
+	background-color: #D8B878;
+}
+
+.seg-text {
+	font-size: 23rpx;
+	font-weight: 600;
+	color: rgba(255, 255, 255, 0.72);
+}
+
+.seg-text--active {
+	color: #141821;
+	font-weight: 700;
+}
+
+/* 审查档案卡片 */
+.history-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.history-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 26rpx 24rpx 22rpx;
+	margin-bottom: 20rpx;
+	display: flex;
+	flex-direction: column;
+}
+
+.card-top {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 14rpx;
+}
+
+.type-chip {
+	height: 38rpx;
+	padding: 0 14rpx;
+	border-radius: 10rpx;
+	background-color: #F6EFE0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.type-chip--deep {
+	background-color: #141821;
+}
+
+.type-chip-text {
+	font-size: 20rpx;
+	font-weight: 600;
+	color: #9A7836;
+}
+
+.type-chip-text--deep {
+	color: #D8B878;
+}
+
+.status-pill {
+	height: 38rpx;
+	padding: 0 16rpx;
+	border-radius: 19rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.status-pill--processing { background-color: #FBF4EB; }
+.status-pill--success { background-color: #EAF5F1; }
+.status-pill--error { background-color: #FCEEEE; }
+
+.status-dot {
+	width: 10rpx;
+	height: 10rpx;
+	border-radius: 5rpx;
+	margin-right: 8rpx;
+}
+
+.status-dot--processing { background-color: #B8742A; }
+.status-dot--success { background-color: #2E7D6B; }
+.status-dot--error { background-color: #B83B3B; }
+
+.status-text {
+	font-size: 20rpx;
+	font-weight: 600;
+}
+
+.status-text--processing { color: #B8742A; }
+.status-text--success { color: #2E7D6B; }
+.status-text--error { color: #B83B3B; }
+
+.contract-title {
+	font-size: 30rpx;
+	font-weight: 700;
+	color: #141821;
+	line-height: 42rpx;
+	margin-bottom: 8rpx;
+}
+
+.item-time {
+	font-size: 22rpx;
+	color: #9EA2AC;
+	margin-bottom: 18rpx;
+}
+
+/* 评分与风险摘要面板 */
+.summary-panel {
+	background-color: #F8F7F4;
+	border-radius: 18rpx;
+	padding: 20rpx 22rpx;
+	margin-bottom: 20rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.score-col {
+	width: 180rpx;
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+}
+
+.summary-label {
+	font-size: 21rpx;
+	color: #8E939E;
+	margin-bottom: 8rpx;
+}
+
+.score-val-row {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+}
+
+.score-num {
+	font-size: 38rpx;
+	font-weight: 700;
+	line-height: 42rpx;
+	margin-right: 4rpx;
+}
+
+.score--high { color: #2E7D6B; }
+.score--medium { color: #B8742A; }
+.score--low { color: #B83B3B; }
+
+.score-unit {
+	font-size: 21rpx;
+	color: #8E939E;
+}
+
+.summary-divider {
+	width: 1rpx;
+	height: 56rpx;
+	background-color: #E7E4DC;
+	margin: 0 22rpx;
+	flex-shrink: 0;
+}
+
+.risk-col {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.risk-pills {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 10rpx;
+}
+
+.risk-chip {
+	height: 38rpx;
+	padding: 0 14rpx;
+	border-radius: 10rpx;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.risk-chip--high { background-color: #FCEEEE; }
+.risk-chip--med { background-color: #FBF4EB; }
+.risk-chip--low { background-color: #F0EFEA; }
+.risk-chip--safe { background-color: #EAF5F1; }
+
+.risk-text {
+	font-size: 20rpx;
+	font-weight: 600;
+}
+
+.risk-text--high { color: #B83B3B; }
+.risk-text--med { color: #B8742A; }
+.risk-text--low { color: #5C616B; }
+.risk-text--safe { color: #2E7D6B; }
+
+/* 失败提示 */
+.error-banner {
+	background-color: #FCEEEE;
+	border-radius: 16rpx;
+	padding: 16rpx 20rpx;
+	margin-bottom: 20rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.error-ico {
+	font-size: 24rpx;
+	color: #B83B3B;
+	margin-right: 12rpx;
+	flex-shrink: 0;
+}
+
+.error-text {
+	flex: 1;
+	font-size: 23rpx;
+	color: #B83B3B;
+	line-height: 34rpx;
+}
+
+/* 底栏 */
+.card-foot {
+	padding-top: 18rpx;
+	border-top: 1rpx solid #F2F1EC;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.foot-hint {
+	font-size: 22rpx;
+	color: #9EA2AC;
+}
+
+.action-pill {
+	height: 58rpx;
+	padding: 0 24rpx;
+	border-radius: 29rpx;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.action-pill--primary {
+	background-color: #141821;
+}
+
+.action-pill--outline {
+	background-color: #F4F3EF;
+	border: 1rpx solid #E5E2D9;
+}
+
+.action-pill--warn {
+	background-color: #FBF4EB;
+}
+
+.action-text {
+	font-size: 23rpx;
+	font-weight: 700;
+}
+
+.action-text--primary {
+	color: #D8B878;
+	margin-right: 8rpx;
+}
+
+.action-arrow {
+	font-size: 18rpx;
+	color: #D8B878;
+}
+
+.action-ico-outline {
+	font-size: 21rpx;
+	color: #141821;
+	margin-right: 8rpx;
+}
+
+.action-text--outline {
+	color: #141821;
+}
+
+.action-text--warn {
+	color: #B8742A;
+}
+
+/* 空状态与加载态 */
+.state-card {
+	background-color: #FFFFFF;
+	border-radius: 26rpx;
+	border: 1rpx solid #ECEAE3;
+	padding: 84rpx 40rpx;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+
+.state-desc {
+	font-size: 26rpx;
+	color: #8E939E;
+}
+
+.empty-ico-box {
+	width: 104rpx;
+	height: 104rpx;
+	border-radius: 52rpx;
+	background-color: #F4F3EF;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 22rpx;
+}
+
+.empty-ico {
+	font-size: 40rpx;
+	color: #9A7836;
+}
+
+.empty-title {
+	font-size: 29rpx;
+	font-weight: 700;
+	color: #141821;
+	margin-bottom: 10rpx;
+}
+
+.empty-desc {
+	font-size: 23rpx;
+	color: #8E939E;
+	text-align: center;
+	line-height: 36rpx;
+}
+
+.empty-cta {
+	margin-top: 28rpx;
+	height: 76rpx;
+	padding: 0 42rpx;
+	border-radius: 38rpx;
+	background-color: #141821;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.empty-cta-text {
+	font-size: 26rpx;
+	font-weight: 700;
+	color: #D8B878;
 }
 </style>

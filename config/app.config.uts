@@ -17,6 +17,9 @@
 /** 产品名称 */
 export const APP_NAME = 'Contract.Pro';
 
+/** 产品英文品牌标识 */
+export const APP_EN_NAME = 'CONTRACT.PRO';
+
 /** 产品版本号 */
 export const APP_VERSION = 'v1.0.0';
 
@@ -96,6 +99,9 @@ export const APP_DEFAULT_OFFICIAL_WEBSITE = 'https://s.leepm.com';
 
 /** 当前官方网站 */
 export const APP_OFFICIAL_WEBSITE = '';
+
+/** 法眼合同审查 Web 专业版地址 */
+export const APP_FAYAN_WEBSITE = 'https://fayan.leepm.com/';
 
 /** 客服工作时间 */
 export const APP_SERVICE_WORK_TIME = '周一至周五 9:00-18:00';

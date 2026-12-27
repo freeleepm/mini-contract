@@ -1247,7 +1247,7 @@ export default {
 
 <template>
 	<view class="kyc-page-root">
-		<scroll-view class="kyc-page-scroll" scroll-y="true" enable-back-to-top="true">
+		<scroll-view class="kyc-page-scroll" scroll-y="true" enable-back-to-top="true" :show-scrollbar="false" :enhanced="true">
 			<view class="kyc-container">
 		<!-- 认证状态显示 -->
 		<block v-if="verificationStatus !== 'none'">
@@ -1454,7 +1454,7 @@ export default {
 					<view class="modal-header">
 						<text class="modal-title">人脸拍摄指南</text>
 					</view>
-					<scroll-view class="modal-body-scroll" scroll-y="true">
+					<scroll-view class="modal-body-scroll" scroll-y="true" :show-scrollbar="false" :enhanced="true">
 						<view class="modal-body">
 							<!-- 文字提示 -->
 							<view class="guidance-item" v-for="(tip, index) in guidanceTips" :key="index">
@@ -1496,7 +1496,7 @@ export default {
 					<view class="modal-header">
 						<text class="modal-title">身份证拍摄指南</text>
 					</view>
-					<scroll-view class="modal-body-scroll" scroll-y="true">
+					<scroll-view class="modal-body-scroll" scroll-y="true" :show-scrollbar="false" :enhanced="true">
 						<view class="modal-body">
 							<!-- 文字提示 -->
 							<view class="guidance-item" v-for="(tip, index) in ocrGuidanceTips" :key="index">
@@ -1599,7 +1599,7 @@ export default {
 }
 
 .status-icon-container.success {
-	background-color: rgba(0, 194, 138, 0.1);
+	background-color: rgba(20, 24, 33, 0.1);
 }
 
 .status-icon-container.failed {
@@ -1615,11 +1615,11 @@ export default {
 }
 
 .status-icon-container.success .icon {
-	color: #00C28A;
+	color: #141821;
 }
 
 .status-icon-container.failed .icon {
-	color: #FF4D4F;
+	color: #B83B3B;
 }
 
 .status-title {
@@ -1633,11 +1633,11 @@ export default {
 }
 
 .status-title.success {
-	color: #00C28A;
+	color: #141821;
 }
 
 .status-title.failed {
-	color: #FF4D4F;
+	color: #B83B3B;
 }
 
 .status-desc {
@@ -1658,7 +1658,7 @@ export default {
 
 .failed-label {
 	font-size: 24rpx;
-	color: #FF4D4F;
+	color: #B83B3B;
 	font-weight: bold;
 	margin-bottom: 12rpx;
 }
@@ -1693,7 +1693,7 @@ export default {
 }
 
 .resubmit-button {
-	background-color: #00C28A;
+	background-color: #141821;
 	height: 80rpx;
 	width: 360rpx;
 	border-radius: 8rpx;
@@ -1733,11 +1733,11 @@ export default {
 }
 
 .step-item.active .step-circle {
-	background-color: #00C28A;
+	background-color: #141821;
 }
 
 .step-item.completed .step-circle {
-	background-color: #00C28A;
+	background-color: #141821;
 }
 
 .step-number {
@@ -1760,12 +1760,12 @@ export default {
 }
 
 .step-item.active .step-label {
-	color: #00C28A;
+	color: #141821;
 	font-weight: bold;
 }
 
 .step-item.completed .step-label {
-	color: #00C28A;
+	color: #141821;
 }
 
 .step-line {
@@ -1803,7 +1803,7 @@ export default {
 }
 
 .ocr-button:active {
-	background-color: #F7F9FC;
+	background-color: #F4F3EF;
 }
 
 .ocr-button.disabled {
@@ -1849,7 +1849,7 @@ export default {
 .ocr-result-tip {
 	flex-direction: row;
 	align-items: center;
-	background-color: rgba(0, 194, 138, 0.1);
+	background-color: rgba(20, 24, 33, 0.1);
 	padding: 16rpx 20rpx;
 	border-radius: 10rpx;
 	margin-top: 20rpx;
@@ -1857,13 +1857,13 @@ export default {
 
 .ocr-result-tip .tip-icon {
 	font-size: 24rpx;
-	color: #00C28A;
+	color: #141821;
 	margin-right: 10rpx;
 }
 
 .ocr-result-tip .tip-text {
 	font-size: 24rpx;
-	color: #00C28A;
+	color: #141821;
 	flex: 1;
 }
 
@@ -1891,7 +1891,7 @@ export default {
 
 .error-message {
 	font-size: 24rpx;
-	color: #FF4D4F;
+	color: #B83B3B;
 	margin-top: 8rpx;
 }
 
@@ -1925,7 +1925,7 @@ export default {
 	width: 120rpx;
 	height: 120rpx;
 	border-radius: 60rpx;
-	background-color: rgba(0, 194, 138, 0.1);
+	background-color: rgba(20, 24, 33, 0.1);
 	align-items: center;
 	justify-content: center;
 	margin-bottom: 20rpx;
@@ -1933,7 +1933,7 @@ export default {
 
 .face-icon {
 	font-size: 60rpx;
-	color: #00C28A;
+	color: #141821;
 }
 
 .face-title {
@@ -1973,7 +1973,7 @@ export default {
 
 .progress-bar-fill {
 	height: 100%;
-	background-color: #00C28A;
+	background-color: #141821;
 	border-radius: 5rpx;
 	transition: width 0.3s;
 }
@@ -1983,7 +1983,7 @@ export default {
 }
 
 .face-button {
-	background-color: #00C28A;
+	background-color: #141821;
 	color: #FFFFFF;
 	font-size: 32rpx;
 	height: 90rpx;
@@ -2002,7 +2002,7 @@ export default {
 .face-verified {
 	flex-direction: column;
 	align-items: stretch;
-	background-color: rgba(0, 194, 138, 0.1);
+	background-color: rgba(20, 24, 33, 0.1);
 	padding: 20rpx 40rpx;
 	border-radius: 8rpx;
 	width: 100%;
@@ -2015,13 +2015,13 @@ export default {
 
 .verified-icon {
 	font-size: 32rpx;
-	color: #00C28A;
+	color: #141821;
 	margin-right: 10rpx;
 }
 
 .verified-text {
 	font-size: 28rpx;
-	color: #00C28A;
+	color: #141821;
 }
 
 .verified-hint {
@@ -2061,13 +2061,13 @@ export default {
 }
 
 .action-button.primary {
-	background-color: #00C28A;
+	background-color: #141821;
 }
 
 .verify-actions .action-button.primary {
 	flex: 1;
 	width: 0;
-	box-shadow: 0 8rpx 20rpx rgba(0, 194, 138, 0.18);
+	box-shadow: 0 8rpx 20rpx rgba(20, 24, 33, 0.18);
 }
 
 .action-button.primary text {
@@ -2077,7 +2077,7 @@ export default {
 .action-button.secondary {
 	background-color: #FFFFFF;
 	border-width: 2rpx;
-	border-color: #00C28A;
+	border-color: #141821;
 	border-style: solid;
 }
 
@@ -2088,7 +2088,7 @@ export default {
 }
 
 .action-button.secondary text {
-	color: #00C28A;
+	color: #141821;
 	font-weight: 500;
 }
 
@@ -2098,7 +2098,7 @@ export default {
 }
 
 .action-button.secondary:active {
-	background-color: rgba(0, 194, 138, 0.05);
+	background-color: rgba(20, 24, 33, 0.05);
 }
 
 .action-button.disabled {
@@ -2111,7 +2111,7 @@ export default {
 .face-tips {
 	margin-top: 30rpx;
 	padding: 20rpx;
-	background-color: rgba(0, 194, 138, 0.05);
+	background-color: rgba(20, 24, 33, 0.05);
 	border-radius: 10rpx;
 	width: 100%;
 }
@@ -2129,7 +2129,7 @@ export default {
 }
 
 .tips-dot {
-	color: #00C28A;
+	color: #141821;
 	font-size: 26rpx;
 	margin-right: 10rpx;
 }
@@ -2202,7 +2202,7 @@ export default {
 
 .guidance-number {
 	font-size: 28rpx;
-	color: #00C28A;
+	color: #141821;
 	font-weight: bold;
 	margin-right: 10rpx;
 	min-width: 40rpx;
@@ -2235,14 +2235,14 @@ export default {
 	height: 100%;
 	border-width: 3rpx;
 	border-style: dashed;
-	border-color: #FF4D4F;
+	border-color: #B83B3B;
 	border-radius: 120rpx 120rpx 160rpx 160rpx;
 	background-color: #FAFAFA;
 }
 
 .face-outline-tip {
 	font-size: 24rpx;
-	color: #FF4D4F;
+	color: #B83B3B;
 	text-align: center;
 	line-height: 36rpx;
 }
@@ -2265,7 +2265,7 @@ export default {
 	height: 100rpx;
 	border-radius: 50rpx;
 	border-width: 3rpx;
-	border-color: #FF4D4F;
+	border-color: #B83B3B;
 	align-items: center;
 	justify-content: center;
 	margin-bottom: 10rpx;
@@ -2283,7 +2283,7 @@ export default {
 	position: absolute;
 	width: 140rpx;
 	height: 3rpx;
-	background-color: #FF4D4F;
+	background-color: #B83B3B;
 	transform: rotate(45deg);
 	top: 48rpx;
 	left: -20rpx;
@@ -2308,7 +2308,7 @@ export default {
 }
 
 .modal-button {
-	background-color: #00C28A;
+	background-color: #141821;
 	color: #FFFFFF;
 	font-size: 32rpx;
 	height: 90rpx;
@@ -2347,7 +2347,7 @@ export default {
 	width: 100%;
 	margin: 30rpx 0;
 	padding: 20rpx;
-	background-color: rgba(0, 194, 138, 0.05);
+	background-color: rgba(20, 24, 33, 0.05);
 	border-radius: 10rpx;
 }
 
@@ -2368,7 +2368,7 @@ export default {
 
 .progress-bar-fill {
 	height: 100%;
-	background-color: #00C28A;
+	background-color: #141821;
 	border-radius: 5rpx;
 }
 
@@ -2393,13 +2393,13 @@ export default {
 }
 
 .upload-error-icon .icon {
-	color: #FF4D4F;
+	color: #B83B3B;
 	font-size: 40rpx;
 }
 
 .upload-error-text {
 	font-size: 26rpx;
-	color: #FF4D4F;
+	color: #B83B3B;
 	text-align: center;
 	margin-bottom: 20rpx;
 }
@@ -2414,18 +2414,18 @@ export default {
 	padding: 10rpx 30rpx;
 	background-color: #FFFFFF;
 	border-width: 1rpx;
-	border-color: #FF4D4F;
+	border-color: #B83B3B;
 	border-radius: 8rpx;
 }
 
 .retry-icon {
-	color: #FF4D4F;
+	color: #B83B3B;
 	font-size: 24rpx;
 	margin-right: 10rpx;
 }
 
 .retry-text {
-	color: #FF4D4F;
+	color: #B83B3B;
 	font-size: 26rpx;
 }
 </style>

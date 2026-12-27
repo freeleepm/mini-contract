@@ -141,9 +141,9 @@
 	@import url("../static/styles/fontawesome.css");
 	
 	.quota-balance-card {
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
-		border-radius: 16rpx;
-		padding: 24rpx;
+		background-color: #141821;
+		border-radius: 28rpx;
+		padding: 30rpx 28rpx;
 		margin: 0;
 	}
 
@@ -161,26 +161,27 @@
 
 	.title-icon {
 		font-family: FontAwesome;
-		font-size: 28rpx;
-		color: #FFFFFF;
+		font-size: 26rpx;
+		color: #D8B878;
 		margin-right: 10rpx;
 	}
 
 	.title-text {
-		font-size: 28rpx;
-		font-weight: 500;
-		color: #FFFFFF;
+		font-size: 26rpx;
+		font-weight: 600;
+		color: rgba(255, 255, 255, 0.88);
 	}
 
 	.enterprise-tag {
-		background-color: rgba(255, 255, 255, 0.2);
-		padding: 4rpx 12rpx;
-		border-radius: 16rpx;
+		background-color: rgba(216, 184, 120, 0.16);
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
 	}
 
 	.enterprise-tag-text {
 		font-size: 20rpx;
-		color: #FFFFFF;
+		color: #D8B878;
+		font-weight: 600;
 	}
 
 	.card-body {
@@ -195,13 +196,13 @@
 	.balance-value {
 		font-size: 72rpx;
 		font-weight: 700;
-		color: #FFFFFF;
+		color: #D8B878;
 		line-height: 1.2;
 	}
 
 	.balance-label {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.85);
+		font-size: 23rpx;
+		color: rgba(255, 255, 255, 0.56);
 		margin-top: 4rpx;
 	}
 
@@ -209,9 +210,9 @@
 		flex-direction: row;
 		justify-content: space-around;
 		width: 100%;
-		padding: 16rpx 0;
+		padding: 18rpx 0;
 		border-top-width: 1rpx;
-		border-top-color: rgba(255, 255, 255, 0.2);
+		border-top-color: rgba(255, 255, 255, 0.08);
 		border-top-style: solid;
 	}
 
@@ -221,7 +222,7 @@
 
 	.stat-value {
 		font-size: 32rpx;
-		font-weight: 600;
+		font-weight: 700;
 	}
 
 	.stat-success {
@@ -229,12 +230,12 @@
 	}
 
 	.stat-warning {
-		color: rgba(255, 255, 255, 0.85);
+		color: rgba(255, 255, 255, 0.72);
 	}
 
 	.stat-label {
 		font-size: 20rpx;
-		color: rgba(255, 255, 255, 0.85);
+		color: rgba(255, 255, 255, 0.52);
 		margin-top: 4rpx;
 	}
 
@@ -242,9 +243,9 @@
 		flex-direction: row;
 		justify-content: space-between;
 		margin-top: 16rpx;
-		padding-top: 16rpx;
+		padding-top: 18rpx;
 		border-top-width: 1rpx;
-		border-top-color: rgba(255, 255, 255, 0.2);
+		border-top-color: rgba(255, 255, 255, 0.08);
 		border-top-style: solid;
 	}
 
@@ -253,30 +254,30 @@
 		flex-direction: row;
 		justify-content: center;
 		align-items: center;
-		height: 64rpx;
-		border-radius: 32rpx;
+		height: 68rpx;
+		border-radius: 999rpx;
 		margin: 0 8rpx;
 	}
 
 	.action-btn-primary {
-		background-color: #FFFFFF;
+		background-color: #D8B878;
 	}
 
 	.action-btn-default {
-		background-color: rgba(255, 255, 255, 0.2);
+		background-color: rgba(255, 255, 255, 0.08);
 		border-width: 1rpx;
-		border-color: rgba(255, 255, 255, 0.5);
+		border-color: rgba(255, 255, 255, 0.14);
 		border-style: solid;
 	}
 
 	.action-icon {
 		font-family: FontAwesome;
 		font-size: 22rpx;
-		margin-right: 6rpx;
+		margin-right: 8rpx;
 	}
 
 	.action-btn-primary .action-icon {
-		color: #00C28A;
+		color: #141821;
 	}
 
 	.action-btn-default .action-icon {
@@ -285,10 +286,11 @@
 
 	.action-text {
 		font-size: 24rpx;
+		font-weight: 700;
 	}
 
 	.action-btn-primary .action-text {
-		color: #00C28A;
+		color: #141821;
 	}
 
 	.action-btn-default .action-text {

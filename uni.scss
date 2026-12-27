@@ -1,89 +1,158 @@
 /**
- * 这里是uni-app内置的常用样式变量
+ * 秒签 CONTRACT.PRO V2 Design System - 全局 SCSS 设计令牌 (Design Tokens)
+ * 定稿视觉体系：曜石墨 (#141821) × 香槟金 (#D8B878 / #9A7836) × 暖瓷画布 (#F4F3EF) × 纯白卡片 (#FFFFFF) × 朱砂红点缀 (#B83B3B)
+ * 设计铁律：零渐变、无标题装饰竖线、高留白、强对比、克制高级
  *
- * uni-app 官方扩展插件及插件市场（https://ext.dcloud.net.cn）上很多三方插件均使用了这些样式变量
- * 如果你是插件开发者，建议你使用scss预处理，并在插件代码中直接使用这些变量（无需 import 这个文件），方便用户通过搭积木的方式开发整体风格一致的App
- *
+ * @author 小华同学AI
  */
 
-/**
- * 如果你是App开发者（插件使用者），你可以通过修改这些变量来定制自己的插件主题，实现自定义主题功能
- *
- * 如果你的项目同样使用了scss预处理，你也可以直接在你的 scss 代码中使用如下变量，同时无需 import 这个文件
- */
+/* ==========================================================================
+   1. 品牌与主色体系 (Obsidian Ink & Champagne Gold)
+   ========================================================================== */
+$v2-brand-ink: #141821;           // 品牌曜石墨（主容器/主按钮/核心标题）
+$v2-brand-ink-deep: #0D1017;      // 深层墨黑（按压态/高对比强调）
+$v2-brand-ink-soft: #1E2430;      // 柔和炭灰（深色卡片内嵌微格）
+$v2-brand-navy: #141821;          // 兼容旧命名，映射到曜石墨
+$v2-brand-navy-deep: #0D1017;
+$v2-brand-navy-mid: #1E2430;
+$v2-primary: #141821;             // 主交互色（曜石墨主按钮/选中态）
+$v2-primary-hover: #0D1017;       // 主交互按压态
+$v2-primary-light: #F4F3EF;       // 主交互浅暖底色
+$v2-primary-disable: #9EA3AE;     // 主交互禁用态
 
-/* 全局scss变量 */
+/* 香槟雅金（印鉴、企业、官方认证、高光文字点缀） */
+$v2-gold: #D8B878;                // 深底上的香槟亮金
+$v2-gold-deep: #9A7836;           // 浅底上的深古金（保证 WCAG 对比度）
+$v2-gold-mid: #B8934A;            // 中度古金（图标/状态点）
+$v2-gold-light: #F7F2E6;          // 极浅香槟底色
+$v2-gold-border: rgba(216, 184, 120, 0.32);
 
-/* 主题色 */
-$uni-primary: #00C28A; // 主题绿色
-$uni-primary-rgb: 0, 194, 138;
-$uni-primary-hover: #08B783; // 按钮hover态
-$uni-primary-disable: #65D6B5; // 按钮禁用态
-$uni-primary-light: rgba(0, 194, 138, 0.1); // 主题色浅色背景
+/* ==========================================================================
+   2. 语义功能色 (Restrained Legal Semantic Colors)
+   ========================================================================== */
+$v2-success: #2E7D6B;             // 已完成 / 认证通过（沉稳青黛绿）
+$v2-success-light: #EEF6F4;
+$v2-info: #9A7836;                // 签署中 / 进行中（古金契约色）
+$v2-info-light: #F7F2E6;
+$v2-warning: #B8742A;             // 待填表 / 待审核 / 提醒（沉稳琥珀）
+$v2-warning-light: #FBF4EB;
+$v2-danger: #B83B3B;              // 拒签 / 撤销 / 朱砂印泥红
+$v2-danger-light: #FBF0F0;
+$v2-neutral: #7A7F8A;             // 草稿 / 过期 / 中性状态
+$v2-neutral-light: #F0EFEA;
 
-/* 辅助色 */
-$uni-blue: #007BFF; // 蓝色
-$uni-blue-rgb: 0, 123, 255;
-$uni-blue-light: rgba(0, 123, 255, 0.1);
+/* ==========================================================================
+   3. 文字色阶 (Warm Ink Typography Hierarchy)
+   ========================================================================== */
+$v2-text-primary: #141821;        // 主标题、核心数据、正文
+$v2-text-secondary: #5A5F6B;      // 次级正文、描述说明
+$v2-text-muted: #8A8E99;          // 辅助文案、时间戳、占位符
+$v2-text-disabled: #C4C7CE;       // 禁用文字
+$v2-text-inverse: #FFFFFF;        // 深色背景反白文字
 
-$uni-orange: #FF6B00; // 橙色
-$uni-orange-rgb: 255, 107, 0;
-$uni-orange-light: rgba(255, 107, 0, 0.1); // 橙色浅背景
+/* ==========================================================================
+   4. 背景与表面层级 (Warm Porcelain Surface & Hairline Borders)
+   ========================================================================== */
+$v2-bg-page: #F4F3EF;             // 页面主画布（暖瓷白）
+$v2-bg-card: #FFFFFF;             // 纯白悬浮卡片表面
+$v2-bg-subtle: #F8F7F3;           // 卡片内嵌子容器/输入框底色
+$v2-bg-hover: #EFECE6;            // 列表项按压反馈底色
+$v2-border-light: #E8E6DE;        // 常规分割线与边框
+$v2-border-subtle: #F0EFEA;       // 卡片极细分割线
 
-$uni-error: #F5222D; // 错误色
-$uni-error-rgb: 245, 34, 45;
-$uni-error-light: rgba(245, 34, 45, 0.1);
+/* ==========================================================================
+   5. 圆角规范 (Border Radius)
+   ========================================================================== */
+$v2-radius-xs: 8rpx;              // 极小标签/徽章
+$v2-radius-sm: 14rpx;             // 小按钮/小图标容器
+$v2-radius-md: 20rpx;             // 输入框/次级区块/中等按钮
+$v2-radius-lg: 28rpx;             // 核心卡片大圆角
+$v2-radius-xl: 36rpx;             // 底部弹窗顶部圆角
+$v2-radius-pill: 999rpx;          // 胶囊标签/胶囊按钮
 
-/* 文字颜色 */
-$uni-text-color: #333333; // 主要文字
-$uni-text-color-inverse: #FFFFFF; // 反色
-$uni-text-color-second: #666666; // 次要文字
-$uni-text-color-grey: #999999; // 辅助灰色文字
-$uni-text-color-disable: #CCCCCC; // 禁用文字颜色
+/* ==========================================================================
+   6. 阴影层级 (Subtle Architectural Elevation)
+   ========================================================================== */
+$v2-shadow-card: 0 6rpx 24rpx rgba(20, 24, 33, 0.04);
+$v2-shadow-float: 0 12rpx 32rpx rgba(20, 24, 33, 0.08);
+$v2-shadow-primary: 0 8rpx 20rpx rgba(20, 24, 33, 0.16);
 
-/* 背景颜色 */
-$uni-bg-color: #FFFFFF; // 白色背景
-$uni-bg-color-grey: #F7F9FC; // 灰色背景
-$uni-bg-color-hover: #F5F5F5; // hover态背景色
+/* ==========================================================================
+   7. 字体与间距规范 (Typography & Spacing)
+   ========================================================================== */
+$v2-font-xs: 20rpx;
+$v2-font-sm: 24rpx;
+$v2-font-base: 28rpx;
+$v2-font-md: 30rpx;
+$v2-font-lg: 34rpx;
+$v2-font-xl: 40rpx;
+$v2-font-2xl: 48rpx;
 
-/* 边框颜色 */
-$uni-border-color: #EEEEEE;
+$v2-space-xs: 8rpx;
+$v2-space-sm: 16rpx;
+$v2-space-md: 24rpx;
+$v2-space-lg: 32rpx;
+$v2-space-xl: 48rpx;
 
-/* 尺寸相关 */
-$uni-border-radius-sm: 6rpx;
-$uni-border-radius-base: 10rpx;
-$uni-border-radius-lg: 16rpx;
-$uni-border-radius-circle: 100rpx;
+/* ==========================================================================
+   8. 向下兼容原有 $uni-* 变量（保障全项目平滑统一到 V2 曜石墨体系）
+   ========================================================================== */
+$uni-primary: $v2-primary;
+$uni-primary-rgb: 20, 24, 33;
+$uni-primary-hover: $v2-primary-hover;
+$uni-primary-disable: $v2-primary-disable;
+$uni-primary-light: $v2-primary-light;
 
-/* 文字尺寸 */
-$uni-font-size-sm: 24rpx;
-$uni-font-size: 28rpx;
-$uni-font-size-lg: 32rpx;
+$uni-blue: $v2-gold-deep;
+$uni-blue-rgb: 154, 120, 54;
+$uni-blue-light: $v2-gold-light;
+
+$uni-orange: $v2-warning;
+$uni-orange-rgb: 184, 116, 42;
+$uni-orange-light: $v2-warning-light;
+
+$uni-error: $v2-danger;
+$uni-error-rgb: 184, 59, 59;
+$uni-error-light: $v2-danger-light;
+
+$uni-text-color: $v2-text-primary;
+$uni-text-color-inverse: $v2-text-inverse;
+$uni-text-color-second: $v2-text-secondary;
+$uni-text-color-grey: $v2-text-muted;
+$uni-text-color-disable: $v2-text-disabled;
+
+$uni-bg-color: $v2-bg-card;
+$uni-bg-color-grey: $v2-bg-page;
+$uni-bg-color-hover: $v2-bg-hover;
+
+$uni-border-color: $v2-border-light;
+
+$uni-border-radius-sm: $v2-radius-xs;
+$uni-border-radius-base: $v2-radius-sm;
+$uni-border-radius-lg: $v2-radius-lg;
+$uni-border-radius-circle: $v2-radius-pill;
+
+$uni-font-size-sm: $v2-font-sm;
+$uni-font-size: $v2-font-base;
+$uni-font-size-lg: $v2-font-lg;
 $uni-font-size-title: 36rpx;
-$uni-font-size-subtitle: 30rpx;
+$uni-font-size-subtitle: $v2-font-md;
 
-/* 图标尺寸 */
 $uni-icon-size-sm: 48rpx;
 $uni-icon-size-base: 64rpx;
 $uni-icon-size-lg: 80rpx;
 
-/* 水平间距 */
 $uni-spacing-row-sm: 12rpx;
 $uni-spacing-row-base: 24rpx;
 $uni-spacing-row-lg: 32rpx;
 
-/* 垂直间距 */
 $uni-spacing-col-sm: 10rpx;
 $uni-spacing-col-base: 20rpx;
 $uni-spacing-col-lg: 30rpx;
 
-/* 透明度 */
-$uni-opacity-disabled: 0.3; // 组件禁用态的透明度
+$uni-opacity-disabled: 0.4;
 
-/* 文章场景相关 */
-$uni-color-title: #333333; // 文章标题颜色
-$uni-font-size-title: 36rpx;
-$uni-color-subtitle: #666666; // 二级标题颜色
-$uni-font-size-subtitle: 30rpx;
-$uni-color-paragraph: #333333; // 文章段落颜色
-$uni-font-size-paragraph: 28rpx;
+$uni-color-title: $v2-text-primary;
+$uni-color-subtitle: $v2-text-secondary;
+$uni-color-paragraph: $v2-text-primary;
+$uni-font-size-paragraph: $v2-font-base;

@@ -2,11 +2,14 @@
 	import { get } from '@/api/index'
 	import { clearSealToken } from '../../utils/sealTokenManager';
 	import { getEnterpriseList, switchEnterprise, switchToPersonal, EnterpriseStatus } from '../../api/enterprise/index';
+import { getPlatformApprovalConfig } from '../../api/approval/index';
 	import { checkAuthAndRedirect } from '../../api/auth';
 	import { getQuotaBalance } from '../../api/quota/index';
 	import EnterpriseKycModal from '../../components/EnterpriseKycModal.uvue';
 	import KycModal from '../../components/KycModal.uvue';
+	import IdentitySwitcherSheet from '../../components/IdentitySwitcherSheet.uvue';
 	import { APP_VERSION_TEXT } from '../../config/app.config';
+	import { getCustomNavMetrics } from '../../utils/navBar';
 
 	// 定义企业列表项类型
 	interface EnterpriseItem {
@@ -43,13 +46,15 @@
 	export default {
 		components: {
 			EnterpriseKycModal,
-			KycModal
+			KycModal,
+			IdentitySwitcherSheet
 		},
 		data() {
 			return {
 				// 品牌信息（从集中配置获取）
 					versionText: APP_VERSION_TEXT,
 					safeTop: 0,
+					navSafeTop: 56,
 					authenticatedInitialized: false,
 				// 用户信息
 				userInfo: {
@@ -100,7 +105,9 @@
 				personalQuota: 0,
 				
 				// 企业配额 Map (enterpriseId -> quota)
-				enterpriseQuotaMap: {} as Record<string, number>
+				enterpriseQuotaMap: {} as Record<string, number>,
+				// 企业审批功能总开关
+				approvalEnabled: false as boolean
 			}
 		},
 		
@@ -115,7 +122,7 @@
 		
 		onLoad() {
 			try {
-				this.safeTop = this.getSafeTop();
+				this.syncNavMetrics();
 				// 重置销毁标记
 				this.isDestroyed = false;
 			} catch (error) {
@@ -125,7 +132,7 @@
 	
 	onShow() {
 		try {
-			this.safeTop = this.getSafeTop();
+			this.syncNavMetrics();
 			// 重置销毁标记
 			this.isDestroyed = false;
 			
@@ -162,6 +169,10 @@
 			
 			// 配额余额始终刷新（用户可能刚刚完成购买）
 			this.loadQuotaBalance();
+			// 加载平台审批总开关
+			getPlatformApprovalConfig().then((cfg) => {
+				this.approvalEnabled = cfg.approvalEnabled === true;
+			});
 		} catch (error) {
 			console.error('onShow 执行出错:', error);
 		}
@@ -199,22 +210,20 @@
 	},
 		
 		methods: {
-			getSafeTop(): number {
-				try {
-					const sys: any = uni.getSystemInfoSync();
-					let top = sys && sys.statusBarHeight ? Number(sys.statusBarHeight) : 0;
-					const getMenuBtn: any = (uni as any).getMenuButtonBoundingClientRect;
-					if (typeof getMenuBtn === 'function') {
-						const rect: any = getMenuBtn();
-						if (rect && rect.top) {
-							top = Number(rect.top);
-						}
-					}
-					return top;
-				} catch (e) {
-					return 0;
-				}
+			syncNavMetrics() {
+				const m = getCustomNavMetrics();
+				this.safeTop = m.statusBarHeight;
+				this.navSafeTop = m.totalNavHeight + 6;
 			},
+			getSafeTop(): number {
+				return getCustomNavMetrics().navTop;
+			},
+			// 响应统一身份切换弹窗选择
+			handleIdentitySelect(payload) {
+				if (!payload) return;
+				this.switchIdentity(payload.type, payload.enterprise);
+			},
+
 			// 手机号脱敏处理
 			maskPhoneNumber(phone) {
 				if (!phone) return '';
@@ -810,6 +819,13 @@
 				}
 			},
 			
+			// 导航到企业审批中心
+			goToApprovalCenter() {
+				uni.navigateTo({
+					url: '/pages/approval/index'
+				});
+			},
+
 			// 导航到帮助中心
 			goToHelp() {
 				uni.navigateTo({
@@ -923,112 +939,114 @@
 </script>
 
 <template>
-	<view class="profile-container" :style="{ '--safe-top': safeTop + 'px' }">
-		<!-- 状态栏占位 -->
-		<view class="status-bar-placeholder"></view>
-		
-		<!-- 使用scroll-view包裹所有内容，启用滚动功能 -->
-		<scroll-view scroll-y="true" class="profile-scroll">
-			<!-- 用户信息卡片 -->
-			<view class="user-info-card">
-				<view class="user-info-content">
-					<!-- 用户基本信息行：头像和姓名电话 -->
-					<view class="user-basic-info">
-						<view class="avatar-container">
-							<image class="avatar" :src="userInfo.avatar" mode="aspectFill"></image>
-							<view class="avatar-badge" v-if="userInfo.isVerified">
-								<text class="icon icon-check"></text>
-							</view>
-						</view>
-						<view class="user-details">
-							<view class="name-container">
-								<text class="user-name">{{userInfo.name}}</text>
-								<!-- 此处的认证角标直接反映用户的个人实名认证状态 -->
-								<view class="verified-badge" v-if="userInfo.verifyStatus === 2">
-									<text class="verified-icon icon icon-check-circle"></text>
-									<text class="verified-text">已认证</text>
-								</view>
-								<view class="pending-badge" v-else-if="userInfo.verifyStatus === 1">
-									<text class="pending-icon icon icon-clock"></text>
-									<text class="pending-text">审核中</text>
-								</view>
-								<view class="failed-badge" v-else-if="userInfo.verifyStatus === 3">
-									<text class="failed-icon icon icon-x-circle"></text>
-									<text class="failed-text">认证失败</text>
-								</view>
-								<view class="unverified-badge" v-else>
-									<text class="unverified-icon icon icon-alert-triangle"></text>
-									<text class="unverified-text">未认证</text>
-								</view>
-							</view>
-							<text class="user-phone">{{maskPhoneNumber(userInfo.phone)}}</text>
+	<view class="profile-container">
+		<scroll-view scroll-y="true" :show-scrollbar="false" :enhanced="true" class="profile-scroll">
+			<!-- 顶部通透个人信息栏（精准避让小程序状态栏与胶囊按钮） -->
+			<view class="profile-top-header" :style="{ paddingTop: navSafeTop + 'px' }">
+				<view class="user-row" @click="goToPersonalInfo">
+					<view class="avatar-container">
+						<image class="avatar" :src="userInfo.avatar" mode="aspectFill"></image>
+						<view class="avatar-badge" v-if="userInfo.isVerified">
+							<text class="icon icon-check"></text>
 						</view>
 					</view>
-					
-					<!-- 身份区域容器 -->
-					<view class="identity-area-container">
-						<!-- Case 1: 用户未完成个人实名认证或认证失败，显示强引导 -->
-						<view v-if="userInfo.verifyStatus === 0 || userInfo.verifyStatus === 3" class="verification-cta-card" @click="goToPersonalVerification">
-							<view class="cta-content">
-								<view class="cta-icon-wrapper">
-									<text class="icon icon-shield"></text>
-								</view>
-								<view class="cta-text-content">
-									<text class="cta-title">{{userInfo.verifyStatus === 3 ? '重新认证' : '完成实名认证'}}</text>
-									<text class="cta-subtitle">{{userInfo.verifyStatus === 3 ? '您的认证未通过，请重新提交' : '认证后即可使用全部功能'}}</text>
-								</view>
+					<view class="user-details">
+						<view class="name-row">
+							<text class="user-name">{{ userInfo.name || '未命名用户' }}</text>
+							<view class="status-chip status-chip--verified" v-if="userInfo.verifyStatus === 2">
+								<text class="status-chip-text status-chip-text--verified">已实名</text>
 							</view>
-							<view class="cta-arrow">
-								<text class="icon icon-chevron-right"></text>
+							<view class="status-chip status-chip--pending" v-else-if="userInfo.verifyStatus === 1">
+								<text class="status-chip-text status-chip-text--pending">审核中</text>
+							</view>
+							<view class="status-chip status-chip--failed" v-else-if="userInfo.verifyStatus === 3">
+								<text class="status-chip-text status-chip-text--failed">认证失败</text>
+							</view>
+							<view class="status-chip status-chip--unverified" v-else>
+								<text class="status-chip-text status-chip-text--unverified">未认证</text>
 							</view>
 						</view>
-						
-						<!-- Case 1.5: 用户认证审核中，显示等待提示 -->
-						<view v-else-if="userInfo.verifyStatus === 1" class="verification-cta-card pending">
-							<view class="cta-content">
-								<view class="cta-icon-wrapper pending">
-									<text class="icon icon-clock"></text>
+						<text class="user-phone">{{ maskPhoneNumber(userInfo.phone) }}</text>
+					</view>
+					<view class="header-settings-btn v2-pressable" @click.stop="goToSettings">
+						<text class="icon icon-settings header-settings-icon"></text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 核心账户与签署空间黑金卡（纯深海法务蓝·零渐变） -->
+			<view class="account-card-wrap">
+				<!-- Case 1: 未实名或认证失败 -->
+				<view v-if="userInfo.verifyStatus === 0 || userInfo.verifyStatus === 3" class="account-card account-card--cta v2-pressable" @click="goToPersonalVerification">
+					<view class="account-cta-left">
+						<view class="account-cta-badge">
+							<text class="icon icon-shield account-cta-icon"></text>
+						</view>
+						<view class="account-cta-info">
+							<text class="account-cta-title">{{ userInfo.verifyStatus === 3 ? '重新提交实名认证' : '完成个人实名认证' }}</text>
+							<text class="account-cta-desc">{{ userInfo.verifyStatus === 3 ? '您的实名认证未通过，请重新核验' : '完成权威实名认证后，即可合法签署电子合同' }}</text>
+						</view>
+					</view>
+					<view class="account-switch-btn">
+						<text class="account-switch-text">去认证</text>
+					</view>
+				</view>
+
+				<!-- Case 1.5: 审核中 -->
+				<view v-else-if="userInfo.verifyStatus === 1" class="account-card account-card--pending">
+					<view class="account-cta-left">
+						<view class="account-cta-badge account-cta-badge--pending">
+							<text class="icon icon-clock account-cta-icon account-cta-icon--pending"></text>
+						</view>
+						<view class="account-cta-info">
+							<text class="account-cta-title">实名认证审核中</text>
+							<text class="account-cta-desc">您的认证信息已提交，请耐心等待系统审核</text>
+						</view>
+					</view>
+				</view>
+
+				<!-- Case 2: 已认证 — 融合身份切换 + 剩余签署配额的账户黑金卡 -->
+				<view v-else class="account-card">
+					<view class="account-card-top" @click="toggleIdentityDropdown">
+						<!-- 第一行：左「当前签署空间 + 角色标」，右「切换」胶囊，完美对齐 -->
+						<view class="account-top-meta">
+							<view class="account-space-group">
+								<text class="account-space-label">当前签署空间</text>
+								<view v-if="currentIdentity.type === 'enterprise' && currentIdentity.role" class="account-role-tag">
+									<text class="account-role-text">{{ currentIdentity.role }}</text>
 								</view>
-								<view class="cta-text-content">
-									<text class="cta-title">认证审核中</text>
-									<text class="cta-subtitle">您的认证信息已提交，请耐心等待审核</text>
-								</view>
+							</view>
+							<view class="account-switch-btn v2-pressable">
+								<text class="account-switch-text">切换</text>
+								<text class="icon icon-chevron-down account-switch-arrow"></text>
 							</view>
 						</view>
-						
-						<!-- Case 2: 用户已完成认证，显示正常的身份切换区域 -->
-						<view v-else class="identity-switch-container" @click="toggleIdentityDropdown">
-							<view class="identity-switch-header">
-								<text class="identity-label">当前身份</text>
-								<text class="identity-arrow icon icon-chevron-down"></text>
+						<!-- 第二行：通栏完整展示企业/个人空间名称，不再被按钮挤压截断 -->
+						<text class="account-identity-name">{{ currentIdentity.type === 'personal' ? '个人空间' : currentIdentity.name }}</text>
+					</view>
+
+					<view v-if="quotaEnabled" class="account-divider"></view>
+
+					<view v-if="quotaEnabled" class="account-quota-row" @click="goToQuota">
+						<view class="account-quota-left">
+							<text class="account-quota-label">可用签署配额</text>
+							<view class="account-quota-num-row">
+								<text class="account-quota-num">{{ quotaBalance }}</text>
+								<text class="account-quota-unit">份</text>
 							</view>
-							
-							<view class="identity-card" :class="{'verified': currentIdentity.verified, 'unverified': !currentIdentity.verified}">
-								<!-- 个人/企业身份内容 -->
-								<view class="identity-content">
-									<view class="identity-info">
-										<view class="identity-name-row">
-											<!-- 不再重复显示用户名，个人身份显示固定文案 -->
-											<text class="identity-name">{{ currentIdentity.name }}</text>
-											<view v-if="currentIdentity.type === 'enterprise'" class="identity-role">
-												<text class="role-text">{{ currentIdentity.role }}</text>
-											</view>
-										</view>
-										<view class="identity-status" :class="currentIdentity.verified ? 'verified' : 'unverified'">
-											<text class="status-icon icon" :class="currentIdentity.verified ? 'icon-check-circle' : 'icon-alert-triangle'"></text>
-											<text class="status-text">{{ currentIdentity.verified ? '已认证' : (currentIdentity.type === 'personal' ? '个人已认证' : '企业未认证') }}</text>
-										</view>
-									</view>
-								</view>
-							</view>
+						</view>
+						<view class="account-quota-btn v2-pressable">
+							<text class="account-quota-btn-text">购买 / 明细</text>
+							<text class="icon icon-chevron-right account-quota-btn-icon"></text>
 						</view>
 					</view>
 				</view>
 			</view>
-			
-			<!-- 下方的功能菜单列表 -->
+
+			<!-- 分节式极简功能菜单 -->
 			<view class="menu-container">
-				<!-- 账户管理 -->
+				<!-- 分节一：账户与签章 -->
+				<text class="menu-section-title">账户与签章</text>
 				<view class="menu-list">
 					<view class="menu-item" hover-class="menu-item-hover" @click="goToPersonalInfo">
 						<view class="menu-icon">
@@ -1036,43 +1054,45 @@
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">个人信息</text>
+							<text class="menu-desc">实名资料与账号安全</text>
 						</view>
 						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
-					<!-- 个人印章入口（个人身份时显示） -->
+
 					<view v-if="isPersonal" class="menu-item" hover-class="menu-item-hover" @click="goToPersonalSeals">
 						<view class="menu-icon">
 							<text class="icon icon-stamp"></text>
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">个人印章</text>
-							<text class="menu-desc">管理个人印章，用于合同签署</text>
+							<text class="menu-desc">管理手写签名与个人印章</text>
 						</view>
 						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
-					<!-- 配额管理入口（仅在配额功能启用时显示） -->
+
 					<view v-if="quotaEnabled" class="menu-item" hover-class="menu-item-hover" @click="goToQuota">
-						<view class="menu-icon quota-icon">
-							<text class="icon icon-file-text"></text>
+						<view class="menu-icon menu-icon--gold">
+							<text class="icon icon-file-contract menu-icon-fa--gold"></text>
 						</view>
 						<view class="menu-content">
-							<text class="menu-title">配额管理</text>
-							<text class="menu-desc">查看剩余份数，购买套餐</text>
+							<text class="menu-title">配额与套餐</text>
+							<text class="menu-desc">查看合同余量与变动记录</text>
 						</view>
 						<view class="menu-arrow">
 							<view class="quota-badge">
-								<text class="quota-badge-text">{{ quotaBalance }}份</text>
+								<text class="quota-badge-text">{{ quotaBalance }} 份</text>
 							</view>
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
 				</view>
-				
-				<!-- 企业管理 -->
+
+				<!-- 分节二：企业管理 -->
+				<text class="menu-section-title">{{ isEnterprise ? '企业工作台' : '企业空间' }}</text>
 				<view class="menu-list">
 					<view v-if="isPersonal" class="menu-item" hover-class="menu-item-hover" @click="goToEnterprises">
 						<view class="menu-icon">
@@ -1080,33 +1100,47 @@
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">我的企业</text>
-							<text class="menu-desc">管理您的企业信息和认证</text>
+							<text class="menu-desc">管理已加入企业与企业实名认证</text>
 						</view>
 						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
+
 					<view v-if="isEnterprise" class="menu-item" hover-class="menu-item-hover" :class="{'menu-item-disabled': !isEnterpriseAdmin}" @click="goToMembers">
 						<view class="menu-icon">
 							<text class="icon icon-users"></text>
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">成员管理</text>
-							<text v-if="isEnterpriseAdmin" class="menu-desc">管理企业成员和权限</text>
+							<text v-if="isEnterpriseAdmin" class="menu-desc">管理企业成员与角色权限</text>
 							<text v-else class="menu-desc menu-desc-disabled">需要管理员权限</text>
 						</view>
 						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
-					<!-- 企业印章管理入口，只在企业身份下显示 -->
+
+					<view v-if="isEnterprise && approvalEnabled" class="menu-item" hover-class="menu-item-hover" @click="goToApprovalCenter">
+						<view class="menu-icon">
+							<text class="icon icon-check-circle"></text>
+						</view>
+						<view class="menu-content">
+							<text class="menu-title">审批中心</text>
+							<text class="menu-desc">处理合同发起与企业用章审批</text>
+						</view>
+						<view class="menu-arrow">
+							<text class="icon icon-chevron-right"></text>
+						</view>
+					</view>
+
 					<view v-if="isEnterprise" class="menu-item" hover-class="menu-item-hover" :class="{'menu-item-disabled': !isEnterpriseAdmin || !currentIdentity.verified}" @click="goToEnterpriseSeals">
 						<view class="menu-icon">
 							<text class="icon icon-stamp"></text>
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">企业印章</text>
-							<text v-if="currentIdentity.verified && isEnterpriseAdmin" class="menu-desc">管理企业印章和授权</text>
+							<text v-if="currentIdentity.verified && isEnterpriseAdmin" class="menu-desc">管理企业公章与用章授权</text>
 							<text v-else-if="!currentIdentity.verified" class="menu-desc menu-desc-warning">企业未认证，无法使用印章</text>
 							<text v-else class="menu-desc menu-desc-disabled">需要管理员权限</text>
 						</view>
@@ -1115,8 +1149,9 @@
 						</view>
 					</view>
 				</view>
-				
-				<!-- 服务与支持 -->
+
+				<!-- 分节三：支持与设置 -->
+				<text class="menu-section-title">服务与支持</text>
 				<view class="menu-list">
 					<view class="menu-item" hover-class="menu-item-hover" @click="goToHelp">
 						<view class="menu-icon">
@@ -1124,171 +1159,79 @@
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">帮助中心</text>
-							<text class="menu-desc">常见问题和使用指南</text>
+							<text class="menu-desc">常见问题与签署指南</text>
 						</view>
 						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
+
 					<view class="menu-item" hover-class="menu-item-hover" @click="goToSettings">
 						<view class="menu-icon">
 							<text class="icon icon-settings"></text>
 						</view>
 						<view class="menu-content">
 							<text class="menu-title">系统设置</text>
+							<text class="menu-desc">密码修改、手机号更换与退出登录</text>
 						</view>
-						<view class="menu-right">
+						<view class="menu-arrow">
 							<text class="icon icon-chevron-right"></text>
 						</view>
 					</view>
 				</view>
-				
+
 				<!-- 应用版本 -->
 				<view class="app-version">
-					<text class="version-text">{{versionText}}</text>
+					<text class="version-text">{{ versionText }}</text>
 				</view>
 			</view>
 		</scroll-view>
-		
-		<!-- 身份切换弹窗 -->
-		<view v-if="showIdentityDropdown" class="identity-mask" @click="closeIdentityDropdown"></view>
-		<view v-if="showIdentityDropdown" class="identity-dropdown-container">
-			<view class="identity-dropdown">
-				<view class="dropdown-header">
-					<text class="dropdown-title">切换身份</text>
-				</view>
-				
-				<!-- 个人身份 -->
-				<view class="dropdown-section">
-					<text class="section-title">个人身份</text>
-				</view>
-				<view class="identity-option" :class="{ active: currentIdentity.type === 'personal' }" @click="switchIdentity('personal')">
-					<view class="option-left">
-						<view class="option-avatar personal-avatar">
-							<text class="icon icon-user"></text>
-						</view>
-						<view class="option-info">
-							<view class="option-name-row">
-								<text class="option-name">个人身份</text>
-							</view>
-							<view class="option-status-row">
-								<view class="option-verified" v-if="userInfo.isVerified">
-									<text class="fa fa-check-circle verified-icon"></text>
-									<text class="verified-text-small">已认证</text>
-								</view>
-								<view class="option-unverified" v-else>
-									<text class="fa fa-exclamation-circle unverified-icon"></text>
-									<text class="unverified-text">未认证</text>
-								</view>
-								<!-- 配额显示 -->
-								<view v-if="quotaEnabled" class="quota-badge" :class="{ 'quota-low': personalQuota <= 5 }">
-									<text class="fa fa-file-text quota-icon"></text>
-									<text class="quota-text">{{ personalQuota }}份</text>
-								</view>
-							</view>
-						</view>
-					</view>
-					<view class="option-right">
-						<text v-if="currentIdentity.type === 'personal'" class="option-check">✓</text>
-					</view>
-				</view>
-				
-				<!-- 企业身份 -->
-				<view v-if="userInfo.isVerified">
-					<view class="dropdown-section">
-						<text class="section-title">企业身份</text>
-					</view>
-					<view v-for="(enterprise, index) in enterprises" :key="index" class="identity-option" :class="{ active: currentIdentity.type === 'enterprise' && currentIdentity.id === enterprise.id }" @click="switchIdentity('enterprise', enterprise)">
-						<view class="option-left">
-							<view class="option-avatar" :class="enterprise.verified ? 'enterprise-verified' : 'enterprise-unverified'">
-								<text class="icon icon-building"></text>
-							</view>
-							<view class="option-info">
-								<view class="option-name-row">
-									<text class="option-name">{{ enterprise.name }}</text>
-									<view class="option-role">
-										<text class="role-text-small">{{ enterprise.role }}</text>
-									</view>
-								</view>
-								<view class="option-status-row">
-									<view v-if="!enterprise.verified" class="option-unverified" @click.stop="navigateToEnterpriseCertification(enterprise)">
-										<text class="fa fa-exclamation-circle unverified-icon"></text>
-										<text class="unverified-text">立即认证</text>
-									</view>
-									<view v-else class="option-verified">
-										<text class="fa fa-check-circle verified-icon"></text>
-										<text class="verified-text-small">已认证</text>
-									</view>
-									<!-- 配额显示 -->
-									<view v-if="quotaEnabled" class="quota-badge" :class="{ 'quota-low': getEnterpriseQuota(enterprise.id) <= 5 }">
-										<text class="fa fa-file-text quota-icon"></text>
-										<text class="quota-text">{{ getEnterpriseQuota(enterprise.id) }}份</text>
-									</view>
-								</view>
-							</view>
-						</view>
-						<view class="option-right">
-							<text v-if="currentIdentity.type === 'enterprise' && currentIdentity.id === enterprise.id" class="option-check">✓</text>
-						</view>
-					</view>
-				</view>
-				
-				<!-- 未认证提示 -->
-				<view class="dropdown-section" v-else>
-					<view class="unverified-enterprise-tip">
-						<text class="tip-text">完成个人实名认证后，可创建或加入企业</text>
-					</view>
-				</view>
 
-				<!-- 添加新企业 -->
-				<view v-if="userInfo.isVerified" class="add-enterprise" @click="addEnterprise">
-					<text class="add-icon icon icon-plus"></text>
-					<text class="add-text">添加新企业</text>
-				</view>
-			</view>
-		</view>
-	
-	<!-- 个人实名认证提示弹窗 -->
-	<kyc-modal 
-		:visible="showKycModal"
-		@close="closeKycModal"
-		@confirm="confirmKyc"
-		@cancel="closeKycModal"
-	/>
-	
-	<!-- 企业认证提示弹窗 -->
-	<enterprise-kyc-modal 
-		:visible="showEnterpriseKycModal"
-		@close="closeEnterpriseKycModal"
-		@confirm="confirmEnterpriseKyc"
-		@cancel="closeEnterpriseKycModal"
-	/>
+		<!-- 统一身份切换底部抽屉 -->
+		<IdentitySwitcherSheet
+			:visible="showIdentityDropdown"
+			:currentIdentity="currentIdentity"
+			:userInfo="userInfo"
+			:enterprises="userInfo.isVerified ? enterprises : []"
+			:quotaEnabled="quotaEnabled"
+			:personalQuota="personalQuota"
+			:enterpriseQuotaMap="enterpriseQuotaMap"
+			@close="closeIdentityDropdown"
+			@select="handleIdentitySelect"
+			@add-enterprise="addEnterprise"
+		/>
+
+		<!-- 个人实名认证提示弹窗 -->
+		<kyc-modal 
+			:visible="showKycModal"
+			@close="closeKycModal"
+			@confirm="confirmKyc"
+			@cancel="closeKycModal"
+		/>
+
+		<!-- 企业认证提示弹窗 -->
+		<enterprise-kyc-modal 
+			:visible="showEnterpriseKycModal"
+			@close="closeEnterpriseKycModal"
+			@confirm="confirmEnterpriseKyc"
+			@cancel="closeEnterpriseKycModal"
+		/>
 	</view>
 </template>
 
 <style>
 	.profile-container {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 		position: relative;
-		/* 移除底部内边距，消除间距 */
 	}
-	
-	/* 添加scroll-view样式 */
+
 	.profile-scroll {
 		flex: 1;
-		/* 消除底部导航栏的间距和内容区域默认间距 */
 		padding-bottom: 0;
-		/* 确保内容紧贴导航栏，没有默认间距 */
 		margin: 0;
 	}
-	
-	/* 状态栏占位 */
-	.status-bar-placeholder {
-		height: 0;
-		background-color: transparent;
-	}
-	
+
 	/* 图标字体 */
 	.icon {
 		font-family: 'Font Awesome 6 Free';
@@ -1301,7 +1244,7 @@
 		text-rendering: auto;
 		line-height: 1;
 	}
-	
+
 	.icon-user-check:before { content: "\f4fc"; }
 	.icon-building:before { content: "\f1ad"; }
 	.icon-edit-3:before { content: "\f303"; }
@@ -1323,903 +1266,455 @@
 	.icon-clock:before { content: "\f017"; }
 	.icon-x-circle:before { content: "\f057"; }
 	.icon-file-contract:before { content: "\f56c"; }
-	
-	/* 用户信息卡片 */
-	.user-info-card {
-		background: linear-gradient(135deg, #00C28A 0%, #08B783 100%);
-		padding: calc(40rpx + var(--safe-top)) 32rpx 40rpx 32rpx; /* 减少底部内边距，不再为身份切换卡片留空间 */
-		border-bottom-left-radius: 0; /* 移除圆角 */
-		border-bottom-right-radius: 0; /* 移除圆角 */
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
-		position: relative;
-		z-index: 1;
-		margin-bottom: 20rpx; /* 减少底部外边距 */
+
+	/* ========== 顶部通透个人信息栏 ========== */
+	.profile-top-header {
+		padding-left: 28rpx;
+		padding-right: 28rpx;
+		padding-bottom: 26rpx;
 	}
-	
-	.user-info-content {
-		flex-direction: column;
-	}
-	
-	.user-basic-info {
+
+	.user-row {
 		flex-direction: row;
 		align-items: center;
-		/* 移除底部外边距，因为身份区域将成为独立部分 */
-		margin-bottom: 0;
 	}
-	
+
 	.avatar-container {
 		position: relative;
-		width: 120rpx;
-		height: 120rpx;
+		width: 108rpx;
+		height: 108rpx;
 		flex-shrink: 0;
-		margin-right: 24rpx;
+		margin-right: 22rpx;
 	}
-	
+
 	.avatar {
-		width: 120rpx;
-		height: 120rpx;
-		border-radius: 60rpx;
-		border-width: 4rpx;
-		border-color: rgba(255, 255, 255, 0.3);
+		width: 108rpx;
+		height: 108rpx;
+		border-radius: 54rpx;
+		border-width: 2rpx;
 		border-style: solid;
+		border-color: #FFFFFF;
 		background-color: #FFFFFF;
-		box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.15);
-		/* 确保头像不会变形的关键样式 */
-		display: block;
-		overflow: hidden;
-		flex-shrink: 0;
 	}
-	
+
 	.avatar-badge {
 		position: absolute;
 		right: 0;
 		bottom: 0;
-		background-color: #FFFFFF;
-		width: 36rpx;
-		height: 36rpx;
-		border-radius: 18rpx;
+		background-color: #141821;
+		width: 34rpx;
+		height: 34rpx;
+		border-radius: 17rpx;
 		align-items: center;
 		justify-content: center;
-		border-width: 2rpx;
-		border-color: #00C28A;
+		border-width: 3rpx;
+		border-style: solid;
+		border-color: #F4F3EF;
 	}
-	
+
 	.avatar-badge .icon {
-		color: #00C28A;
-		font-size: 20rpx;
+		color: #D8B878;
+		font-size: 15rpx;
 	}
-	
+
 	.user-details {
-		flex: 1;
-		min-width: 0; /* 防止flex子元素溢出 */
-	}
-	
-	.name-container {
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 12rpx;
-	}
-	
-	.user-name {
-		font-size: 40rpx;
-		font-weight: bold;
-		color: #FFFFFF;
-		margin-right: 16rpx;
-	}
-	
-	/* 用户名旁边的认证状态标签 */
-	.verified-badge {
-		background-color: rgba(255, 255, 255, 0.3);
-		padding: 4rpx 16rpx;
-		border-radius: 32rpx;
-		flex-direction: row;
-		align-items: center;
-		margin-left: 16rpx;
-		border: 1rpx solid rgba(255, 255, 255, 0.5);
-	}
-	
-	.verified-icon {
-		color: rgba(255, 255, 255, 0.95);
-		font-size: 24rpx;
-		margin-right: 6rpx;
-	}
-	
-	.verified-text {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.95);
-		font-weight: 500;
-	}
-	
-	.pending-badge {
-		background-color: rgba(255, 193, 7, 0.2);
-		padding: 4rpx 16rpx;
-		border-radius: 32rpx;
-		flex-direction: row;
-		align-items: center;
-		margin-left: 16rpx;
-		border: 1rpx solid rgba(255, 193, 7, 0.35);
-	}
-	
-	.pending-icon {
-		color: rgba(255, 255, 255, 0.95);
-		font-size: 24rpx;
-		margin-right: 6rpx;
-	}
-	
-	.pending-text {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.95);
-		font-weight: 500;
-	}
-	
-	.failed-badge {
-		background-color: rgba(255, 152, 0, 0.2);
-		padding: 4rpx 16rpx;
-		border-radius: 32rpx;
-		flex-direction: row;
-		align-items: center;
-		margin-left: 16rpx;
-		border: 1rpx solid rgba(255, 152, 0, 0.35);
-	}
-	
-	.failed-icon {
-		color: rgba(255, 255, 255, 0.95);
-		font-size: 24rpx;
-		margin-right: 6rpx;
-	}
-	
-	.failed-text {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.95);
-		font-weight: 500;
-	}
-	
-	.unverified-badge {
-		background-color: rgba(255, 255, 255, 0.25);
-		padding: 4rpx 16rpx;
-		border-radius: 32rpx;
-		flex-direction: row;
-		align-items: center;
-		margin-left: 16rpx;
-		border: 1rpx solid rgba(255, 255, 255, 0.4);
-	}
-	
-	.unverified-icon {
-		color: rgba(255, 255, 255, 0.95);
-		font-size: 24rpx;
-		margin-right: 6rpx;
-	}
-	
-	.unverified-text {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.95);
-		font-weight: 500;
-	}
-	
-	.verify-action {
-		color: #00C28A;
-		font-size: 22rpx;
-		font-weight: bold;
-	}
-	
-	.user-phone {
-		font-size: 28rpx;
-		color: rgba(255, 255, 255, 0.7);
-	}
-
-	/* 将身份区域从用户信息中独立出来，作为新的容器 */
-	.identity-area-container {
-		margin-top: 24rpx;
-	}
-	
-	/* 认证引导卡片 */
-	.verification-cta-card {
-		background-color: rgba(255, 255, 255, 0.2);
-		border-radius: 16rpx;
-		margin-top: 24rpx;
-		padding: 24rpx;
-		flex-direction: row;
-		justify-content: space-between;
-		align-items: center;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
-		border: 2rpx solid rgba(255, 255, 255, 0.3);
-	}
-	
-	/* 审核中状态卡片 */
-	.verification-cta-card.pending {
-		background-color: rgba(250, 173, 20, 0.15);
-		border: 2rpx solid rgba(250, 173, 20, 0.3);
-	}
-	
-	.cta-icon-wrapper.pending {
-		background-color: rgba(255, 255, 255, 0.9);
-	}
-	
-	.cta-icon-wrapper.pending .icon {
-		color: #FAAD14;
-	}
-	
-	.cta-content {
-		flex-direction: row;
-		align-items: center;
-		flex: 1;
-	}
-	
-	.cta-icon-wrapper {
-		width: 80rpx;
-		height: 80rpx;
-		border-radius: 12rpx;
-		background-color: rgba(255, 255, 255, 0.9);
-		align-items: center;
-		justify-content: center;
-		margin-right: 24rpx;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.15);
-	}
-	
-	.cta-icon-wrapper .icon {
-		font-size: 40rpx;
-		color: #00C28A;
-	}
-	
-	.cta-text-content {
-		flex-direction: column;
-		flex: 1;
-	}
-	
-	.cta-title {
-		font-size: 30rpx;
-		font-weight: bold;
-		color: #FFFFFF;
-		text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.1);
-	}
-	
-	.cta-subtitle {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.95);
-		margin-top: 4rpx;
-		text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.1);
-	}
-	
-	.cta-arrow .icon {
-		font-size: 32rpx;
-		color: rgba(255, 255, 255, 0.9);
-		text-shadow: 0 1rpx 2rpx rgba(0, 0, 0, 0.1);
-	}
-
-	/* 已认证用户的身份切换容器 */
-	.identity-switch-container {
-		background-color: transparent; /* 背景移到card上 */
-		border-radius: 12rpx;
-		padding: 0; /* 移除内边距 */
-		flex-direction: column;
-	}
-	
-	.identity-switch-header {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 6rpx;
-	}
-	
-	.identity-label {
-		font-size: 22rpx;
-		color: rgba(255, 255, 255, 0.8);
-	}
-	
-	.identity-arrow {
-		color: rgba(255, 255, 255, 0.8);
-		font-size: 24rpx;
-		background-color: rgba(255, 255, 255, 0.1);
-		width: 36rpx;
-		height: 36rpx;
-		border-radius: 18rpx;
-		text-align: center;
-		line-height: 36rpx;
-	}
-	
-	.identity-card {
-		flex-direction: row;
-		align-items: center;
-		margin-top: 10rpx;
-		padding: 18rpx;
-		border-radius: 10rpx;
-		background-color: rgba(255, 255, 255, 0.15);
-	}
-	
-	.identity-card.verified {
-		border-left-width: 4rpx;
-		border-left-color: #00C28A;
-	}
-	
-	.identity-card.unverified {
-		border-left-width: 4rpx;
-		border-left-color: #E68A00;
-	}
-	
-	.identity-icon {
-		font-size: 32rpx;
-		color: #FFFFFF;
-	}
-	
-	/* 身份卡片中的认证状态标签 */
-	.identity-status.verified {
-		background-color: rgba(255, 255, 255, 0.25);
-		border-radius: 8rpx;
-		padding: 4rpx 10rpx;
-		box-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.1);
-		margin-top: 6rpx;
-		align-self: flex-start;
-	}
-	
-	.identity-status.verified .status-icon {
-		color: #FFFFFF;
-		font-size: 20rpx;
-		margin-right: 6rpx;
-	}
-	
-	.identity-status.verified .status-text {
-		color: #FFFFFF;
-		font-size: 22rpx;
-		font-weight: 500;
-	}
-	
-	.identity-status.unverified {
-		background-color: rgba(255, 255, 255, 0.25);
-		border-radius: 8rpx;
-		padding: 8rpx 16rpx;
-		flex-direction: row;
-		align-items: center;
-		margin-top: 8rpx;
-	}
-	
-	.identity-status.unverified .status-icon {
-		color: #FFFFFF;
-		font-size: 24rpx;
-		margin-right: 8rpx;
-	}
-	
-	.identity-status.unverified .status-text {
-		color: #FFFFFF;
-		font-size: 24rpx;
-		font-weight: 500;
-	}
-	
-	.identity-content {
-		flex-direction: row;
-		align-items: center;
-		width: 100%;
-	}
-	
-	.identity-icon-box {
-		width: 54rpx;
-		height: 54rpx;
-		border-radius: 8rpx;
-		margin-right: 12rpx;
-		align-items: center;
-		justify-content: center;
-	}
-	
-	.identity-icon-box.personal {
-		background-color: rgba(255, 255, 255, 0.25);
-		border-width: 2rpx;
-		border-color: rgba(255, 255, 255, 0.5);
-	}
-	
-	.identity-icon-box.enterprise-verified {
-		background-color: rgba(255, 255, 255, 0.25);
-		border-width: 2rpx;
-		border-color: rgba(255, 255, 255, 0.5);
-	}
-	
-	.identity-icon-box.enterprise-unverified {
-		background-color: rgba(255, 107, 0, 0.25);
-		border-width: 2rpx;
-		border-color: rgba(255, 107, 0, 0.5);
-	}
-	
-	.identity-icon-image {
-		width: 54rpx;
-		height: 54rpx;
-		border-radius: 8rpx;
-	}
-	
-	.identity-icon-box.personal .identity-icon {
-		font-size: 32rpx;
-		color: #FFFFFF;
-	}
-	
-	.identity-icon-box.enterprise-verified .identity-icon {
-		font-size: 32rpx;
-		color: #FFFFFF;
-	}
-	
-	.identity-icon-box.enterprise-unverified .identity-icon {
-		font-size: 32rpx;
-		color: #FFFFFF;
-	}
-	
-	.identity-info {
-		flex: 1;
-		justify-content: center;
-		padding-left: 20rpx; /* 添加左侧内边距 */
-	}
-	
-	.identity-name-row {
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.identity-name {
-		font-size: 28rpx;
-		color: #FFFFFF;
-		font-weight: 500;
-	}
-	
-	.identity-role {
-		background-color: rgba(255, 255, 255, 0.25);
-		border-radius: 30rpx;
-		padding: 2rpx 10rpx;
-		margin-left: 12rpx;
-	}
-	
-	.role-text {
-		color: #ffffff;
-		font-size: 20rpx;
-		font-weight: 500;
-	}
-	
-	.identity-status {
-		flex-direction: row;
-		align-items: center;
-		margin-top: 4rpx;
-	}
-	
-	.status-icon {
-		font-size: 20rpx;
-		color: #FFFFFF;
-		margin-right: 6rpx;
-	}
-	
-	.status-text {
-		color: #FFFFFF;
-		font-size: 22rpx;
-		font-weight: 500;
-	}
-	
-	/* 菜单区域 */
-	.menu-container {
-		padding: 12rpx 20rpx;
-	}
-	
-	.menu-list {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		overflow: hidden;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-		margin-bottom: 12rpx;
-	}
-	
-	.menu-item {
-		flex-direction: row;
-		align-items: center;
-		padding: 24rpx 20rpx;
-		border-bottom-width: 1rpx;
-		border-bottom-color: #F0F0F0;
-		transition: background-color 0.3s;
-	}
-	
-	.menu-item:last-child {
-		border-bottom-width: 0;
-	}
-	
-	.menu-item-hover {
-		background-color: rgba(0, 194, 138, 0.05);
-	}
-	
-	.menu-item-disabled {
-		opacity: 0.6;
-		background-color: #F8F8F8;
-	}
-	
-	.menu-icon {
-		width: 80rpx;
-		height: 80rpx;
-		border-radius: 16rpx;
-		background: linear-gradient(135deg, rgba(0, 194, 138, 0.1) 0%, rgba(0, 194, 138, 0.05) 100%);
-		align-items: center;
-		justify-content: center;
-		margin-right: 24rpx;
-	}
-	
-	.menu-icon .icon {
-		font-size: 38rpx;
-		color: #00C28A;
-	}
-	
-	/* 配额图标特殊样式 */
-	.menu-icon.quota-icon {
-		background: linear-gradient(135deg, rgba(0, 194, 138, 0.15) 0%, rgba(0, 194, 138, 0.08) 100%);
-	}
-	
-	.menu-icon.quota-icon .icon {
-		color: #00C28A;
-	}
-	
-	.menu-content {
-		flex: 1;
-	}
-	
-	.menu-title {
-		font-size: 30rpx;
-		color: #333333;
-		font-weight: 500;
-		margin-bottom: 6rpx;
-	}
-	
-	.menu-desc {
-		font-size: 24rpx;
-		color: #999999;
-	}
-	
-	.menu-desc-warning {
-		color: #FF6B6B;
-	}
-	
-	.menu-desc-disabled {
-		color: #CCCCCC;
-	}
-	
-	.menu-arrow {
-		color: #CCCCCC;
-		margin-left: 10rpx;
-	}
-	
-	.menu-arrow .icon {
-		font-size: 26rpx;
-		color: #BBBBBB;
-	}
-	
-	/* 配额徽章 */
-	.quota-badge {
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
-		padding: 4rpx 12rpx;
-		border-radius: 16rpx;
-		margin-right: 8rpx;
-	}
-	
-	.quota-badge-text {
-		font-size: 20rpx;
-		font-weight: 500;
-		color: #FFFFFF;
-	}
-	
-	/* 应用版本 */
-	.app-version {
-		align-items: center;
-		justify-content: center;
-		margin: 24rpx 0;
-	}
-	
-	.version-text {
-		font-size: 24rpx;
-		color: #999999;
-	}
-	
-	.identity-mask {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background-color: transparent;
-		z-index: 5;
-	}
-	
-	.identity-dropdown-container {
-		position: fixed;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		background-color: rgba(0, 0, 0, 0.5);
-		z-index: 10;
-	}
-	
-	.identity-dropdown {
-		position: absolute;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		background-color: #FFFFFF;
-		border-top-left-radius: 40rpx;
-		border-top-right-radius: 40rpx;
-		padding: 40rpx 32rpx;
-		padding-bottom: 140rpx; /* 预留底部 tabbar 空间 */
-		max-height: 85%;
-		overflow-y: auto;
-		box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.08);
-	}
-	
-	.dropdown-header {
-		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-		margin-bottom: 24rpx;
-		padding-bottom: 24rpx;
-		border-bottom-width: 1rpx;
-		border-bottom-color: #F8F8F8;
-	}
-	
-	.dropdown-title {
-		font-size: 32rpx;
-		color: #333333;
-		font-weight: bold;
-	}
-	
-	.dropdown-section {
-		padding: 32rpx 0 16rpx 0;
-	}
-	
-	.section-title {
-		font-size: 26rpx;
-		color: #999999;
-		margin-left: 12rpx;
-		font-weight: 500;
-	}
-	
-	.identity-option {
-		flex-direction: row;
-		align-items: center;
-		padding: 32rpx 28rpx;
-		background-color: #FFFFFF;
-		border-radius: 20rpx;
-		margin-bottom: 20rpx;
-		border-width: 1rpx;
-		border-color: #EEEEEE;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.02);
-	}
-	
-	.identity-option.active {
-		background-color: rgba(0, 194, 138, 0.04);
-		border-width: 2rpx;
-		border-color: #00C28A;
-	}
-	
-	.option-left {
-		flex-direction: row;
-		align-items: center;
-		flex: 1;
-	}
-	
-	.option-avatar {
-		width: 80rpx;
-		height: 80rpx;
-		border-radius: 16rpx;
-		background-color: #F8F8F8;
-		align-items: center;
-		justify-content: center;
-		margin-right: 20rpx;
-		overflow: hidden;
-		border-width: 1rpx;
-		border-color: #EEEEEE;
-		flex-shrink: 0;
-	}
-	
-	.option-avatar-img {
-		width: 80rpx;
-		height: 80rpx;
-	}
-	
-	.personal-avatar {
-		background-color: rgba(0, 194, 138, 0.06);
-	}
-	
-	.personal-avatar .icon {
-		font-size: 40rpx;
-		color: #00C28A;
-	}
-	
-	.option-avatar.enterprise-verified {
-		background-color: rgba(0, 194, 138, 0.06);
-	}
-	
-	.option-avatar.enterprise-verified .icon {
-		font-size: 40rpx;
-		color: #00C28A;
-	}
-	
-	.option-avatar.enterprise-unverified {
-		background-color: #F5F5F5;
-	}
-	
-	.option-avatar.enterprise-unverified .icon {
-		font-size: 40rpx;
-		color: #BBBBBB;
-	}
-	
-	.option-info {
-		margin-left: 8rpx;
 		flex: 1;
 		min-width: 0;
 	}
-	
-	.option-name {
-		font-size: 30rpx;
-		color: #333333;
-		font-weight: 600;
-		lines: 1;
-		text-overflow: ellipsis;
-	}
-	
-	.option-name-row {
+
+	.name-row {
 		flex-direction: row;
 		align-items: center;
 		margin-bottom: 8rpx;
 	}
-	
-	/* 角色标签 - 蓝色系，与认证状态区分 */
-	.option-role {
-		background-color: rgba(24, 144, 255, 0.1);
-		border-radius: 6rpx;
-		padding: 4rpx 12rpx;
+
+	.user-name {
+		font-size: 36rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-right: 12rpx;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.status-chip {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
+	}
+
+	.status-chip--verified { background-color: #EEF6F4; }
+	.status-chip--pending { background-color: #FBF4EB; }
+	.status-chip--failed { background-color: #FBF0F0; }
+	.status-chip--unverified { background-color: #EAE7DF; }
+
+	.status-chip-text {
+		font-size: 20rpx;
+		font-weight: 600;
+	}
+
+	.status-chip-text--verified { color: #2E7D6B; }
+	.status-chip-text--pending { color: #B8742A; }
+	.status-chip-text--failed { color: #B83B3B; }
+	.status-chip-text--unverified { color: #5A5F6B; }
+
+	.user-phone {
+		font-size: 25rpx;
+		color: #8A8E99;
+	}
+
+	.header-settings-btn {
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 999rpx;
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+		margin-left: 14rpx;
+		flex-shrink: 0;
+	}
+
+	.header-settings-icon {
+		font-size: 28rpx;
+		color: #141821;
+	}
+
+	/* ========== 账户黑金卡（曜石墨 × 香槟金·与首页中枢首尾呼应） ========== */
+	.account-card-wrap {
+		padding: 0 28rpx 32rpx;
+	}
+
+	.account-card {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 32rpx 28rpx;
+	}
+
+	.account-card--cta {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.account-card--pending {
+		background-color: #FFFFFF;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: rgba(184, 116, 42, 0.28);
+	}
+
+	.account-cta-left {
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		margin-right: 16rpx;
+	}
+
+	.account-cta-badge {
+		width: 74rpx;
+		height: 74rpx;
+		border-radius: 20rpx;
+		background-color: rgba(216, 184, 120, 0.16);
+		align-items: center;
+		justify-content: center;
+		margin-right: 20rpx;
+		flex-shrink: 0;
+	}
+
+	.account-cta-badge--pending {
+		background-color: #FBF4EB;
+	}
+
+	.account-cta-icon {
+		font-size: 32rpx;
+		color: #D8B878;
+	}
+
+	.account-cta-icon--pending {
+		color: #B8742A;
+	}
+
+	.account-cta-info {
+		flex: 1;
+	}
+
+	.account-cta-title {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		margin-bottom: 6rpx;
+	}
+
+	.account-card--pending .account-cta-title {
+		color: #141821;
+	}
+
+	.account-cta-desc {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.62);
+		line-height: 32rpx;
+	}
+
+	.account-card--pending .account-cta-desc {
+		color: #8A8E99;
+	}
+
+	.account-card-top {
+		flex-direction: column;
+	}
+
+	.account-top-meta {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 14rpx;
+	}
+
+	.account-space-group {
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.account-space-label {
+		font-size: 22rpx;
+		color: rgba(216, 184, 120, 0.82);
+		letter-spacing: 1rpx;
+	}
+
+	.account-identity-name {
+		font-size: 33rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		line-height: 46rpx;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.account-role-tag {
+		background-color: rgba(216, 184, 120, 0.16);
+		padding: 3rpx 12rpx;
+		border-radius: 999rpx;
 		margin-left: 12rpx;
 		flex-shrink: 0;
 	}
-	
-	.role-text-small {
-		color: #1890FF;
-		font-size: 20rpx;
-		font-weight: 500;
+
+	.account-role-text {
+		font-size: 19rpx;
+		font-weight: 600;
+		color: #D8B878;
 	}
-	
-	.option-status-row {
+
+	.account-switch-btn {
 		flex-direction: row;
 		align-items: center;
-		margin-top: 6rpx;
-	}
-	
-	/* 未认证/立即认证 - 橙色警告样式 */
-	.option-unverified {
-		flex-direction: row;
-		align-items: center;
-		background-color: rgba(250, 140, 22, 0.1);
+		background-color: rgba(255, 255, 255, 0.10);
 		border-width: 1rpx;
-		border-color: rgba(250, 140, 22, 0.3);
-		border-radius: 6rpx;
-		padding: 4rpx 12rpx;
-		margin-right: 12rpx;
+		border-style: solid;
+		border-color: rgba(255, 255, 255, 0.12);
+		height: 48rpx;
+		padding: 0 18rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
 	}
-	
-	.option-unverified .unverified-text {
-		color: #FA8C16;
-		font-size: 20rpx;
-		font-weight: 500;
-	}
-	
-	/* 已认证 - 绿色成功样式 */
-	.option-verified {
-		flex-direction: row;
-		align-items: center;
-		background-color: rgba(0, 194, 138, 0.08);
-		border-width: 1rpx;
-		border-color: rgba(0, 194, 138, 0.2);
-		border-radius: 6rpx;
-		padding: 4rpx 12rpx;
-		margin-right: 12rpx;
-	}
-	
-	.verified-icon {
-		font-size: 18rpx;
-		color: #00C28A;
-		margin-right: 4rpx;
-	}
-	
-	.verified-text-small {
-		color: #00C28A;
-		font-size: 20rpx;
-		font-weight: 500;
-	}
-	
-	.unverified-icon {
-		font-size: 18rpx;
-		color: #FA8C16;
-		margin-right: 4rpx;
-	}
-	
-	.unverified-enterprise-tip {
-		padding: 24rpx;
-		background-color: #F8F9FB;
-		border-radius: 12rpx;
-		border-width: 1rpx;
-		border-color: #EEEEEE;
-	}
-	
-	.tip-text {
-		font-size: 24rpx;
-		color: #999999;
-		text-align: center;
-	}
-	
-	.option-check {
-		color: #00C28A;
-		font-size: 32rpx;
-		font-weight: bold;
-		margin-left: 12rpx;
-	}
-	
-	.option-right {
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	/* 身份切换弹窗 - 配额徽章样式 */
-	.identity-dropdown .quota-badge {
-		flex-direction: row;
-		align-items: center;
-		padding: 6rpx 14rpx;
-		border-radius: 20rpx;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
-		margin-right: 12rpx;
-	}
-	
-	.identity-dropdown .quota-badge.quota-low {
-		background: linear-gradient(135deg, #FF6B6B 0%, #E55555 100%);
-	}
-	
-	.identity-dropdown .quota-icon {
-		font-size: 18rpx;
-		color: #FFFFFF;
-		margin-right: 6rpx;
-	}
-	
-	.identity-dropdown .quota-text {
+
+	.account-switch-text {
 		font-size: 22rpx;
 		font-weight: 600;
-		color: #FFFFFF;
+		color: rgba(255, 255, 255, 0.92);
 	}
-	
-	.add-enterprise {
+
+	.account-switch-arrow {
+		font-size: 15rpx;
+		color: #D8B878;
+		margin-left: 6rpx;
+	}
+
+	.account-divider {
+		height: 1rpx;
+		background-color: rgba(255, 255, 255, 0.08);
+		margin: 26rpx 0 22rpx;
+	}
+
+	.account-quota-row {
+		flex-direction: row;
+		align-items: flex-end;
+		justify-content: space-between;
+	}
+
+	.account-quota-label {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.56);
+		margin-bottom: 6rpx;
+	}
+
+	.account-quota-num-row {
+		flex-direction: row;
+		align-items: baseline;
+	}
+
+	.account-quota-num {
+		font-size: 46rpx;
+		font-weight: 700;
+		color: #D8B878;
+		line-height: 50rpx;
+		margin-right: 8rpx;
+	}
+
+	.account-quota-unit {
+		font-size: 23rpx;
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	.account-quota-btn {
 		flex-direction: row;
 		align-items: center;
-		justify-content: center;
-		padding: 24rpx;
-		border-top-width: 1rpx;
-		border-top-color: #F0F0F0;
-		margin-top: 24rpx;
-		background-color: #FAFAFA;
-		border-radius: 16rpx;
-		border-style: dashed;
-		border-width: 1rpx;
-		border-color: #EEEEEE;
+		background-color: #D8B878;
+		padding: 14rpx 26rpx;
+		border-radius: 999rpx;
 	}
-	
-	.add-icon {
-		font-size: 24rpx;
-		color: #00C28A;
-		margin-right: 10rpx;
+
+	.account-quota-btn-text {
+		font-size: 23rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-right: 8rpx;
 	}
-	
-	.add-text {
-		font-size: 28rpx;
-		color: #00C28A;
+
+	.account-quota-btn-icon {
+		font-size: 16rpx;
+		color: #141821;
+	}
+
+	/* ========== 分节式极简菜单 ========== */
+	.menu-container {
+		padding: 0 28rpx 40rpx;
+	}
+
+	.menu-section-title {
+		font-size: 23rpx;
 		font-weight: 600;
-	}
-
-	/* 未认证状态下的"去认证"按钮样式 */
-	.verify-action-small {
-		color: #00C28A;
-		font-size: 20rpx;
-		font-weight: bold;
+		color: #8A8E99;
+		margin-bottom: 14rpx;
 		margin-left: 8rpx;
 	}
 
-	.verify-now-text {
-		color: #FFFFFF;
+	.menu-list {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		overflow: hidden;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		margin-bottom: 28rpx;
+	}
+
+	.menu-item {
+		flex-direction: row;
+		align-items: center;
+		padding: 26rpx 24rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
+	}
+
+	.menu-item:last-child {
+		border-bottom-width: 0;
+	}
+
+	.menu-item-hover {
+		background-color: #FAF9F6;
+	}
+
+	.menu-item-disabled {
+		opacity: 0.56;
+	}
+
+	.menu-icon {
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 18rpx;
+		background-color: #F4F3EF;
+		align-items: center;
+		justify-content: center;
+		margin-right: 22rpx;
+	}
+
+	.menu-icon .icon {
+		font-size: 28rpx;
+		color: #141821;
+	}
+
+	.menu-icon--gold {
+		background-color: #F7F2E6;
+	}
+
+	.menu-icon-fa--gold {
+		color: #9A7836;
+	}
+
+	.menu-content {
+		flex: 1;
+	}
+
+	.menu-title {
+		font-size: 28rpx;
+		color: #141821;
+		font-weight: 600;
+		margin-bottom: 4rpx;
+	}
+
+	.menu-desc {
+		font-size: 22rpx;
+		color: #8A8E99;
+	}
+
+	.menu-desc-warning {
+		color: #B83B3B;
+	}
+
+	.menu-desc-disabled {
+		color: #A0A4AE;
+	}
+
+	.menu-arrow {
+		flex-direction: row;
+		align-items: center;
+		margin-left: 10rpx;
+	}
+
+	.menu-arrow .icon {
 		font-size: 20rpx;
-		font-weight: bold;
-		margin-left: 8rpx;
-		background-color: #00C28A;
-		padding: 2rpx 8rpx;
-		border-radius: 16rpx;
+		color: #C4C7CE;
+	}
+
+	.quota-badge {
+		background-color: #F7F2E6;
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		margin-right: 12rpx;
+	}
+
+	.quota-badge-text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #9A7836;
+	}
+
+	.app-version {
+		align-items: center;
+		justify-content: center;
+		margin: 12rpx 0 36rpx;
+	}
+
+	.version-text {
+		font-size: 22rpx;
+		color: #A0A4AE;
 	}
 </style>

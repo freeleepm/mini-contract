@@ -405,7 +405,7 @@
 	/* 页面容器 */
 	.register-container {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 		padding-top: 80rpx;
 	}
 	
@@ -413,10 +413,10 @@
 	.register-header {
 		height: 320rpx;
 		position: relative;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		background-color: #141821;
 		margin: 0 40rpx;
 		border-radius: 20rpx 20rpx 0 0;
-		box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.2);
+		box-shadow: 0 8rpx 24rpx rgba(20, 24, 33, 0.2);
 	}
 	
 	.header-content {
@@ -512,9 +512,9 @@
 	}
 	
 	.input-group:focus-within {
-		border-color: #00C28A;
+		border-color: #141821;
 		background-color: #FFFFFF;
-		box-shadow: 0 0 0 4rpx rgba(0, 194, 138, 0.1);
+		box-shadow: 0 0 0 4rpx rgba(20, 24, 33, 0.1);
 	}
 	
 	.input-prefix {
@@ -525,7 +525,7 @@
 	
 	.input-prefix .input-icon {
 		font-size: 36rpx;
-		color: #00C28A;
+		color: #141821;
 	}
 	
 	.input-field {
@@ -565,7 +565,7 @@
 		font-size: 24rpx;
 		font-weight: 500;
 		color: #FFFFFF;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		background-color: #141821;
 		padding: 0 20rpx;
 		border-radius: 6rpx;
 		height: 60rpx;
@@ -581,7 +581,7 @@
 	}
 	
 	.code-button-disabled {
-		background: linear-gradient(135deg, #E4E7ED 0%, #D9DCE1 100%);
+		background-color: #F7F2E6;
 		color: #909399;
 	}
 	
@@ -589,23 +589,23 @@
 	.info-banner {
 		flex-direction: row;
 		align-items: center;
-		background: linear-gradient(135deg, rgba(24, 144, 255, 0.08) 0%, rgba(24, 144, 255, 0.05) 100%);
+		background-color: #141821;
 		border-radius: 12rpx;
 		padding: 20rpx 24rpx;
 		margin: 12rpx 0 40rpx 0;
 		border-left-width: 6rpx;
-		border-left-color: #1890FF;
+		border-left-color: #141821;
 	}
 	
 	.info-banner .info-icon {
 		font-size: 30rpx;
-		color: #1890FF;
+		color: #141821;
 		margin-right: 12rpx;
 	}
 	
 	.info-text {
 		flex: 1;
-		color: #1890FF;
+		color: #141821;
 		font-size: 26rpx;
 		line-height: 40rpx;
 	}
@@ -614,14 +614,14 @@
 	.primary-button {
 		height: 96rpx;
 		border-radius: 12rpx;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		background-color: #141821;
 		display: flex;
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
 		margin-bottom: 32rpx;
-		box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.3);
+		box-shadow: 0 8rpx 24rpx rgba(20, 24, 33, 0.3);
 		border: none;
 	}
 	
@@ -631,7 +631,7 @@
 	}
 	
 	.primary-button[disabled] {
-		background: linear-gradient(135deg, #A0CFBE 0%, #8FB9A9 100%);
+		background-color: #141821;
 		opacity: 0.7;
 		box-shadow: none;
 	}
@@ -659,7 +659,7 @@
 	
 	.login-action {
 		font-size: 28rpx;
-		color: #00C28A;
+		color: #141821;
 		margin-left: 8rpx;
 		font-weight: 500;
 	}
@@ -695,8 +695,8 @@
 	}
 
 	.agreement-checkbox.checked {
-		background-color: #00C28A;
-		border-color: #00C28A;
+		background-color: #141821;
+		border-color: #141821;
 	}
 
 	.agreement-check-icon {
@@ -729,7 +729,7 @@
 	
 	.agreement-link {
 		font-size: 24rpx;
-		color: #00C28A;
+		color: #141821;
 		line-height: 36rpx;
 	}
 	

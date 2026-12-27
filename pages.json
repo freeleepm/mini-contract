@@ -4,9 +4,9 @@
 			"path": "pages/index/index",
 			"style": {
 				"navigationStyle": "custom",
-				"navigationBarTitleText": "何方签",
-				"navigationBarBackgroundColor": "#00C28A",
-				"navigationBarTextStyle": "white",
+				"navigationBarTitleText": "Contract.Pro",
+				"navigationBarBackgroundColor": "#F4F3EF",
+				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
 				},
@@ -17,7 +17,7 @@
 			"path": "pages/register/index",
 			"style": {
 				"navigationBarTitleText": "注册",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false
@@ -28,7 +28,7 @@
 			"path": "pages/login/callback",
 			"style": {
 				"navigationBarTitleText": "授权中",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -36,7 +36,7 @@
 			"path": "pages/login/index",
 			"style": {
 				"navigationBarTitleText": "登录",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
@@ -48,7 +48,7 @@
 			"style": {
 				"navigationStyle": "custom",
 				"navigationBarTitleText": "合同管理",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
@@ -60,7 +60,7 @@
 			"path": "pages/contract-manage/draft",
 			"style": {
 				"navigationBarTitleText": "草稿箱",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
@@ -68,12 +68,21 @@
 			}
 		},
 		{
+			"path": "pages/approval/index",
+			"style": {
+				"navigationBarTitleText": "企业审批中心",
+				"navigationBarBackgroundColor": "#F4F3EF",
+				"navigationBarTextStyle": "black",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/profile/index",
 			"style": {
 				"navigationStyle": "custom",
 				"navigationBarTitleText": "个人中心",
-				"navigationBarBackgroundColor": "#00C28A",
-				"navigationBarTextStyle": "white",
+				"navigationBarBackgroundColor": "#F4F3EF",
+				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
 				}
@@ -83,7 +92,7 @@
 			"path": "pages/profile/personal-info",
 			"style": {
 				"navigationBarTitleText": "个人信息",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -91,7 +100,7 @@
 		"path": "pages/profile/seals",
 		"style": {
 			"navigationBarTitleText": "印章管理",
-			"navigationBarBackgroundColor": "#FFFFFF",
+			"navigationBarBackgroundColor": "#F4F3EF",
 			"navigationBarTextStyle": "black",
 			"enablePullDownRefresh": false
 		}
@@ -100,7 +109,7 @@
 		"path": "pages/profile/seal-create",
 		"style": {
 			"navigationBarTitleText": "创建印章",
-			"navigationBarBackgroundColor": "#FFFFFF",
+			"navigationBarBackgroundColor": "#F4F3EF",
 			"navigationBarTextStyle": "black",
 			"app-plus": {
 				"titleNView": false
@@ -111,7 +120,7 @@
 			"path": "pages/profile/settings",
 			"style": {
 				"navigationBarTitleText": "设置",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -119,7 +128,7 @@
 			"path": "pages/profile/change-password",
 			"style": {
 				"navigationBarTitleText": "修改密码",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -127,7 +136,7 @@
 			"path": "pages/profile/change-phone",
 			"style": {
 				"navigationBarTitleText": "修改手机号",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -135,7 +144,7 @@
 			"path": "pages/profile/about",
 			"style": {
 				"navigationBarTitleText": "关于我们",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -143,7 +152,7 @@
 			"path": "pages/profile/help",
 			"style": {
 				"navigationBarTitleText": "帮助中心",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -151,7 +160,7 @@
 			"path": "pages/profile/packages",
 			"style": {
 				"navigationBarTitleText": "我的套餐",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -159,7 +168,7 @@
 			"path": "pages/contract-create/h5-create",
 			"style": {
 				"navigationBarTitleText": "创建合同",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // H5页面不需要原生导航栏
@@ -170,7 +179,7 @@
 			"path": "pages/batch-create/index",
 			"style": {
 				"navigationBarTitleText": "批量发起合同",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -178,7 +187,7 @@
 			"path": "pages/batch-list/index",
 			"style": {
 				"navigationBarTitleText": "批量任务",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -186,15 +195,15 @@
 			"path": "pages/batch-detail/index",
 			"style": {
 				"navigationBarTitleText": "任务详情",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
 		{
 			"path": "pages/contract-review/index",
 			"style": {
-				"navigationBarTitleText": "天眼审查",
-				"navigationBarBackgroundColor": "#00A05B",
+				"navigationBarTitleText": "法眼审查",
+				"navigationBarBackgroundColor": "#141821",
 				"navigationBarTextStyle": "white",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
@@ -205,7 +214,7 @@
 			"path": "pages/contract-detail/index",
 			"style": {
 				"navigationBarTitleText": "合同详情",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -213,7 +222,7 @@
 			"path": "pages/contract-sign/index",
 			"style": {
 				"navigationBarTitleText": "合同签署",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false  // 禁用原生导航栏，使用自定义导航栏
@@ -224,7 +233,7 @@
 			"path": "pages/template-market/index",
 			"style": {
 				"navigationBarTitleText": "模版中心",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -232,7 +241,7 @@
 			"path": "pages/template-detail/index",
 			"style": {
 				"navigationBarTitleText": "模版详情",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -240,7 +249,7 @@
 			"path": "pages/template-preview/h5-preview",
 			"style": {
 				"navigationBarTitleText": "模版预览",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false
@@ -251,7 +260,7 @@
 			"path": "pages/agreement/user",
 			"style": {
 				"navigationBarTitleText": "用户协议",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -259,7 +268,7 @@
 			"path": "pages/agreement/privacy",
 			"style": {
 				"navigationBarTitleText": "隐私政策",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
@@ -267,7 +276,7 @@
 			"path": "pages/contract-sign/h5-sign",
 			"style": {
 				"navigationBarTitleText": "合同签署",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false
@@ -278,7 +287,7 @@
 			"path": "pages/contract-form/h5-fill",
 			"style": {
 				"navigationBarTitleText": "填写表单",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false
@@ -289,7 +298,7 @@
 			"path": "pages/contract-view/h5-view",
 			"style": {
 				"navigationBarTitleText": "预览合同",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black",
 				"app-plus": {
 					"titleNView": false
@@ -300,15 +309,15 @@
 			"path": "pages/contract-verify/index",
 			"style": {
 				"navigationBarTitleText": "合同验真",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		},
 		{
 			"path": "pages/share/landing",
 			"style": {
-				"navigationBarTitleText": "何方签",
-				"navigationBarBackgroundColor": "#FFFFFF",
+				"navigationBarTitleText": "Contract.Pro",
+				"navigationBarBackgroundColor": "#F4F3EF",
 				"navigationBarTextStyle": "black"
 			}
 		}
@@ -321,7 +330,7 @@
 					"path": "personal/index",
 					"style": {
 						"navigationBarTitleText": "个人认证",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"navigationStyle": "default",
 						"enablePullDownRefresh": false
@@ -331,7 +340,7 @@
 					"path": "enterprise/index",
 					"style": {
 						"navigationBarTitleText": "企业认证",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"enablePullDownRefresh": false,
 						"app-plus": {
@@ -348,7 +357,7 @@
 					"path": "list",
 					"style": {
 						"navigationBarTitleText": "我的企业",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -356,7 +365,7 @@
 					"path": "add",
 					"style": {
 						"navigationBarTitleText": "添加企业",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -364,7 +373,7 @@
 					"path": "members",
 					"style": {
 						"navigationBarTitleText": "成员管理",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"enablePullDownRefresh": true
 					}
@@ -373,7 +382,7 @@
 					"path": "member-invite",
 					"style": {
 						"navigationBarTitleText": "邀请成员",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -381,7 +390,7 @@
 					"path": "member-edit",
 					"style": {
 						"navigationBarTitleText": "编辑成员",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -389,7 +398,7 @@
 					"path": "detail",
 					"style": {
 						"navigationBarTitleText": "企业详情",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -397,7 +406,7 @@
 					"path": "seals",
 					"style": {
 						"navigationBarTitleText": "企业印章",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -405,7 +414,7 @@
 					"path": "seal-create",
 					"style": {
 						"navigationBarTitleText": "创建印章",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"app-plus": {
 							"titleNView": false
@@ -416,7 +425,7 @@
 					"path": "seal-authorize",
 					"style": {
 						"navigationBarTitleText": "印章授权",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				}
@@ -428,8 +437,8 @@
 				{
 					"path": "index",
 					"style": {
-						"navigationBarTitleText": "AI起草",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarTitleText": "神笔起草",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"enablePullDownRefresh": false
 					}
@@ -438,7 +447,7 @@
 					"path": "history",
 					"style": {
 						"navigationBarTitleText": "对话历史",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"enablePullDownRefresh": true
 					}
@@ -447,7 +456,7 @@
 					"path": "detail",
 					"style": {
 						"navigationBarTitleText": "对话详情",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"app-plus": {
 							"titleNView": false
@@ -457,8 +466,8 @@
 				{
 					"path": "chat",
 					"style": {
-						"navigationBarTitleText": "AI对话",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarTitleText": "神笔对话",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -466,7 +475,7 @@
 					"path": "editor",
 					"style": {
 						"navigationBarTitleText": "合同编辑",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -474,7 +483,7 @@
 					"path": "preview",
 					"style": {
 						"navigationBarTitleText": "合同预览",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				}
@@ -486,8 +495,8 @@
 				{
 					"path": "intro",
 					"style": {
-						"navigationBarTitleText": "天眼审查",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarTitleText": "法眼审查",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -495,7 +504,7 @@
 					"path": "history",
 					"style": {
 						"navigationBarTitleText": "审查历史",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black",
 						"enablePullDownRefresh": true
 					}
@@ -504,7 +513,7 @@
 					"path": "progress",
 					"style": {
 						"navigationBarTitleText": "审查进度",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -512,7 +521,7 @@
 					"path": "report",
 					"style": {
 						"navigationBarTitleText": "审查报告",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -520,7 +529,7 @@
 					"path": "risk-detail",
 					"style": {
 						"navigationBarTitleText": "风险详情",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				}
@@ -533,7 +542,7 @@
 					"path": "purchase",
 					"style": {
 						"navigationBarTitleText": "购买套餐",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -541,7 +550,7 @@
 					"path": "logs",
 					"style": {
 						"navigationBarTitleText": "变动记录",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				},
@@ -549,7 +558,7 @@
 					"path": "pay",
 					"style": {
 						"navigationBarTitleText": "订单支付",
-						"navigationBarBackgroundColor": "#FFFFFF",
+						"navigationBarBackgroundColor": "#F4F3EF",
 						"navigationBarTextStyle": "black"
 					}
 				}
@@ -558,13 +567,13 @@
 	],
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "何方签",
-		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F7F9FC"
+		"navigationBarTitleText": "Contract.Pro",
+		"navigationBarBackgroundColor": "#F4F3EF",
+		"backgroundColor": "#F4F3EF"
 	},
 	"tabBar": {
-		"color": "#999999",
-		"selectedColor": "#00C28A",
+		"color": "#A0A4AE",
+		"selectedColor": "#141821",
 		"backgroundColor": "#FFFFFF",
 		"borderStyle": "black",
 		"list": [

@@ -25,7 +25,7 @@
     </view>
 
     <!-- 对话内容 -->
-    <scroll-view v-else class="content-scroll" scroll-y="true">
+    <scroll-view v-else class="content-scroll" scroll-y="true" :show-scrollbar="false" :enhanced="true">
       <view class="content-wrapper">
         <!-- 对话基本信息卡片 -->
         <view class="info-card">
@@ -253,7 +253,7 @@ export default {
 <style lang="scss">
 .page-container {
   flex: 1;
-  background-color: #F7F9FC;
+  background-color: #F4F3EF;
   display: flex;
   flex-direction: column;
 }
@@ -388,11 +388,11 @@ export default {
 }
 
 .status-0 {
-  background-color: rgba(24, 144, 255, 0.08);
+  background-color: rgba(20, 24, 33, 0.08);
 }
 
 .status-1 {
-  background-color: rgba(0, 194, 138, 0.08);
+  background-color: rgba(20, 24, 33, 0.08);
 }
 
 .status-2 {
@@ -405,11 +405,11 @@ export default {
 }
 
 .status-0 .status-text {
-  color: #1890FF;
+  color: #141821;
 }
 
 .status-1 .status-text {
-  color: #00C28A;
+  color: #141821;
 }
 
 .status-2 .status-text {
@@ -436,7 +436,7 @@ export default {
 .section-icon {
   font-family: FontAwesome;
   font-size: 32rpx;
-  color: #1890FF;
+  color: #141821;
   margin-right: 12rpx;
 }
 
@@ -478,11 +478,11 @@ export default {
 }
 
 .role-user {
-  background-color: rgba(24, 144, 255, 0.08);
+  background-color: rgba(20, 24, 33, 0.08);
 }
 
 .role-ai {
-  background-color: rgba(0, 194, 138, 0.08);
+  background-color: rgba(20, 24, 33, 0.08);
 }
 
 .message-role-badge .fa {
@@ -492,11 +492,11 @@ export default {
 }
 
 .role-user .fa {
-  color: #1890FF;
+  color: #141821;
 }
 
 .role-ai .fa {
-  color: #00C28A;
+  color: #141821;
 }
 
 .role-text {
@@ -505,11 +505,11 @@ export default {
 }
 
 .role-user .role-text {
-  color: #1890FF;
+  color: #141821;
 }
 
 .role-ai .role-text {
-  color: #00C28A;
+  color: #141821;
 }
 
 .message-time {
@@ -528,7 +528,7 @@ export default {
 }
 
 .message-ai .message-content {
-  background-color: #F5F7FA;
+  background-color: #F4F3EF;
 }
 
 .message-text {
@@ -593,12 +593,12 @@ export default {
 }
 
 .footer-btn.primary {
-  background-color: #00C28A;
+  background-color: #141821;
   color: #FFFFFF;
 }
 
 .footer-btn.secondary {
-  background-color: #F5F7FA;
+  background-color: #F4F3EF;
   color: #606266;
   border: 1rpx solid #DCDFE6;
 }

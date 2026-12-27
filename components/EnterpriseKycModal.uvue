@@ -117,7 +117,7 @@
 		width: 100rpx;
 		height: 100rpx;
 		border-radius: 50rpx;
-		background-color: rgba(0, 194, 138, 0.1);
+		background-color: rgba(20, 24, 33, 0.1);
 		align-items: center;
 		justify-content: center;
 		margin-bottom: 20rpx;
@@ -125,7 +125,7 @@
 	
 	.kyc-icon {
 		font-size: 48rpx;
-		color: #00C28A;
+		color: #141821;
 	}
 	
 	.kyc-modal-title {
@@ -147,7 +147,7 @@
 	}
 	
 	.kyc-tips {
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 		border-radius: 12rpx;
 		padding: 24rpx;
 	}
@@ -164,7 +164,7 @@
 	
 	.tip-icon {
 		font-size: 24rpx;
-		color: #00C28A;
+		color: #141821;
 		margin-right: 12rpx;
 	}
 	
@@ -189,11 +189,11 @@
 	}
 	
 	.kyc-button.primary {
-		background-color: #00C28A;
+		background-color: #141821;
 	}
 	
 	.kyc-button.secondary {
-		background-color: #F5F7FA;
+		background-color: #F4F3EF;
 		border-width: 1rpx;
 		border-color: #E4E7ED;
 	}

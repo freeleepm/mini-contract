@@ -186,6 +186,16 @@
 .fa-file-lines::before { content: "\f15c"; }
 .fa-file-contract::before { content: "\f56c"; }
 .fa-file-signature::before { content: "\f573"; }
+.fa-file-arrow-up::before { content: "\f574"; }
+.fa-folder-open::before { content: "\f07c"; }
+.fa-layer-group::before { content: "\f5fd"; }
+.fa-images::before { content: "\f302"; }
+.fa-copy::before { content: "\f0c5"; }
+.fa-receipt::before { content: "\f543"; }
+.fa-handshake::before { content: "\f2b5"; }
+.fa-award::before { content: "\f559"; }
+.fa-bell::before { content: "\f0f3"; }
+.fa-hourglass-end::before { content: "\f253"; }
 .fa-clipboard::before { content: "\f328"; }
 .fa-clipboard-list::before { content: "\f46d"; }
 .fa-list::before { content: "\f03a"; }
@@ -428,3 +438,40 @@
 .fa-flip-horizontal { transform: scale(-1, 1); }
 .fa-flip-vertical { transform: scale(1, -1); }
 .fa-flip-both { transform: scale(-1, -1); }
+
+/* 全站扫描补齐的 FontAwesome 6 图标映射 */
+.fa-link:before { content: "\f0c1"; }
+.fa-ellipsis-h:before { content: "\f141"; }
+.fa-clock-o:before { content: "\f017"; }
+.fa-comment-o:before { content: "\f075"; }
+.fa-comments:before { content: "\f086"; }
+.fa-comments-o:before { content: "\f086"; }
+.fa-crosshairs:before { content: "\f05b"; }
+.fa-exclamation-triangle:before { content: "\f071"; }
+.fa-file-alt:before { content: "\f15c"; }
+.fa-file-o:before { content: "\f15b"; }
+.fa-headset:before { content: "\f590"; }
+.fa-inbox:before { content: "\f01c"; }
+.fa-pencil-square-o:before { content: "\f044"; }
+.fa-picture-o:before { content: "\f03e"; }
+.fa-qrcode:before { content: "\f029"; }
+.fa-redo:before { content: "\f01e"; }
+.fa-rotate-right:before { content: "\f01e"; }
+.fa-rocket:before { content: "\f135"; }
+.fa-search-plus:before { content: "\f00e"; }
+.fa-shield-alt:before { content: "\f3ed"; }
+.fa-shield-check:before { content: "\f3ed"; }
+.fa-thumbs-up:before { content: "\f164"; }
+.fa-trash-o:before { content: "\f1f8"; }
+.fa-user-gear:before { content: "\f4fe"; }
+.fa-user-o:before { content: "\f007"; }
+
+.fa-right-from-bracket::before { content: "\f2f5"; }
+.fa-mobile-screen::before { content: "\f3cf"; }
+.fa-broom::before { content: "\f51a"; }
+.fa-wand-magic-sparkles::before { content: "\e2ca"; }
+.fa-briefcase::before { content: "\f0b1"; }
+.fa-cloud-arrow-up::before { content: "\f0ee"; }
+.fa-file-shield::before { content: "\e4f0"; }
+.fa-feather-pointed::before { content: "\f56b"; }
+.fa-arrow-up-right-from-square::before { content: "\f08e"; }

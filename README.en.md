@@ -2,9 +2,9 @@
   ===============
 
 
-Current Latest Version: v4.0.0 (Release Date: October 10th, 2026)
+Current Latest Version: v4.1.0 (Mobile UI v2.0 Complete Redesign)
 
-[![输入图片说明](https://img.shields.io/static/v1?label=licents&message=Apache%20License%202.0&color=green)](https://gitee.com/leepm/mini-contract/blob/master/LICENSE)[![输入图片说明](https://img.shields.io/static/v1?label=Author&message=shawn&color=blue)](https://gitee.com/leepm/mini-contract)[![输入图片说明](https://img.shields.io/static/v1?label=version&message=4.0.0&color=green)](https://gitee.com/leepm/mini-contract)[![star](https://gitee.com/leepm/mini-contract/badge/star.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![fork](https://gitee.com/leepm/mini-contract/badge/fork.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![GitHub stars](https://img.shields.io/github/stars/freeleepm/mini-contract.svg?style=social&label=Stars)](https://github.freeleepm/mini-contract)[![GitHub forks](https://img.shields.io/github/forks/freeleepm/mini-contract.svg?style=social&label=Fork)](https://github.freeleepm/mini-contract)
+[![输入图片说明](https://img.shields.io/static/v1?label=licents&message=Apache%20License%202.0&color=green)](https://gitee.com/leepm/mini-contract/blob/master/LICENSE)[![输入图片说明](https://img.shields.io/static/v1?label=Author&message=shawn&color=blue)](https://gitee.com/leepm/mini-contract)[![输入图片说明](https://img.shields.io/static/v1?label=version&message=4.1.0&color=green)](https://gitee.com/leepm/mini-contract)[![star](https://gitee.com/leepm/mini-contract/badge/star.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![fork](https://gitee.com/leepm/mini-contract/badge/fork.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![GitHub stars](https://img.shields.io/github/stars/freeleepm/mini-contract.svg?style=social&label=Stars)](https://github.freeleepm/mini-contract)[![GitHub forks](https://img.shields.io/github/forks/freeleepm/mini-contract.svg?style=social&label=Fork)](https://github.freeleepm/mini-contract)
 
 
 
@@ -1711,7 +1711,93 @@ $background-color: #F7F9FC; // Background color
 Project Screenshots
 ----
 
-#### User (Moblie)
+#### User (Mobile · UI v2.0, H5 / Mini Program / APP)
+
+> ✨ **UI v2.0 Complete Redesign (39 Core & Detail Pages Covered)**: Crafted with a legal-grade **Obsidian × Champagne Gold × Warm Porcelain** design system, completely reimagining the mobile workspace, identity switcher, contract ledger, judicial evidence timeline, enterprise approvals, curated template library, full **Fayan AI Audit** suite, full **Shenbi AI Drafting** suite, PDF verification, enterprise seal vault, member collaboration, quota checkout, and account security.
+
+----
+
+![](.images/app-v2/v2_01_workspace.png)
+
+> 1. **Home Workspace**: Obsidian-and-gold signing hub with one-tap initiation (Template / File / Photo / Batch), popular templates, and smart legal tools.
+> 2. **Multi-Space Identity Switcher**: Bottom sheet drawer for instant switching between personal and verified enterprise spaces with strict data isolation.
+> 3. **Personal Center**: Obsidian workspace card highlighting available contract quota, account settings, and enterprise shortcuts.
+
+![](.images/app-v2/v2_02_contract_manage.png)
+
+> 1. **Contract Ledger**: Real-time KPI status bar paired with paper-textured contract cards supporting instant search, reminders, and revocation.
+> 2. **Contract Drafts**: Save unfinished contracts at any step and resume editing or initiation anytime.
+> 3. **Contract Details Overview**: 4-step signing milestone tracker, direct **Fayan Audit Report** shortcut, and signer progress at a glance.
+
+![](.images/app-v2/v2_03_contract_verify_approval.png)
+
+> 1. **Judicial Evidence Timeline**: Full audit trail logging initiation, form filling, notifications, signing, and archiving with complete traceability.
+> 2. **Enterprise Approval Center**: Unified workflow for *Pending / Approved / Submitted* contract and seal approval requests.
+> 3. **PDF Contract Verification**: Upload any signed PDF to verify document hash integrity, digital signatures, and CA certificate validity online.
+
+![](.images/app-v2/v2_04_templates.png)
+
+> 1. **Curated Template Library**: Two-column industry index paired with parchment-style legal templates, supporting QR signing and quick initiation.
+> 2. **Template Dossier**: Displays signing parties, form/signature field configurations, and online full-text PDF preview before creation.
+> 3. **Fayan AI Audit Hub**: Legal LLM scans contract clauses in seconds with High/Medium/Low risk alerts, seamlessly connected with **Fayan Web Pro** (`fayan.leepm.com`).
+
+![](.images/app-v2/v2_05_fayan_audit_full.png)
+
+> 1. **Audit Progress**: Tracks clause scanning progress in real time with one-tap access to the completed report.
+> 2. **Audit Archive**: Complete history of contract audits with safety scores and risk distributions for quick review.
+> 3. **Intelligent Audit Report**: High-contrast safety score gauge with clause-by-clause legal risk breakdown and actionable revision suggestions.
+
+![](.images/app-v2/v2_06_fayan_risk_shenbi.png)
+
+> 1. **Risk Clause Detail**: Deep dive into each high-risk finding—showing risk index, original contract excerpts, legal analysis, revision advice, and clause locator.
+> 2. **Shenbi AI Drafting Home**: Conversational AI drafting studio with 6 curated scenario prompts (Employment, Lease, Procurement, Service, NDA, Partnership) and AI disclosure.
+> 3. **Shenbi AI Chat Studio**: Multi-turn legal Q&A to refine deal terms, with quick actions to generate official contracts or view generated PDFs directly.
+
+![](.images/app-v2/v2_07_shenbi_delivery.png)
+
+> 1. **Contract Text Editor**: Online fine-tuning for multi-thousand-word AI-drafted contracts with live word count, cloud auto-save, and A4 PDF generation.
+> 2. **Drafting Session Archive**: Organizes sessions by *All / In Progress / Generated / Signed* with direct PDF preview from the list.
+> 3. **Quick Action Drawer**: Clean bottom sheet to continue drafting, preview the PDF contract, or delete a session safely.
+
+![](.images/app-v2/v2_08_enterprise_space.png)
+
+> 1. **My Enterprises**: Multi-enterprise workspace list showing verification status, member count, role badges, and active space.
+> 2. **Enterprise Overview**: Unified hub for enterprise verification details, credit code, member stats, and enterprise contract/seal/approval shortcuts.
+> 3. **Enterprise KYC Verification**: 3-step verification milestone (*Upload Docs → Verify Info → Approved*) unlocking legal CA enterprise seal capabilities.
+
+![](.images/app-v2/v2_09_enterprise_seals.png)
+
+> 1. **Enterprise Seal Vault**: Manage corporate, contract, finance, and legal representative seals with real-time status and authorized member counts.
+> 2. **Seal Authorization Center**: Fine-grained control over who can apply each enterprise seal, supporting instant grant and revocation.
+> 3. **Add Enterprise**: Standardized onboarding form for enterprise name, 18-digit Unified Social Credit Code, contact, and legal representative details.
+
+![](.images/app-v2/v2_10_enterprise_members.png)
+
+> 1. **Enterprise Member Directory**: Clear roster displaying member avatars, role badges (*Owner / Admin / Member*), and join dates.
+> 2. **Invite Enterprise Members**: Invite teammates via mobile number with preset Admin or Member roles.
+> 3. **Edit Member Role**: Flexibly update member permissions to match organizational changes.
+
+![](.images/app-v2/v2_11_profile_seals_quota.png)
+
+> 1. **Personal Seal Management**: Cloud hosting for handwritten signatures and personal seals with status filters.
+> 2. **Quota & Packages**: Obsidian balance card summarizing remaining, earned, and used quotas with tiered contract packages.
+> 3. **Obsidian & Porcelain Checkout**: Clear order summary and payment channel selection with instant quota credit upon settlement.
+
+![](.images/app-v2/v2_12_account_settings.png)
+
+> 1. **Personal Profile**: Manage avatar, nickname, real-name verification status, bound phone number, and account privileges.
+> 2. **System Settings**: Centralized access to password reset, phone number change, cache clearing, and legal policies.
+> 3. **About App**: Brand identity, version build info, and core electronic signing capability matrix.
+
+![](.images/app-v2/v2_13_security_help.png)
+
+> 1. **Change Login Password**: Secure SMS-verified password reset to protect electronic signing accounts.
+> 2. **Change Bound Phone Number**: Two-step verification (*Verify Original Phone → Bind New Phone*) ensuring uninterrupted notifications.
+> 3. **Help Center**: Searchable FAQ knowledge base covering contract creation, AI drafting, Fayan audit, and signing workflows.
+
+----
+
+#### User (Mobile · UI v1.0 Classic)
 
 
 ![](.images/app/app_01@4x.png)
@@ -1940,6 +2026,19 @@ Project Screenshots
 
 
 ### Recent Updates
+
+##### V 4.1.0 (Mobile UI v2.0 Complete Redesign)
+
+- [x] [Redesign] Complete Mobile UI v2.0 overhaul with a legal-grade **Obsidian × Champagne Gold × Warm Porcelain** design system across all 39 core & detail pages (Home, Contracts, Templates, AI Legal Tools, Enterprise, Seals, Approvals, Quota & Profile)
+- [x] [Refactor] Home Workspace & Contract Ledger: sticky top header, obsidian signing hub, bottom-sheet multi-space identity switcher, paper-textured contract cards, and live KPI dashboard
+- [x] [New] Contract Details & Judicial Evidence Upgrade: 4-step signing milestone tracker, full judicial evidence chain timeline, and automatic **Fayan Audit Report** shortcut for completed contracts
+- [x] [Refactor] Curated Template Library & Dossier: two-column industry index paired with parchment-style templates, supporting QR signing and online full-text PDF preview
+- [x] [Upgrade] AI Legal Dual-Engine Rebrand & Polish:
+  - **Fayan AI Audit**: redesigned intro, progress, archive, safety score gauge report, and clause risk detail pages; integrated **Fayan Web Pro** (`fayan.leepm.com`) quick access and hid internal model names
+  - **Shenbi AI Drafting**: redesigned drafting home, chat studio, online text editor, PDF delivery, and session history; added direct PDF preview from both chat and history, bottom-sheet session deletion, and instant optimistic message rendering
+- [x] [Refactor] Enterprise Workspace: redesigned Enterprise Seal Vault (with real-time authorized member count calibration), Seal Authorization Center, Member Directory & Role Editor, Enterprise Approval Center, and Enterprise KYC data prefill with local draft persistence
+- [x] [Optimize] Personal Center, Checkout & Account Security: redesigned profile info, personal seals, settings, password/phone update flows, help center, and about page; expanded payment channel mapping on the checkout page
+- [x] [Fix] Cross-Platform Compatibility: fixed white input backgrounds in dark search bars on H5, resolved WeChat Mini Program dynamic `import` error and Flex layout edge cases, eliminated HBuilderX UTS compiler warnings, and passed all Mini Program compliance checks
 
 #####  V 4.0.0 (2026-10-10)
 

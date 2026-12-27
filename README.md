@@ -2,9 +2,9 @@
   ===============
 
 
-当前最新版本：v4.0.0 (发布时间：2026-10-10)
+当前最新版本：v4.1.0 (移动端 UI 2.0 全面升级)
 
-[![输入图片说明](https://img.shields.io/static/v1?label=licents&message=Apache%20License%202.0&color=green)](https://gitee.com/leepm/mini-contract/blob/master/LICENSE)[![输入图片说明](https://img.shields.io/static/v1?label=Author&message=shawn&color=blue)](https://gitee.com/leepm/mini-contract)[![输入图片说明](https://img.shields.io/static/v1?label=version&message=4.0.0&color=green)](https://gitee.com/leepm/mini-contract)[![star](https://gitee.com/leepm/mini-contract/badge/star.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![fork](https://gitee.com/leepm/mini-contract/badge/fork.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![GitHub stars](https://img.shields.io/github/stars/freeleepm/mini-contract.svg?style=social&label=Stars)](https://github.freeleepm/mini-contract)[![GitHub forks](https://img.shields.io/github/forks/freeleepm/mini-contract.svg?style=social&label=Fork)](https://github.freeleepm/mini-contract)
+[![输入图片说明](https://img.shields.io/static/v1?label=licents&message=Apache%20License%202.0&color=green)](https://gitee.com/leepm/mini-contract/blob/master/LICENSE)[![输入图片说明](https://img.shields.io/static/v1?label=Author&message=shawn&color=blue)](https://gitee.com/leepm/mini-contract)[![输入图片说明](https://img.shields.io/static/v1?label=version&message=4.1.0&color=green)](https://gitee.com/leepm/mini-contract)[![star](https://gitee.com/leepm/mini-contract/badge/star.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![fork](https://gitee.com/leepm/mini-contract/badge/fork.svg?theme=dark)](https://gitee.com/leepm/mini-contract)[![GitHub stars](https://img.shields.io/github/stars/freeleepm/mini-contract.svg?style=social&label=Stars)](https://github.freeleepm/mini-contract)[![GitHub forks](https://img.shields.io/github/forks/freeleepm/mini-contract.svg?style=social&label=Fork)](https://github.freeleepm/mini-contract)
 
 
 
@@ -1710,7 +1710,93 @@ $background-color: #F7F9FC; // 背景色
 
 ## 项目效果
 
-#### 用户端（移动端=H5/小程序/APP）
+#### 用户端（移动端 · 2.0 全新界面，H5 / 小程序 / APP）
+
+> ✨ **2.0 全站视觉与交互重构（39 个核心与明细页面全覆盖）**：采用「曜石墨 × 香槟金 × 暖瓷宣纸」法务级设计语言，全面重构首页工作台、身份切换、合同台账、司法存证时间轴、企业审批、典藏模板库、**法眼审查**全链路、**神笔起草**全链路、PDF 合同验真、企业印章保险库、成员协同、配额收银台与个人安全设置等全套移动端体验。
+
+----
+
+![](.images/app-v2/v2_01_workspace.png)
+
+> 1. **全新首页工作台**：曜石墨黑金签章中枢，一键触达模板/文件/拍照/批量发起，集成常用合同模板与智能法务工具。
+> 2. **多空间身份切换**：顶部企业胶囊一键唤起贴底切换抽屉，个人身份与多家已认证企业空间无缝切换、数据严格隔离。
+> 3. **全新个人中心**：黑金企业空间卡片直观展示可用签署配额，聚合个人信息、配额套餐与企业工作台快捷入口。
+
+![](.images/app-v2/v2_02_contract_manage.png)
+
+> 1. **合同管理台账**：顶部黑金数字看板实时汇总全部/待填表/签署中/已完成数量，拟真微缩合同卡支持搜索、催签与撤销。
+> 2. **合同草稿箱**：支持发起过程中随时暂存草稿，快速继续编辑或发起签署。
+> 3. **合同详情总览**：4 步签约里程碑、**法眼审查报告直达卡**（已完成合同自动关联）与签署方进度一目了然。
+
+![](.images/app-v2/v2_03_contract_verify_approval.png)
+
+> 1. **司法存证全流程时间轴**：精确记录发起、填表、通知、签署、归档等全部存证节点，每一步操作可追溯可核验。
+> 2. **企业审批工作台**：集中处理「待我审批 / 我已审批 / 我提交的」合同与用章审批流，节点状态透明清晰。
+> 3. **PDF 合同验真**：上传已签署 PDF 电子合同，在线核验文档 Hash 完整性、数字签名与权威 CA 证书有效性。
+
+![](.images/app-v2/v2_04_templates.png)
+
+> 1. **典藏模板中心**：创新「左目右文 × 宣纸典藏」双栏架构，按行业目录秒级筛选法务审定范本，支持一键扫码签与发起。
+> 2. **模板卷宗详情**：清晰展示签署主体数量、填写/签署位配置与 PDF 全文在线预览入口，零试错选模板。
+> 3. **法眼审查入口**：法务大模型秒级扫描合同正文，高/中/低三级风险预警，首屏联动 **法眼审查 Web 专业版**（`fayan.leepm.com`）。
+
+![](.images/app-v2/v2_05_fayan_audit_full.png)
+
+> 1. **法眼审查进度**：实时追踪条款风险排查进度，审查完成后一键查阅完整智能报告。
+> 2. **法眼审查档案**：完整留存历次合同审查记录、综合安全评分与高/中/低风险分布，随时回溯复查。
+> 3. **智能审查报告**：黑金风险仪表卡直观呈现安全评分，逐条输出法律风险、商业风险与可直接落地的修订方案。
+
+![](.images/app-v2/v2_06_fayan_risk_shenbi.png)
+
+> 1. **风险条款详情**：单条高危风险深度拆解——包含风险指数、合同原文引用、专业风险说明、修改建议及原文定位跳转。
+> 2. **神笔起草首页**：对话式 AI 合同生成工作台，内置劳动、租赁、采购、服务、保密、合作 6 大高频推荐话术与合规声明。
+> 3. **神笔智能对话室**：多轮法务问答精准补齐交易要素，底部支持一键生成正式合同或直接查看已生成的 PDF 合同。
+
+![](.images/app-v2/v2_07_shenbi_delivery.png)
+
+> 1. **神笔文书精修编辑器**：支持对 AI 起草的数千字合同正文在线精修、实时字数统计、云端暂存与一键生成标准 A4 PDF。
+> 2. **神笔起草记录**：清晰按「全部 / 进行中 / 已生成 / 已签署」分类管理，已生成合同支持列表直接查看 PDF。
+> 3. **贴底快捷操作抽屉**：单条会话支持继续起草对话、直达 PDF 预览或安全删除，交互细腻顺滑。
+
+![](.images/app-v2/v2_08_enterprise_space.png)
+
+> 1. **我的企业空间**：清晰展示已加入的多家企业、认证状态、角色身份与成员规模，一键切换当前签署空间。
+> 2. **企业详情主页**：企业认证信息、信用代码、成员统计与企业合同发起/管理/审批/印章入口一站式聚合。
+> 3. **企业官方实名认证**：三步认证里程碑（上传证件 → 核对信息 → 审核生效），通过后即具备合法 CA 电子签章主体资格。
+
+![](.images/app-v2/v2_09_enterprise_seals.png)
+
+> 1. **企业印章保险库**：统一管理公章、合同章、财务章、法人章，实时展示启用状态与真实授权成员数量。
+> 2. **企业印章授权中心**：精准管控每枚印章的用章授权名单，支持一键新增授权或随时撤销用章权限，零越权风险。
+> 3. **添加新企业**：规范录入企业全称、18 位统一社会信用代码、联系人及法定代表人信息，快速入驻企业空间。
+
+![](.images/app-v2/v2_10_enterprise_members.png)
+
+> 1. **企业成员通讯录**：清晰展示企业成员、角色徽标（所有者 / 管理员 / 成员）与加入时间，权责分明。
+> 2. **邀请企业成员**：输入姓名与手机号并分配角色，受邀成员短信一键加入企业协作空间。
+> 3. **成员角色权限编辑**：支持随时调整成员的管理员/普通成员权限，灵活适配组织架构变动。
+
+![](.images/app-v2/v2_11_profile_seals_quota.png)
+
+> 1. **个人签章管理**：支持手写签名、电子印章统一托管与按状态筛选，随时调用签署个人合同。
+> 2. **配额与套餐中心**：黑金余额卡清晰呈现剩余份数、累计获得与消耗明细，提供体验/基础/专业/企业多档套餐。
+> 3. **暖瓷黑金收银台**：订单信息与支付渠道一目了然，完成结算后合同份数即时到账。
+
+![](.images/app-v2/v2_12_account_settings.png)
+
+> 1. **个人基础资料**：集中管理头像、昵称、实名认证状态、绑定手机号与个人权益信息。
+> 2. **系统设置中心**：集成修改登录密码、更换绑定手机、清除本地缓存及协议条款查阅。
+> 3. **关于应用**：品牌标识、版本信息与四大核心安全签约特性矩阵清晰呈现。
+
+![](.images/app-v2/v2_13_security_help.png)
+
+> 1. **修改登录密码**：通过绑定手机短信验证码安全重置登录密码，守护电子签章账号安全。
+> 2. **更换绑定手机号**：双步核验流程（验证原手机号 → 绑定新手机号），保障账号与签署通知连续性。
+> 3. **帮助中心**：支持关键词搜索与高频问题分类解答，新手 1 分钟即可上手全流程签约。
+
+----
+
+#### 用户端（移动端 · 1.0 经典界面）
 
 ----
 
@@ -1969,6 +2055,19 @@ $background-color: #F7F9FC; // 背景色
 
 
 ### 最近更新
+
+##### V 4.1.0（移动端 UI 2.0 全面升级）
+
+- [x] 【全新设计】移动端 2.0 视觉系统全面重构：采用「曜石墨 × 香槟金 × 暖瓷宣纸」法务级设计语言，覆盖首页、合同、模板、AI 法务、企业空间、印章、审批、配额与个人中心全部 39 个核心与明细页面
+- [x] 【重构】首页工作台与合同台账：顶栏固定悬浮、黑金签章中枢、多空间身份贴底切换抽屉、拟真微缩合同卡与数字看板
+- [x] 【新增】合同详情司法存证升级：全新 4 步签约里程碑与全流程司法存证时间轴；已完成合同自动关联并首屏直达「法眼审查报告」
+- [x] 【重构】典藏模板中心与卷宗详情：创新「左目右文 × 宣纸典藏」双栏行业目录，支持扫码签与在线 PDF 全文预览
+- [x] 【升级】AI 法务双引擎品牌焕新：
+  - **法眼审查**：全面重构介绍页、进度页、审查档案、黑金评分报告与风险条款详情，首屏联动「法眼审查 Web 专业版（`fayan.leepm.com`）」，隐藏底层模型信息
+  - **神笔起草**：全面重构起草首页、智能对话室、文书精修编辑器、PDF 交付页与会话历史；支持对话与历史列表一键直达 PDF 预览、贴底抽屉删除对话，并修复消息发送乐观即时上屏
+- [x] 【重构】企业工作空间：全新企业印章保险库（实时校准真实授权人数）、印章授权中心、成员通讯录与角色编辑、企业审批工作台，以及企业实名认证历史数据回填与本地草稿持久化
+- [x] 【优化】个人中心、配额收银台与账号安全：重构个人信息、个人签章、系统设置、改密/换绑手机、帮助中心与关于页；收银台补全多支付渠道映射
+- [x] 【修复】跨端兼容与稳定性：修复 H5 端深色搜索输入框白块、微信小程序端动态 `import` 报错与多页面 Flex 布局兼容、消除 HBuilderX UTS 编译告警，并通过全套小程序合规检查
 
 ##### V 4.0.0（2026-10-10）
 

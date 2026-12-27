@@ -36,7 +36,7 @@ export default {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	background-color: #F7F9FC;
+	background-color: #F4F3EF;
 }
 
 /* 加载动画 */
@@ -44,7 +44,7 @@ export default {
 	width: 80rpx;
 	height: 80rpx;
 	border: 6rpx solid #E4E7ED;
-	border-top-color: #00C28A;
+	border-top-color: #141821;
 	border-radius: 50%;
 	animation: spin 1s linear infinite;
 }

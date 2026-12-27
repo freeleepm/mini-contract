@@ -1,0 +1,109 @@
+/**
+ * 企业审批相关 API（移动端）
+ *
+ * @author 小华同学 ai
+ */
+import { get, post } from '../index';
+
+export interface PlatformApprovalConfig {
+	approvalEnabled: boolean;
+	initiateApprovalEnabled: boolean;
+	sealUseApprovalEnabled: boolean;
+}
+
+export interface ApprovalRecordItem {
+	id: number;
+	level: number;
+	nodeName?: string;
+	approveMode: string;
+	approverId: number;
+	approverName?: string;
+	/** 0-等待前序 1-待审批 2-已同意 3-已驳回 4-已跳过 5-已撤销 */
+	status: number;
+	statusName?: string;
+	comment?: string;
+	actionTime?: string;
+}
+
+export interface ApprovalInstanceItem {
+	approvalInstanceId: string;
+	bizType: string; // CONTRACT_INITIATE | SEAL_USE
+	bizTypeName?: string;
+	taskId?: number;
+	contractName?: string;
+	participantId?: number;
+	enterpriseId: number;
+	initiatorId: number;
+	initiatorName?: string;
+	title?: string;
+	sealIds?: number[];
+	sealNames?: string[];
+	currentApproverNames?: string[];
+	applyReason?: string;
+	/** 1-审批中 2-已通过 3-已驳回 4-已撤销 */
+	status: number;
+	statusName?: string;
+	currentLevel: number;
+	totalLevels: number;
+	finishTime?: string;
+	createTime?: string;
+	records?: ApprovalRecordItem[];
+}
+
+export interface ApprovalPageResult {
+	list: ApprovalInstanceItem[];
+	total: number;
+}
+
+export function getPlatformApprovalConfig(): Promise<PlatformApprovalConfig> {
+	return get<any>('/api/v1/seal/config/platform').then((res: any) => {
+		const data = res ?? {};
+		return {
+			approvalEnabled: data.approvalEnabled === true,
+			initiateApprovalEnabled: data.initiateApprovalEnabled === true,
+			sealUseApprovalEnabled: data.sealUseApprovalEnabled === true
+		};
+	}).catch(() => {
+		return {
+			approvalEnabled: false,
+			initiateApprovalEnabled: false,
+			sealUseApprovalEnabled: false
+		};
+	});
+}
+
+export function getMyPendingApprovals(pageNo: number = 1, pageSize: number = 10, bizType: string = ''): Promise<ApprovalPageResult> {
+	const params: any = { pageNo, pageSize };
+	if (bizType !== '') {
+		params.bizType = bizType;
+	}
+	return get<ApprovalPageResult>('/api/v1/seal/approval/my-pending', params);
+}
+
+export function getMyProcessedApprovals(pageNo: number = 1, pageSize: number = 10, bizType: string = ''): Promise<ApprovalPageResult> {
+	const params: any = { pageNo, pageSize };
+	if (bizType !== '') {
+		params.bizType = bizType;
+	}
+	return get<ApprovalPageResult>('/api/v1/seal/approval/my-processed', params);
+}
+
+export function getMyInitiatedApprovals(pageNo: number = 1, pageSize: number = 10, bizType: string = ''): Promise<ApprovalPageResult> {
+	const params: any = { pageNo, pageSize };
+	if (bizType !== '') {
+		params.bizType = bizType;
+	}
+	return get<ApprovalPageResult>('/api/v1/seal/approval/my-initiated', params);
+}
+
+export function getApprovalDetail(instanceId: string): Promise<ApprovalInstanceItem> {
+	return get<ApprovalInstanceItem>('/api/v1/seal/approval/get', { instanceId });
+}
+
+export function approveApproval(instanceId: string, comment: string = ''): Promise<any> {
+	return post('/api/v1/seal/approval/approve', { instanceId, comment });
+}
+
+export function rejectApproval(instanceId: string, comment: string): Promise<any> {
+	return post('/api/v1/seal/approval/reject', { instanceId, comment });
+}

@@ -1,94 +1,166 @@
 <template>
-  <view class="page-container">
-    <!-- 内容区域 -->
-    <view class="content-body">
-      
-      <!-- 加载状态 -->
-      <view class="state-full-page" v-if="loading">
-        <view class="loading-box">
-          <view class="loading-ring">
-            <view class="ring-inner"></view>
-          </view>
-          <text class="status-title">生成合同中</text>
-          <text class="status-desc">AI 正在为您编排合同条款与格式...</text>
+  <view class="page-root">
+    <!-- 状态 1：正在生成 PDF -->
+    <view class="state-wrap" v-if="loading">
+      <view class="state-card">
+        <view class="loading-ring">
+          <view class="ring-inner"></view>
         </view>
-      </view>
-
-      <!-- 错误状态 -->
-      <view class="state-full-page" v-else-if="error">
-        <view class="error-box">
-          <view class="error-icon-bg">
-            <text class="fa fa-exclamation-triangle error-icon"></text>
-          </view>
-          <text class="status-title">预览加载失败</text>
-          <text class="status-desc">{{ error }}</text>
-          <button class="retry-btn hover-effect" @tap="loadPdf">
-            <text class="fa fa-refresh btn-icon"></text>
-            <text>重新加载</text>
-          </button>
-        </view>
-      </view>
-
-      <!-- PDF 全屏预览 -->
-      <view class="pdf-full-container" v-else-if="pdfUrl">
-        <!-- H5环境下直接使用iframe预览 -->
-        <!-- #ifdef H5 -->
-        <iframe 
-          class="pdf-iframe" 
-          :src="pdfUrl" 
-          frameborder="0" 
-          scrolling="auto"
-          allow="fullscreen"
-        ></iframe>
-        <!-- #endif -->
-        
-        <!-- App环境下使用web-view -->
-        <!-- #ifndef H5 -->
-        <web-view class="pdf-webview" :src="pdfUrl"></web-view>
-        <!-- #endif -->
+        <text class="state-title">正在生成标准 PDF 合同</text>
+        <text class="state-desc">神笔正在为您自动编排 A4 法务文书格式与页码，请稍候...</text>
       </view>
     </view>
 
-    <!-- 底部悬浮操作栏 -->
-    <view class="bottom-floater" v-if="pdfUrl && !loading">
-      <button class="primary-btn hover-effect" @tap="handleCreateSigning">
-        <text class="fa fa-pencil-square-o btn-icon-lg"></text>
-        <text>发起签署</text>
-      </button>
-      <view class="safe-area-spacing"></view>
+    <!-- 状态 2：生成失败 -->
+    <view class="state-wrap" v-else-if="error">
+      <view class="state-card">
+        <view class="error-ring">
+          <text class="fa fa-circle-exclamation error-ico"></text>
+        </view>
+        <text class="state-title">PDF 生成失败</text>
+        <text class="state-desc">{{ error }}</text>
+        <view class="retry-btn v2-pressable" @click="loadPdf">
+          <text class="fa fa-arrows-rotate retry-ico"></text>
+          <text class="retry-text">重新生成</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 状态 3：PDF 已就绪 -->
+    <view class="ready-wrap" v-else-if="pdfUrl">
+      <!-- #ifdef H5 -->
+      <view class="h5-pdf-stage">
+        <iframe
+          class="pdf-iframe"
+          :src="pdfUrl"
+          frameborder="0"
+          scrolling="auto"
+          allow="fullscreen"
+        ></iframe>
+      </view>
+      <!-- #endif -->
+
+      <!-- #ifndef H5 -->
+      <view class="native-delivery">
+        <!-- 1. 曜石墨黑金「成稿就绪」头卡 -->
+        <view class="hero-card">
+          <view class="hero-top">
+            <text class="hero-eyebrow">PDF DOCUMENT READY</text>
+            <view class="ready-pill">
+              <view class="ready-dot"></view>
+              <text class="ready-text">已生成</text>
+            </view>
+          </view>
+
+          <text class="hero-title">{{ contractTitle || '电子合同成稿' }}</text>
+          <text class="hero-desc">标准 A4 电子合同 PDF 已编排完成，支持高清预览、转发保存或一键发起在线签署</text>
+        </view>
+
+        <!-- 2. 宣纸拟真 A4 合同封面卡（点击直接调用原生阅读器打开 PDF） -->
+        <view class="doc-preview-card v2-pressable" @click="handleOpenDocument">
+          <view class="doc-thumb">
+            <view class="doc-line doc-line--gold"></view>
+            <view class="doc-line"></view>
+            <view class="doc-line"></view>
+            <view class="doc-line doc-line--short"></view>
+            <view class="doc-seal-mark">
+              <text class="doc-seal-char">PDF</text>
+            </view>
+          </view>
+
+          <view class="doc-info">
+            <text class="doc-name">{{ contractTitle || '合同正文' }}.pdf</text>
+            <text class="doc-hint">点击全屏阅览 PDF · 支持转发好友与打印</text>
+          </view>
+
+          <view class="doc-open-btn">
+            <text class="doc-open-text">阅览</text>
+            <text class="fa fa-chevron-right doc-open-arrow"></text>
+          </view>
+        </view>
+
+        <!-- 3. 交付与编辑操作清单 -->
+        <text class="group-label">文件交付与操作</text>
+        <view class="action-card">
+          <view class="action-row" @click="handleDownload">
+            <view class="action-ico-box">
+              <text class="fa fa-download action-ico"></text>
+            </view>
+            <view class="action-body">
+              <text class="action-title">下载并打开 PDF</text>
+              <text class="action-desc">下载至本地后以系统文档预览，可转发或保存</text>
+            </view>
+            <text class="fa fa-chevron-right action-arrow"></text>
+          </view>
+
+          <view class="action-row" @click="handleCopyLink">
+            <view class="action-ico-box">
+              <text class="fa fa-link action-ico"></text>
+            </view>
+            <view class="action-body">
+              <text class="action-title">复制 PDF 下载链接</text>
+              <text class="action-desc">复制链接发送至电脑浏览器直接下载归档</text>
+            </view>
+            <text class="fa fa-chevron-right action-arrow"></text>
+          </view>
+
+          <view class="action-row action-row--last" @click="handleBackEdit">
+            <view class="action-ico-box">
+              <text class="fa fa-feather-pointed action-ico"></text>
+            </view>
+            <view class="action-body">
+              <text class="action-title">修改合同正文</text>
+              <text class="action-desc">对条款内容有调整？可随时退回编辑重生成</text>
+            </view>
+            <text class="fa fa-chevron-right action-arrow"></text>
+          </view>
+        </view>
+      </view>
+      <!-- #endif -->
+    </view>
+
+    <!-- 底部固定双操作栏 -->
+    <view class="fixed-footer" v-if="pdfUrl && !loading">
+      <view class="footer-btn footer-btn--secondary v2-pressable" @click="handleDownload">
+        <text class="fa fa-download btn-ico-secondary"></text>
+        <text class="btn-text-secondary">下载 PDF</text>
+      </view>
+      <view class="footer-btn footer-btn--primary v2-pressable" @click="handleCreateSigning">
+        <text class="fa fa-file-signature btn-ico-primary"></text>
+        <text class="btn-text-primary">立即发起签署</text>
+      </view>
     </view>
   </view>
 </template>
 
 <script>
-import { exportPdf } from '../../api/ai-draft/index.uts'
-import { buildDefaultShareConfig } from '../../utils/share'
-import { buildShareTitle } from '../../config/app.config'
+import { exportPdf, getContract } from '../../api/ai-draft/index.uts';
+import { buildDefaultShareConfig } from '../../utils/share';
+import { buildShareTitle } from '../../config/app.config';
 
 export default {
   data() {
     return {
       contractId: 0,
-      contractTitle: '', // 合同标题
+      directPreview: false,
+      contractTitle: '',
       pdfUrl: '',
       loading: false,
       error: ''
-    }
+    };
   },
   onLoad(options) {
-    if (options.contractId) {
-      this.contractId = parseInt(options.contractId)
-      
-      // 检查是否已有PDF URL
+    if (options && options.contractId) {
+      this.contractId = parseInt(options.contractId);
+      this.directPreview = options.from === 'chat' || options.from === 'history';
       if (options.pdfUrl) {
         const decoded = decodeURIComponent(options.pdfUrl ?? '');
-        this.pdfUrl = decoded || ''
+        this.pdfUrl = decoded || '';
       } else {
-        // 如果没有PDF URL，则先导出
-        this.exportAndLoadPdf()
+        this.exportAndLoadPdf();
       }
     } else {
-      this.error = '合同ID缺失'
+      this.error = '合同ID缺失';
     }
   },
   // #ifdef MP-WEIXIN
@@ -96,7 +168,7 @@ export default {
     const defaultConfig = buildDefaultShareConfig();
     if (this.contractTitle) {
       return {
-        title: buildShareTitle(`AI起草合同「${this.contractTitle}」`),
+        title: buildShareTitle(`神笔起草合同「${this.contractTitle}」`),
         path: defaultConfig.path,
         imageUrl: defaultConfig.imageUrl
       };
@@ -109,219 +181,158 @@ export default {
   },
   // #endif
   methods: {
-
-    /**
-     * 导出并加载PDF
-     */
     async exportAndLoadPdf() {
-      console.log('=== exportAndLoadPdf 开始 ===')
-      console.log('contractId:', this.contractId)
-      this.loading = true
-      this.error = ''
-      
+      this.loading = true;
+      this.error = '';
+
       try {
-        // 先获取合同信息以获取标题
-        const { getContract } = await import('../../api/ai-draft/index')
-        const contractRes = await getContract(this.contractId) as { code: number; data?: { title?: string }; msg?: string }
-        if (contractRes.code === 0 && contractRes.data) {
-          this.contractTitle = contractRes.data.title || ''
-          console.log('✅ 合同标题获取成功:', this.contractTitle)
-          // 动态设置系统导航栏标题
+        const contractRes = await getContract(this.contractId) as { code: number; data?: { title?: string }; msg?: string };
+        if (contractRes && contractRes.code === 0 && contractRes.data) {
+          this.contractTitle = contractRes.data.title || '';
           if (this.contractTitle) {
-            uni.setNavigationBarTitle({ title: this.contractTitle })
+            uni.setNavigationBarTitle({ title: this.contractTitle });
           }
         }
-        
-        console.log('调用 exportPdf API...')
-        const exportRes = await exportPdf(this.contractId) as { code: number; data?: { pdfUrl?: string }; msg?: string }
-        console.log('exportPdf 返回:', JSON.stringify(exportRes))
 
+        const exportRes = await exportPdf(this.contractId) as { code: number; data?: { pdfUrl?: string }; msg?: string };
         if (exportRes.code === 0 && exportRes.data && exportRes.data.pdfUrl) {
-          this.pdfUrl = exportRes.data.pdfUrl
-          console.log('✅ PDF URL 设置成功:', this.pdfUrl)
+          this.pdfUrl = exportRes.data.pdfUrl;
         } else {
-          console.error('❌ PDF生成失败，响应:', exportRes)
-          throw new Error(exportRes.msg || 'PDF生成失败')
+          throw new Error(exportRes.msg || 'PDF 生成失败');
         }
       } catch (error: any) {
-        console.error('❌ 导出PDF失败:', error)
-        this.error = error.message || 'PDF导出失败，请重试'
+        console.error('导出PDF失败:', error);
+        this.error = error.message || 'PDF 导出失败，请重试';
       } finally {
-        this.loading = false
-        console.log('=== exportAndLoadPdf 结束 ===')
+        this.loading = false;
       }
     },
 
-    /**
-     * 加载PDF
-     */
     loadPdf() {
       if (this.pdfUrl) {
-        this.error = ''
+        this.error = '';
       } else {
-        this.exportAndLoadPdf()
+        this.exportAndLoadPdf();
       }
     },
 
-    /**
-     * 下载PDF
-     */
+    handleOpenDocument() {
+      this.handleDownload();
+    },
+
     handleDownload() {
-      if (!this.pdfUrl) return
+      if (!this.pdfUrl) return;
 
       // #ifdef H5
-      window.open(this.pdfUrl, '_blank')
-      return
+      window.open(this.pdfUrl, '_blank');
+      return;
       // #endif
 
-      // App环境下下载保存
-      uni.showLoading({ title: '正在下载...', mask: true })
-      
+      // 小程序与 App：下载并用原生文档阅读器打开（支持右上角转发与保存）
+      uni.showLoading({ title: '正在下载 PDF...', mask: true });
       uni.downloadFile({
         url: this.pdfUrl,
         success: (res) => {
-          uni.hideLoading()
+          uni.hideLoading();
           if (res.statusCode === 200) {
-            uni.saveFile({
-              tempFilePath: res.tempFilePath,
-              success: (saveRes) => {
-                uni.showModal({
-                  title: '下载成功',
-                  content: `文件已保存到：${saveRes.savedFilePath}`,
-                  showCancel: false
-                })
-              },
+            uni.openDocument({
+              filePath: res.tempFilePath,
+              fileType: 'pdf',
+              showMenu: true,
               fail: () => {
-                uni.showToast({ title: '保存失败', icon: 'none' })
+                uni.showToast({ title: '打开 PDF 失败', icon: 'none' });
               }
-            })
+            });
           } else {
-            uni.showToast({ title: '下载失败', icon: 'none' })
+            uni.showToast({ title: '下载失败，请稍后重试', icon: 'none' });
           }
         },
         fail: () => {
-          uni.hideLoading()
-          uni.showToast({ title: '网络请求失败', icon: 'none' })
+          uni.hideLoading();
+          uni.showToast({ title: '网络请求失败，可尝试复制链接', icon: 'none' });
         }
-      })
+      });
     },
 
-    /**
-     * 分享PDF
-     */
-    handleShare() {
-      if (!this.pdfUrl) return
-
-      // #ifdef H5
+    handleCopyLink() {
+      if (!this.pdfUrl) return;
       uni.setClipboardData({
         data: this.pdfUrl,
         success: () => {
-          uni.showToast({ title: '链接已复制', icon: 'none' })
+          uni.showToast({ title: 'PDF 链接已复制', icon: 'success' });
         }
-      })
-      // #endif
-
-      // #ifndef H5
-      uni.share({
-        provider: 'weixin',
-        type: 0,
-        href: this.pdfUrl,
-        title: '合同PDF',
-        summary: '查看合同PDF文件',
-        success: () => {
-          uni.showToast({ title: '分享成功', icon: 'success' })
-        },
-        fail: () => {
-          uni.showToast({ title: '分享失败', icon: 'none' })
-        }
-      })
-      // #endif
+      });
     },
 
-    /**
-     * 发起签署
-     * 跳转到文件上传创建页面，传递PDF URL和合同名称
-     */
+    handleBackEdit() {
+      if (this.directPreview) {
+        uni.redirectTo({ url: '/pages/ai-draft/editor?contractId=' + this.contractId });
+        return;
+      }
+      uni.navigateBack();
+    },
+
     handleCreateSigning() {
-      // 构建跳转参数
-      const params = ['type=file']
-      
-      // 传递PDF URL（已生成的PDF）
+      const params = ['type=file'];
       if (this.pdfUrl) {
-        params.push(`pdfUrl=${encodeURIComponent(this.pdfUrl)}`)
+        params.push(`pdfUrl=${encodeURIComponent(this.pdfUrl)}`);
       }
-      
-      // 传递合同名称
       if (this.contractTitle) {
-        params.push(`name=${encodeURIComponent(this.contractTitle)}`)
+        params.push(`name=${encodeURIComponent(this.contractTitle)}`);
       }
-      
-      // 跳转到文件上传创建页面
       uni.navigateTo({
         url: `/pages/contract-create/h5-create?${params.join('&')}`
-      })
+      });
     }
   }
-}
+};
 </script>
 
 <style lang="scss">
-$primary-color: #00C28A;
-$primary-gradient-start: #00C28A;
-$primary-gradient-end: #00A876;
-$text-main: #1D2129;
-$text-sub: #86909C;
-$bg-color: #F5F7FA;
-$card-bg: #FFFFFF;
-$shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
-$shadow-md: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
+@import url("../../static/styles/fontawesome.css");
 
-.page-container {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  background-color: $bg-color;
-  position: relative;
+.fa {
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-style: normal;
 }
 
-/* 内容区域 */
-.content-body {
-  flex: 1;
+.page-root {
+  min-height: 100vh;
+  background-color: #F4F3EF;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background-color: #FFFFFF;
-  overflow: hidden;
 }
 
-/* 全屏状态页 */
-.state-full-page {
+/* 加载/错误居中卡片 */
+.state-wrap {
   flex: 1;
+  width: 100%;
+  padding: 60rpx 28rpx;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40rpx;
-  background-color: $bg-color;
 }
 
-.loading-box, .error-box {
+.state-card {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-radius: 30rpx;
+  border: 1rpx solid #ECEAE3;
+  padding: 72rpx 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background-color: $card-bg;
-  padding: 60rpx;
-  border-radius: 32rpx;
-  box-shadow: $shadow-md;
-  width: 100%;
-  max-width: 600rpx;
 }
 
-/* 加载动画环 */
 .loading-ring {
   position: relative;
-  width: 80rpx;
-  height: 80rpx;
-  margin-bottom: 40rpx;
+  width: 84rpx;
+  height: 84rpx;
+  margin-bottom: 32rpx;
 }
 
 .loading-ring::before {
@@ -329,7 +340,7 @@ $shadow-md: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 6rpx solid rgba(0, 194, 138, 0.1);
+  border: 6rpx solid #ECEAE3;
 }
 
 .ring-inner {
@@ -337,7 +348,7 @@ $shadow-md: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
   inset: 0;
   border-radius: 50%;
   border: 6rpx solid transparent;
-  border-top-color: $primary-color;
+  border-top-color: #141821;
   animation: spin 1s linear infinite;
 }
 
@@ -346,142 +357,385 @@ $shadow-md: 0 8rpx 24rpx rgba(0, 0, 0, 0.06);
   100% { transform: rotate(360deg); }
 }
 
-.error-icon-bg {
-  width: 120rpx;
-  height: 120rpx;
-  background-color: #FFF0F0;
-  border-radius: 60rpx;
+.error-ring {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 52rpx;
+  background-color: #FCEEEE;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 32rpx;
-  animation: pulse 2s infinite;
+  margin-bottom: 24rpx;
 }
 
-@keyframes pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
+.error-ico {
+  font-size: 46rpx;
+  color: #B83B3B;
 }
 
-.error-icon {
-  font-size: 56rpx;
-  color: #F53F3F;
+.state-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 12rpx;
 }
 
-.status-title {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: $text-main;
-  margin-bottom: 16rpx;
-}
-
-.status-desc {
-  font-size: 28rpx;
-  color: $text-sub;
+.state-desc {
+  font-size: 24rpx;
+  color: #8E939E;
   text-align: center;
-  margin-bottom: 48rpx;
-  line-height: 1.6;
+  line-height: 36rpx;
 }
 
 .retry-btn {
+  margin-top: 32rpx;
+  height: 76rpx;
+  padding: 0 42rpx;
+  border-radius: 38rpx;
+  background-color: #141821;
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  height: 80rpx;
-  padding: 0 48rpx;
-  background-color: #FFFFFF;
-  border: 2rpx solid #E5E6EB;
-  border-radius: 40rpx;
-  font-size: 30rpx;
-  font-weight: 500;
-  color: $text-main;
-  transition: all 0.2s;
-  
-  .btn-icon {
-    font-size: 32rpx;
-    margin-right: 16rpx;
-    color: $text-sub;
-  }
-  
-  &.hover-effect:active {
-    background-color: #F7F8FA;
-    transform: scale(0.98);
-  }
 }
 
-/* PDF 全屏容器 */
-.pdf-full-container {
+.retry-ico {
+  font-size: 24rpx;
+  color: #D8B878;
+  margin-right: 10rpx;
+}
+
+.retry-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #D8B878;
+}
+
+/* 就绪主体 */
+.ready-wrap {
   flex: 1;
-  width: 100%;
-  min-height: 0;
-  background-color: #525659;
-  animation: fadeIn 0.3s ease-out;
-  overflow: auto;
-  position: relative;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.pdf-iframe, .pdf-webview {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 100%;
-  border: none;
-  display: block;
-}
-
-/* 底部悬浮按钮 */
-.bottom-floater {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 24rpx 40rpx;
-  padding-bottom: calc(24rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
-  background: linear-gradient(to top, rgba(255,255,255,1) 0%, rgba(255,255,255,0.9) 60%, rgba(255,255,255,0) 100%);
-  z-index: 100;
   display: flex;
   flex-direction: column;
 }
 
-.primary-btn {
+/* H5 iframe 预览 */
+.h5-pdf-stage {
+  flex: 1;
+  height: calc(100vh - 140rpx);
+  background-color: #525659;
+}
+
+.pdf-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* 小程序/App 成稿交付台 */
+.native-delivery {
+  padding: 20rpx 28rpx calc(164rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-card {
+  background-color: #141821;
+  border-radius: 30rpx;
+  padding: 28rpx 26rpx 26rpx;
+  margin-bottom: 24rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.hero-eyebrow {
+  font-size: 18rpx;
+  font-weight: 700;
+  color: #D8B878;
+  letter-spacing: 2rpx;
+}
+
+.ready-pill {
+  height: 38rpx;
+  padding: 0 16rpx;
+  border-radius: 19rpx;
+  background-color: rgba(46, 125, 107, 0.26);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.ready-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 5rpx;
+  background-color: #6CD4B8;
+  margin-right: 8rpx;
+}
+
+.ready-text {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #6CD4B8;
+}
+
+.hero-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 46rpx;
+  margin-bottom: 10rpx;
+}
+
+.hero-desc {
+  font-size: 23rpx;
+  color: rgba(255, 255, 255, 0.64);
+  line-height: 36rpx;
+}
+
+/* 宣纸 PDF 预览封面卡 */
+.doc-preview-card {
+  background-color: #FAF8F2;
+  border-radius: 26rpx;
+  border: 1rpx solid #E5DFD0;
+  padding: 26rpx 24rpx;
+  margin-bottom: 28rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.doc-thumb {
+  width: 76rpx;
   height: 96rpx;
-  background: linear-gradient(135deg, $primary-gradient-start 0%, $primary-gradient-end 100%);
-  border-radius: 48rpx;
+  border-radius: 14rpx;
+  background-color: #FFFFFF;
+  border: 1rpx solid #E5DFD0;
+  padding: 14rpx 12rpx;
+  box-sizing: border-box;
+  margin-right: 22rpx;
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-line {
+  height: 5rpx;
+  border-radius: 3rpx;
+  background-color: #E2DCCD;
+  margin-bottom: 8rpx;
+  width: 100%;
+}
+
+.doc-line--gold {
+  width: 66%;
+  background-color: #C4A466;
+}
+
+.doc-line--short {
+  width: 48%;
+  margin-bottom: 0;
+}
+
+.doc-seal-mark {
+  position: absolute;
+  right: 8rpx;
+  bottom: 8rpx;
+  padding: 2rpx 6rpx;
+  border-radius: 6rpx;
+  background-color: #FCEEEE;
+}
+
+.doc-seal-char {
+  font-size: 14rpx;
+  font-weight: 700;
+  color: #B83B3B;
+}
+
+.doc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-name {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-hint {
+  font-size: 21rpx;
+  color: #7A7F8A;
+}
+
+.doc-open-btn {
+  height: 54rpx;
+  padding: 0 20rpx;
+  border-radius: 27rpx;
+  background-color: #141821;
+  margin-left: 14rpx;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.doc-open-text {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #D8B878;
+  margin-right: 6rpx;
+}
+
+.doc-open-arrow {
+  font-size: 18rpx;
+  color: #D8B878;
+}
+
+.group-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #5C616B;
+  margin-left: 6rpx;
+  margin-bottom: 14rpx;
+}
+
+/* 交付操作卡 */
+.action-card {
+  background-color: #FFFFFF;
+  border-radius: 26rpx;
+  border: 1rpx solid #ECEAE3;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.action-row {
+  padding: 26rpx 24rpx;
+  border-bottom: 1rpx solid #F2F1EC;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.action-row--last {
+  border-bottom: none;
+}
+
+.action-ico-box {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background-color: #F4F3EF;
+  margin-right: 20rpx;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #FFFFFF;
-  font-size: 32rpx;
+}
+
+.action-ico {
+  font-size: 26rpx;
+  color: #141821;
+}
+
+.action-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.action-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #141821;
+  margin-bottom: 4rpx;
+}
+
+.action-desc {
+  font-size: 22rpx;
+  color: #8E939E;
+}
+
+.action-arrow {
+  font-size: 20rpx;
+  color: #C4C7CE;
+  margin-left: 12rpx;
+}
+
+/* 底部固定双操作栏 */
+.fixed-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #F4F3EF;
+  border-top: 1rpx solid #E7E4DC;
+  padding: 20rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16rpx;
+  z-index: 90;
+}
+
+.footer-btn {
+  height: 88rpx;
+  border-radius: 44rpx;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-btn--secondary {
+  flex: 1;
+  background-color: #FFFFFF;
+  border: 1rpx solid #E5E2D9;
+}
+
+.footer-btn--primary {
+  flex: 1.6;
+  background-color: #141821;
+}
+
+.btn-ico-secondary {
+  font-size: 24rpx;
+  color: #141821;
+  margin-right: 10rpx;
+}
+
+.btn-text-secondary {
+  font-size: 27rpx;
   font-weight: 600;
-  box-shadow: 0 8rpx 24rpx rgba(0, 194, 138, 0.3);
-  border: none;
-  transition: all 0.2s;
-  
-  &.hover-effect:active {
-    transform: scale(0.98) translateY(2rpx);
-    box-shadow: 0 4rpx 12rpx rgba(0, 194, 138, 0.25);
-  }
+  color: #141821;
 }
 
-.btn-icon-lg {
-  font-size: 36rpx;
-  margin-right: 16rpx;
+.btn-ico-primary {
+  font-size: 24rpx;
+  color: #D8B878;
+  margin-right: 10rpx;
 }
 
-.fa {
-  font-family: FontAwesome;
-  font-style: normal;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+.btn-text-primary {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #D8B878;
 }
 </style>
-

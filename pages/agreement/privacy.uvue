@@ -25,7 +25,7 @@
 	<view class="privacy-container">
 		
 		<!-- 内容区域 -->
-		<scroll-view scroll-y="true" class="content">
+		<scroll-view scroll-y="true" class="content" :show-scrollbar="false" :enhanced="true">
 			<view class="privacy-content">
 				<view class="privacy-title">
 					<text class="date">更新日期：2025年01月01日</text>
@@ -129,7 +129,7 @@
 <style>
 	.privacy-container {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
 	}
 	
 	/* 顶部导航 */

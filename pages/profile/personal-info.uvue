@@ -238,493 +238,484 @@
 </script>
 
 <template>
-	<view class="container">
-		<!-- 个人信息内容 -->
-		<view class="content-section">
-			<!-- 头像区域 - 独立卡片 -->
-			<view class="avatar-card">
-				<view class="avatar-content" @click="changeAvatar" hover-class="avatar-content-hover">
-					<image class="avatar" :src="userInfo.avatar" mode="aspectFill"></image>
-					<view class="avatar-overlay">
-						<text class="change-text">{{ avatarUploading ? '上传中' : '点击更换' }}</text>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金个人名片卡 -->
+			<view class="hero-profile-card">
+				<view class="hero-avatar-wrap" @click="changeAvatar">
+					<image class="hero-avatar" :src="userInfo.avatar" mode="aspectFill"></image>
+					<view class="hero-avatar-cam">
+						<text class="fa fa-camera hero-cam-ico"></text>
 					</view>
+				</view>
+				<view class="hero-info">
+					<view class="hero-name-row">
+						<text class="hero-name">{{ userInfo.name || userInfo.realName || '未设置昵称' }}</text>
+						<view v-if="userInfo.verifyStatus === 2" class="hero-tag hero-tag--ok">
+							<text class="hero-tag-text hero-tag-text--ok">已实名</text>
+						</view>
+						<view v-else-if="userInfo.verifyStatus === 1" class="hero-tag hero-tag--warn">
+							<text class="hero-tag-text hero-tag-text--warn">审核中</text>
+						</view>
+						<view v-else class="hero-tag hero-tag--muted">
+							<text class="hero-tag-text hero-tag-text--muted">未认证</text>
+						</view>
+					</view>
+					<text class="hero-sub">{{ avatarUploading ? '头像上传中...' : (maskPhone(userInfo.phone) || '点击头像可更换') }}</text>
 				</view>
 			</view>
-			
-			<!-- 基本信息 - 独立卡片 -->
-			<view class="info-card">
-				<view class="section-title">
-					<text class="title-text">基本信息</text>
-				</view>
-					
-						<!-- 昵称 -->
-						<view class="info-item">
-							<text class="item-label">昵称</text>
-							<view v-if="!isEditingName" class="item-value-container">
-								<text class="item-value">{{userInfo.name}}</text>
-								<view class="edit-button" @click="startEditName" hover-class="edit-button-hover">
-									<text class="edit-button-text">修改</text>
-								</view>
-							</view>
-							<view v-else class="item-edit-container">
-								<input class="item-input" v-model="newName" placeholder="请输入昵称" />
-								<view class="edit-actions">
-									<view class="action-button cancel-button" @click="cancelEditName" hover-class="cancel-button-hover">
-										<text class="action-button-text">取消</text>
-									</view>
-									<view class="action-button save-button" @click="saveName" hover-class="save-button-hover">
-										<text class="action-button-text">保存</text>
-									</view>
-								</view>
-							</view>
-						</view>
 
-						<!-- 姓名 -->
-						<view class="info-item">
-							<text class="item-label">姓名</text>
-							<text class="item-value">{{userInfo.realName || '-'}}</text>
-						</view>
-					
-					<!-- 手机号 -->
-					<view class="info-item" @click="goChangePhone">
-						<text class="item-label">手机号</text>
-						<view class="item-right">
-							<text class="item-value">{{maskPhone(userInfo.phone)}}</text>
-							<view class="edit-button" hover-class="edit-button-hover">
-								<text class="edit-button-text">修改</text>
-							</view>
-						</view>
+			<!-- 分组一：基础资料 -->
+			<text class="group-label">基础资料</text>
+			<view class="info-card">
+				<!-- 昵称（点击弹出暖瓷黑金底部抽屉，保持列表行极简规整） -->
+				<view class="info-item" hover-class="info-item-hover" @click="startEditName">
+					<text class="item-label">昵称</text>
+					<view class="item-right">
+						<text class="item-value">{{ userInfo.name || '未设置' }}</text>
+						<text class="fa fa-chevron-right item-arrow"></text>
 					</view>
-					
-					<!-- 性别 -->
-					<view class="info-item">
-						<text class="item-label">性别</text>
-						<text class="item-value">{{userInfo.gender}}</text>
-					</view>
-					
-					<!-- 等级 -->
-					<view class="info-item">
-						<text class="item-label">等级</text>
-						<text class="item-value">{{userInfo.levelName}}</text>
 				</view>
-				
-					<!-- 积分 -->
-					<view class="info-item">
-						<text class="item-label">积分</text>
-						<text class="item-value">{{userInfo.point}}</text>
+
+				<!-- 真实姓名 -->
+				<view class="info-item">
+					<text class="item-label">真实姓名</text>
+					<text class="item-value">{{ userInfo.realName || '实名后自动同步' }}</text>
+				</view>
+
+				<!-- 手机号 -->
+				<view class="info-item" hover-class="info-item-hover" @click="goChangePhone">
+					<text class="item-label">绑定手机</text>
+					<view class="item-right">
+						<text class="item-value">{{ maskPhone(userInfo.phone) || '去绑定' }}</text>
+						<text class="fa fa-chevron-right item-arrow"></text>
 					</view>
-					
-					<!-- 实名认证 -->
-						<view class="info-item">
-						<text class="item-label">实名认证</text>
-						<view class="item-value-container">
-							<view class="verification-status" :class="{
-								'verified': userInfo.verifyStatus === 2, 
-								'pending': userInfo.verifyStatus === 1,
-								'failed': userInfo.verifyStatus === 3,
-								'unverified': userInfo.verifyStatus === 0
-							}">
-								<view v-if="userInfo.verifyStatus === 2" class="status-badge verified-badge">
-									<text class="status-icon fa fa-shield-alt"></text>
-									<text class="status-text">已认证</text>
-								</view>
-								<view v-else-if="userInfo.verifyStatus === 1" class="status-badge pending-badge">
-									<text class="status-icon fa fa-clock"></text>
-									<text class="status-text">审核中</text>
-								</view>
-								<view v-else-if="userInfo.verifyStatus === 3" class="status-badge failed-badge">
-									<text class="status-icon fa fa-times-circle"></text>
-									<text class="status-text">认证失败</text>
-								</view>
-								<view v-else class="status-badge unverified-badge">
-									<text class="status-icon fa fa-triangle-exclamation"></text>
-									<text class="status-text">未认证</text>
-								</view>
-							</view>
-							<view v-if="userInfo.verifyStatus === 0 || userInfo.verifyStatus === 3" class="verify-button" @click="goToRealNameVerification" hover-class="verify-button-hover">
-								<text class="verify-button-text">去认证</text>
-							</view>
+				</view>
+
+				<!-- 性别 -->
+				<view class="info-item info-item--last">
+					<text class="item-label">性别</text>
+					<text class="item-value">{{ userInfo.gender }}</text>
+				</view>
+			</view>
+
+			<!-- 分组二：实名与权益 -->
+			<text class="group-label">实名与权益</text>
+			<view class="info-card">
+				<view class="info-item">
+					<text class="item-label">实名认证</text>
+					<view class="item-right">
+						<view v-if="userInfo.verifyStatus === 2" class="status-pill status-pill--ok">
+							<text class="status-pill-text status-pill-text--ok">已通过认证</text>
+						</view>
+						<view v-else-if="userInfo.verifyStatus === 1" class="status-pill status-pill--warn">
+							<text class="status-pill-text status-pill-text--warn">审核中</text>
+						</view>
+						<view v-else-if="userInfo.verifyStatus === 3" class="status-pill status-pill--danger">
+							<text class="status-pill-text status-pill-text--danger">认证失败</text>
+						</view>
+						<view v-else class="status-pill status-pill--muted">
+							<text class="status-pill-text status-pill-text--muted">未认证</text>
+						</view>
+						<view v-if="userInfo.verifyStatus === 0 || userInfo.verifyStatus === 3" class="verify-btn" @click="goToRealNameVerification">
+							<text class="verify-btn-text">去认证</text>
 						</view>
 					</view>
+				</view>
+
+				<view class="info-item">
+					<text class="item-label">会员等级</text>
+					<text class="item-value item-value--gold">{{ userInfo.levelName }}</text>
+				</view>
+
+				<view class="info-item info-item--last">
+					<text class="item-label">当前积分</text>
+					<text class="item-value">{{ userInfo.point }}</text>
+				</view>
+			</view>
+
+			<view class="safe-area-bottom"></view>
+
+		<!-- 修改昵称暖瓷黑金底部抽屉 -->
+		<view v-if="isEditingName" class="name-sheet-root">
+			<view class="name-sheet-mask" @click="cancelEditName"></view>
+			<view class="name-sheet-panel" @click.stop>
+				<view class="sheet-handle-bar">
+					<view class="sheet-handle"></view>
+				</view>
+				<view class="sheet-header">
+					<view class="sheet-title-wrap">
+						<text class="sheet-title">修改昵称</text>
+						<text class="sheet-subtitle">设置个性昵称，不影响实名认证姓名</text>
+					</view>
+					<view class="sheet-close" @click="cancelEditName">
+						<text class="fa fa-times sheet-close-ico"></text>
+					</view>
+				</view>
+				<view class="sheet-input-card">
+					<input
+						class="sheet-input"
+						v-model="newName"
+						placeholder="请输入新昵称（2-20字）"
+						maxlength="20"
+						focus="true"
+					/>
+					<view v-if="newName" class="sheet-clear" @click="newName = ''">
+						<text class="fa fa-times sheet-clear-ico"></text>
+					</view>
+				</view>
+				<view class="sheet-save-btn v2-pressable" @click="saveName">
+					<text class="sheet-save-text">保存昵称</text>
+				</view>
 			</view>
 		</view>
-
-		<!-- 底部占位，防止内容被遮挡 -->
-		<view class="safe-area-bottom"></view>
 	</view>
 </template>
 
 <style>
-	.container {
+	@import url("../../static/styles/fontawesome.css");
+
+	.page-root {
 		flex: 1;
-		background-color: #F7F9FC;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx 40rpx;
 	}
-	
-	/* 个人信息内容 */
-	.content-section {
-		flex: 1;
-		padding: 32rpx;
-	}
-	
-	/* 头像卡片 */
-	.avatar-card {
-		background-color: #FFFFFF;
-		border-radius: 20rpx;
-		margin-bottom: 24rpx;
-		box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
-		padding: 40rpx 32rpx;
-		border: 1rpx solid rgba(0, 0, 0, 0.04);
-		text-align: center;
-	}
-	
-	/* 信息卡片 */
-	.info-card {
-		background-color: #FFFFFF;
-		border-radius: 20rpx;
-		margin-bottom: 24rpx;
-		box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
-		padding: 32rpx;
-		border: 1rpx solid rgba(0, 0, 0, 0.04);
-	}
-	
-	.section-title {
+
+	/* 顶部曜石墨黑金名片卡 */
+	.hero-profile-card {
+		background-color: #141821;
+		border-radius: 30rpx;
+		padding: 32rpx 28rpx;
+		margin-bottom: 32rpx;
 		flex-direction: row;
 		align-items: center;
-		margin-bottom: 24rpx;
 	}
-	
-	.section-title .title-text {
-		font-size: 30rpx;
-		font-weight: bold;
-		color: #333333;
+
+	.hero-avatar-wrap {
+		position: relative;
+		width: 116rpx;
+		height: 116rpx;
+		margin-right: 24rpx;
+		flex-shrink: 0;
 	}
-	
-	/* 头像区域 */
-	/* 头像区域样式 */
-	.avatar-content {
+
+	.hero-avatar {
+		width: 116rpx;
+		height: 116rpx;
+		border-radius: 58rpx;
+		border-width: 3rpx;
+		border-style: solid;
+		border-color: rgba(216, 184, 120, 0.45);
+		background-color: #1E2430;
+	}
+
+	.hero-avatar-cam {
+		position: absolute;
+		right: -2rpx;
+		bottom: -2rpx;
+		width: 38rpx;
+		height: 38rpx;
+		border-radius: 19rpx;
+		background-color: #D8B878;
+		border-width: 3rpx;
+		border-style: solid;
+		border-color: #141821;
 		align-items: center;
 		justify-content: center;
-		position: relative;
-		transition: all 0.3s ease;
 	}
-	
-	.avatar-content-hover {
-		transform: scale(0.98);
+
+	.hero-cam-ico {
+		font-size: 16rpx;
+		color: #141821;
 	}
-	
-	.avatar {
-		width: 180rpx;
-		height: 180rpx;
-		border-radius: 90rpx;
-		border: 4rpx solid rgba(24, 144, 255, 0.1);
-		box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.1);
+
+	.hero-info {
+		flex: 1;
+		min-width: 0;
 	}
-	
-	.avatar-overlay {
-		margin-top: 16rpx;
-		background-color: rgba(24, 144, 255, 0.1);
-		border-radius: 20rpx;
-		padding: 8rpx 20rpx;
-		border: 1rpx solid rgba(24, 144, 255, 0.2);
+
+	.hero-name-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 10rpx;
 	}
-	
-	.change-text {
-		font-size: 24rpx;
-		color: #1890FF;
-		font-weight: 500;
+
+	.hero-name {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		margin-right: 12rpx;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
 	}
-	
-	/* 信息项样式 */
+
+	.hero-tag {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+		flex-shrink: 0;
+	}
+
+	.hero-tag--ok { background-color: rgba(216, 184, 120, 0.18); }
+	.hero-tag--warn { background-color: rgba(240, 180, 91, 0.18); }
+	.hero-tag--muted { background-color: rgba(255, 255, 255, 0.12); }
+
+	.hero-tag-text {
+		font-size: 19rpx;
+		font-weight: 600;
+	}
+
+	.hero-tag-text--ok { color: #D8B878; }
+	.hero-tag-text--warn { color: #F0B45B; }
+	.hero-tag-text--muted { color: rgba(255, 255, 255, 0.65); }
+
+	.hero-sub {
+		font-size: 23rpx;
+		color: rgba(255, 255, 255, 0.56);
+	}
+
+	/* 分组标签与纯白卡片 */
+	.group-label {
+		font-size: 23rpx;
+		font-weight: 600;
+		color: #8A8E99;
+		margin-left: 8rpx;
+		margin-bottom: 14rpx;
+	}
+
+	.info-card {
+		background-color: #FFFFFF;
+		border-radius: 26rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 0 26rpx;
+		margin-bottom: 28rpx;
+	}
+
 	.info-item {
 		flex-direction: row;
 		align-items: center;
-		padding: 28rpx 0;
-		border-bottom: 1rpx solid rgba(0, 0, 0, 0.06);
-		transition: all 0.3s ease;
-	}
-	
-	.info-item:last-child {
-		border-bottom: none;
-	}
-	
-	.info-item:hover {
-		background-color: rgba(24, 144, 255, 0.02);
-		border-radius: 8rpx;
-		margin: 0 -16rpx;
-		padding: 28rpx 16rpx;
-	}
-	
-	.item-label {
-		width: 160rpx;
-		font-size: 28rpx;
-		color: #666666;
-	}
-	
-	.item-value-container {
-		flex: 1;
-		flex-direction: row;
 		justify-content: space-between;
-		align-items: center;
+		padding: 28rpx 0;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #F2F1EC;
 	}
-	
-	.item-value {
-		font-size: 28rpx;
-		color: #333333;
-		flex: 1;
+
+	.info-item--last {
+		border-bottom-width: 0;
+	}
+
+	.item-label {
+		font-size: 27rpx;
+		color: #5A5F6B;
+		font-weight: 500;
+		flex-shrink: 0;
+		margin-right: 20rpx;
 	}
 
 	.item-right {
 		flex-direction: row;
 		align-items: center;
-		flex: 1;
 		justify-content: flex-end;
-	}
-
-	.item-action {
-		font-size: 24rpx;
-		color: #00C28A;
-		margin-left: 12rpx;
-		font-weight: 500;
-	}
-
-	/* 修改按钮样式 */
-	.edit-button {
-		background-color: rgba(0, 194, 138, 0.08);
-		border-radius: 12rpx;
-		padding: 8rpx 20rpx;
-		margin-left: 20rpx;
-		border: 1rpx solid rgba(0, 194, 138, 0.2);
-		transition: all 0.3s ease;
-	}
-	
-	.edit-button-hover {
-		background-color: rgba(0, 194, 138, 0.15);
-		transform: scale(0.98);
-	}
-	
-	.edit-button-text {
-		font-size: 24rpx;
-		color: #00C28A;
-		font-weight: 500;
-	}
-
-	/* 编辑输入框 */
-	.item-edit-container {
 		flex: 1;
-		flex-direction: row;
+		min-width: 0;
+	}
+
+	.item-value {
+		font-size: 27rpx;
+		color: #141821;
+		font-weight: 600;
+		text-align: right;
+	}
+
+	.item-value--gold {
+		color: #9A7836;
+	}
+
+	.item-arrow {
+		font-size: 20rpx;
+		color: #C4C7CE;
+		margin-left: 14rpx;
+		flex-shrink: 0;
+	}
+
+	.info-item-hover {
+		opacity: 0.72;
+	}
+
+	/* 修改昵称暖瓷黑金底部抽屉 */
+	.name-sheet-root {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 9999;
+	}
+
+	.name-sheet-mask {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: rgba(20, 24, 33, 0.56);
+	}
+
+	.name-sheet-panel {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background-color: #F4F3EF;
+		border-top-left-radius: 36rpx;
+		border-top-right-radius: 36rpx;
+		padding: 16rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
+		box-shadow: 0 -12rpx 40rpx rgba(20, 24, 33, 0.16);
+	}
+
+	.sheet-handle-bar {
 		align-items: center;
+		justify-content: center;
+		padding-bottom: 18rpx;
 	}
-	
-	.item-input {
+
+	.sheet-handle {
+		width: 68rpx;
+		height: 8rpx;
+		border-radius: 8rpx;
+		background-color: #D5D2C8;
+	}
+
+	.sheet-header {
+		flex-direction: row;
+		align-items: flex-start;
+		justify-content: space-between;
+		padding-bottom: 22rpx;
+		border-bottom-width: 1rpx;
+		border-bottom-style: solid;
+		border-bottom-color: #E8E6DE;
+		margin-bottom: 24rpx;
+	}
+
+	.sheet-title-wrap {
 		flex: 1;
-		height: 64rpx;
-		border: 2rpx solid #E4E7ED;
-		border-radius: 12rpx;
-		padding: 0 20rpx;
-		font-size: 28rpx;
-		color: #303133;
-		background-color: #FAFBFC;
-		transition: all 0.3s ease;
-		box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+		padding-right: 20rpx;
 	}
-	
-	.item-input:focus {
-		border-color: #1890FF;
+
+	.sheet-title {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 6rpx;
+	}
+
+	.sheet-subtitle {
+		font-size: 23rpx;
+		color: #8A8E99;
+	}
+
+	.sheet-close {
+		width: 58rpx;
+		height: 58rpx;
+		border-radius: 29rpx;
 		background-color: #FFFFFF;
-		box-shadow: 0 2rpx 12rpx rgba(24, 144, 255, 0.15);
-	}
-	
-	.edit-actions {
-		flex-direction: row;
-		margin-left: 16rpx;
-	}
-	
-	/* 操作按钮样式 */
-	.action-button {
-		padding: 12rpx 24rpx;
-		border-radius: 12rpx;
-		margin-left: 16rpx;
-		min-width: 80rpx;
-		text-align: center;
-		transition: all 0.3s ease;
-	}
-	
-	.action-button-text {
-		font-size: 26rpx;
-		font-weight: 500;
-	}
-	
-	.cancel-button {
-		background-color: #F5F7FA;
-		border: 1rpx solid #E4E7ED;
-	}
-	
-	.cancel-button-hover {
-		background-color: #EBEEF5;
-		transform: scale(0.98);
-	}
-	
-	.cancel-button .action-button-text {
-		color: #909399;
-	}
-	
-	.save-button {
-		background-color: #00C28A;
-		border: 1rpx solid #00C28A;
-	}
-	
-	.save-button-hover {
-		background-color: #00B07C;
-		transform: scale(0.98);
-	}
-	
-	.save-button .action-button-text {
-		color: #FFFFFF;
-	}
-	
-	/* 状态标签 */
-	.status-tag {
-		padding: 4rpx 16rpx;
-		border-radius: 32rpx;
-		margin-left: 16rpx;
-	}
-	
-	.status-tag.verified {
-		background-color: rgba(0, 194, 138, 0.1);
-	}
-	
-	.status-tag.pending {
-		background-color: rgba(250, 173, 20, 0.1);
-	}
-	
-	.status-tag.unverified {
-		background-color: rgba(255, 87, 34, 0.1);
-	}
-	
-	.status-tag .status-text {
-		font-size: 24rpx;
-	}
-	
-	.status-tag.verified .status-text {
-		color: #00C28A;
-	}
-	
-	.status-tag.pending .status-text {
-		color: #FAAD14;
-	}
-	
-	.status-tag.unverified .status-text {
-		color: #FF5722;
-	}
-	
-	/* 认证按钮样式 */
-	.verify-button {
-		background-color: #00C28A;
-		border-radius: 12rpx;
-		padding: 10rpx 24rpx;
-		margin-left: 20rpx;
-		border: 1rpx solid #00C28A;
-		transition: all 0.3s ease;
-	}
-	
-	.verify-button-hover {
-		background-color: #00B07C;
-		transform: scale(0.98);
-	}
-	
-	.verify-button-text {
-		font-size: 24rpx;
-		color: #FFFFFF;
-		font-weight: 600;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #E8E6DE;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
 	}
 
-	/* 已删除重复样式定义，保持代码整洁 */
-
-	/* 认证状态徽章样式 */
-	.verification-status {
+	.sheet-close-ico {
+		font-size: 24rpx;
+		color: #5A5F6B;
 	}
-	
-	.status-badge {
-		display: flex;
+
+	.sheet-input-card {
+		background-color: #FFFFFF;
+		border-radius: 24rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		height: 96rpx;
+		padding: 0 24rpx;
 		flex-direction: row;
 		align-items: center;
-		padding: 6rpx 16rpx;
-		border-radius: 12rpx;
-		border: 1rpx solid;
-		align-self: flex-start;
+		margin-bottom: 28rpx;
 	}
-	
-	.status-badge .status-icon {
-		font-size: 24rpx;
-		margin-right: 8rpx;
-		display: inline-block;
-		font-family: 'Font Awesome 6 Free';
-		font-weight: 900;
-		font-style: normal;
-	}
-	
-	.status-badge .fa {
-		font-family: 'Font Awesome 6 Free';
-		font-weight: 900;
-		font-style: normal;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
-	}
-	
-	.status-badge .status-text {
-		font-size: 26rpx;
+
+	.sheet-input {
+		flex: 1;
+		height: 96rpx;
+		font-size: 29rpx;
 		font-weight: 600;
+		color: #141821;
 	}
-	
-	/* 已认证徽章 - 轻量绿色 */
-	.verified-badge {
-		background-color: rgba(0, 194, 138, 0.1);
-		border-color: rgba(0, 194, 138, 0.3);
+
+	.sheet-clear {
+		width: 38rpx;
+		height: 38rpx;
+		border-radius: 19rpx;
+		background-color: #D5D2C8;
+		align-items: center;
+		justify-content: center;
+		margin-left: 12rpx;
 	}
-	
-	.verified-badge .fa,
-	.verified-badge .status-text {
-		color: #00C28A;
+
+	.sheet-clear-ico {
+		font-size: 18rpx;
+		color: #FFFFFF;
 	}
-	
-	/* FontAwesome图标定义 - 补充缺失的图标 */
-	.fa-shield-alt:before { content: "\f3ed"; }
-	.fa-times-circle:before { content: "\f057"; }
-	
-	/* 审核中徽章 */
-	.pending-badge {
-		background-color: rgba(250, 173, 20, 0.1);
-		border-color: rgba(250, 173, 20, 0.3);
+
+	.sheet-save-btn {
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #141821;
+		align-items: center;
+		justify-content: center;
 	}
-	
-	.pending-badge .fa,
-	.pending-badge .status-text {
-		color: #FAAD14;
+
+	.sheet-save-text {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #D8B878;
 	}
-	
-	/* 认证失败徽章 */
-	.failed-badge {
-		background-color: rgba(245, 108, 108, 0.1);
-		border-color: rgba(245, 108, 108, 0.3);
+
+	/* 状态胶囊 */
+	.status-pill {
+		padding: 5rpx 16rpx;
+		border-radius: 999rpx;
 	}
-	
-	.failed-badge .fa,
-	.failed-badge .status-text {
-		color: #F56C6C;
+
+	.status-pill--ok { background-color: #EEF6F4; }
+	.status-pill--warn { background-color: #FBF4EB; }
+	.status-pill--danger { background-color: #FBF0F0; }
+	.status-pill--muted { background-color: #F0EFEA; }
+
+	.status-pill-text { font-size: 21rpx; font-weight: 600; }
+	.status-pill-text--ok { color: #2E7D6B; }
+	.status-pill-text--warn { color: #B8742A; }
+	.status-pill-text--danger { color: #B83B3B; }
+	.status-pill-text--muted { color: #5A5F6B; }
+
+	.verify-btn {
+		background-color: #141821;
+		padding: 8rpx 22rpx;
+		border-radius: 999rpx;
+		margin-left: 14rpx;
 	}
-	
-	/* 未认证徽章 */
-	.unverified-badge {
-		background-color: #F5F7FA;
-		border-color: #E4E7ED;
+
+	.verify-btn-text {
+		font-size: 22rpx;
+		font-weight: 600;
+		color: #D8B878;
 	}
-	
-	.unverified-badge .fa,
-	.unverified-badge .status-text {
-		color: #909399;
-	}
-	
+
 	.safe-area-bottom {
-		height: 60rpx;
+		height: calc(40rpx + env(safe-area-inset-bottom));
 	}
-</style> 
+</style>

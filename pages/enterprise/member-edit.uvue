@@ -264,475 +264,280 @@
 </script>
 
 <template>
-	<view class="page-container">
-		<!-- 内容区域 -->
-		<view class="content-wrapper">
-			<!-- 企业信息卡片 -->
-			<view class="enterprise-card">
-				<view class="enterprise-logo">
-					<image :src="currentEnterprise.logo" mode="aspectFill"></image>
-				</view>
-				<view class="enterprise-info">
-					<text class="enterprise-name">{{ currentEnterprise.name }}</text>
-					<view class="enterprise-status" v-if="isVerified">
-						<text class="status-icon fa fa-circle-check"></text>
-						<text class="status-text">已认证</text>
-					</view>
-				</view>
+	<view class="page-root">
+		<!-- 顶部曜石墨黑金成员资料卡 -->
+		<view class="member-hero">
+			<view class="hero-avatar">
+				<text class="hero-avatar-char">{{ (formData.name || '成').substring(0, 1).toUpperCase() }}</text>
 			</view>
-			
-			<!-- 表单区域 -->
-			<view class="form-container">
-				<!-- 表单内容 -->
-				<view class="form-content">
-					<!-- 姓名输入框 - 只读 -->
-					<view class="form-item">
-						<text class="form-label">姓名</text>
-						<view class="form-readonly">
-							<text class="form-value">{{ formData.name }}</text>
-						</view>
-						<text class="form-note">姓名不可修改</text>
-					</view>
-					
-					<!-- 手机号显示 -->
-					<view class="form-item">
-						<text class="form-label">手机号</text>
-						<view class="form-readonly">
-							<text class="form-value">{{ formData.phone }}</text>
-						</view>
-						<text class="form-note">手机号不可修改</text>
-					</view>
-					
-					<!-- 认证状态 -->
-					<view class="form-item">
-						<text class="form-label">认证状态</text>
-						<view class="status-badge" :class="{ 'verified': formData.isVerified }">
-							<text class="status-text">{{ formData.isVerified ? '已认证' : '未认证' }}</text>
-						</view>
-					</view>
-					
-					<!-- 角色选择 -->
-					<view class="form-item" v-if="formData.originalRole !== EnterpriseRole.OWNER">
-						<text class="form-label">角色</text>
-						<view class="role-selector">
-							<view 
-								class="role-option" 
-								v-for="role in roleOptions" 
-								:key="role.value"
-								:class="{ 'active': formData.role === role.value }"
-								@click="selectRole(role.value)"
-							>
-								<view class="radio-circle" :class="{ 'checked': formData.role === role.value }">
-									<view class="radio-inner" v-if="formData.role === role.value"></view>
-								</view>
-								<text class="role-name">{{ role.label }}</text>
-							</view>
-						</view>
-					</view>
-					
-					<!-- 所有者角色提示 -->
-					<view class="form-item owner-note" v-if="formData.originalRole === EnterpriseRole.OWNER">
-						<text class="form-label">角色</text>
-						<view class="owner-badge">
-							<text class="owner-text">所有者</text>
-						</view>
-						<text class="form-note">企业所有者角色不可修改</text>
-					</view>
-					
-					<!-- 角色说明 -->
-					<view class="role-description">
-						<text class="role-desc-title">角色说明：</text>
-						<view class="role-desc-item">
-							<text class="role-desc-name">所有者：</text>
-							<text class="role-desc-text">企业创建者，拥有所有权限</text>
-						</view>
-						<view class="role-desc-item">
-							<text class="role-desc-name">管理员：</text>
-							<text class="role-desc-text">可以管理企业成员、印章等</text>
-						</view>
-						<view class="role-desc-item">
-							<text class="role-desc-name">成员：</text>
-							<text class="role-desc-text">可以使用被授权的企业印章</text>
-						</view>
+			<view class="hero-info">
+				<view class="hero-name-row">
+					<text class="hero-name">{{ formData.name || '企业成员' }}</text>
+					<view class="hero-badge" :class="formData.isVerified ? 'hero-badge--ok' : 'hero-badge--muted'">
+						<text class="hero-badge-text">{{ formData.isVerified ? '已实名' : '未认证' }}</text>
 					</view>
 				</view>
+				<text class="hero-sub">{{ formData.phone }} · {{ currentEnterprise.name }}</text>
 			</view>
 		</view>
-		
-		<!-- 底部按钮区域（固定在底部） -->
-		<view class="bottom-bar">
-			<view class="button-wrapper">
-				<view class="cancel-button" @click="goBack">
-					<text class="button-text">取消</text>
-				</view>
-				<view 
-					class="submit-button" 
-					:class="{ 'disabled': !isFormChanged || isSubmitting || formData.originalRole === EnterpriseRole.OWNER }"
-					@click="submitForm"
+
+		<!-- 角色权限卡片 -->
+		<view class="form-card">
+			<text class="card-title">角色权限分配</text>
+
+			<view v-if="formData.originalRole !== EnterpriseRole.OWNER" class="role-list">
+				<view
+					class="role-card"
+					v-for="role in roleOptions"
+					:key="role.value"
+					:class="{ 'role-card--active': formData.role === role.value }"
+					@click="selectRole(role.value)"
 				>
-					<text class="button-text">保存</text>
+					<view class="role-card-top">
+						<text class="role-name" :class="{ 'role-name--active': formData.role === role.value }">{{ role.label }}</text>
+						<view v-if="formData.role === role.value" class="role-check">
+							<text class="fa fa-check role-check-ico"></text>
+						</view>
+						<view v-else class="role-uncheck"></view>
+					</view>
+					<text class="role-desc" :class="{ 'role-desc--active': formData.role === role.value }">
+						{{ role.value === EnterpriseRole.ADMIN ? '可管理企业成员、印章与审批流程' : '可使用已被授权的企业印章发起与签署合同' }}
+					</text>
 				</view>
 			</view>
+
+			<view v-else class="owner-box">
+				<view class="owner-pill">
+					<text class="owner-pill-text">企业所有者</text>
+				</view>
+				<text class="owner-note">企业创建者拥有全部权限，角色不可修改</text>
+			</view>
+		</view>
+
+		<!-- 全宽主操作按钮 -->
+		<view
+			class="btn-save v2-pressable"
+			:class="{ 'btn-save--disabled': !isFormChanged || isSubmitting || formData.originalRole === EnterpriseRole.OWNER }"
+			@click="submitForm"
+		>
+			<text class="btn-save-text">{{ isSubmitting ? '保存中...' : '保存角色修改' }}</text>
 		</view>
 	</view>
 </template>
 
 <style>
-	/* 页面容器 */
-	.page-container {
-		min-height: 100vh;
-		background-color: #F7F9FC;
-		/* 底部留白，防止按钮遮挡内容 */
-		padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
-		box-sizing: border-box;
-	}
-	
-	/* 内容包装器 */
-	.content-wrapper {
-		padding: 20rpx;
-	}
-	
-	/* 企业信息卡片 */
-	.enterprise-card {
-		background-color: #FFFFFF;
-		padding: 24rpx;
-		border-radius: 16rpx;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 20rpx;
-	}
-	
-	.enterprise-logo {
-		width: 80rpx;
-		height: 80rpx;
-		border-radius: 12rpx;
-		overflow: hidden;
-		margin-right: 16rpx;
-	}
-	
-	.enterprise-logo image {
-		width: 100%;
-		height: 100%;
-	}
-	
-	.enterprise-info {
-		flex: 1;
-	}
-	
-	.enterprise-name {
-		font-size: 32rpx;
-		font-weight: bold;
-		color: #333333;
-		margin-bottom: 4rpx;
-	}
-	
-	.enterprise-status {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-	}
-	
-	.status-icon {
-		font-size: 24rpx;
-		color: #07C160;
-		margin-right: 4rpx;
-	}
-	
-	.status-text {
-		font-size: 24rpx;
-		color: #07C160;
-	}
-	
-	/* 表单区域 */
-	.form-container {
-		background-color: #FFFFFF;
-		border-radius: 16rpx;
-		padding: 32rpx;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-	}
-	
-	.form-content {
-		/* 内容区域无需额外padding */
-	}
-	
-	.form-item {
-		margin-bottom: 40rpx;
-	}
-	
-	.form-item:last-child {
-		margin-bottom: 0;
-	}
-	
-	.form-label {
-		font-size: 30rpx;
-		color: #303133;
-		font-weight: 500;
-		margin-bottom: 16rpx;
-		display: block;
-	}
-	
-	.form-input {
-		height: 88rpx;
-		background-color: #F7F9FC;
-		border-radius: 12rpx;
-		padding: 0 24rpx;
-		font-size: 30rpx;
-		color: #303133;
-		border: 1rpx solid #EBEEF5;
-	}
-	
-	.input-placeholder {
-		color: #C0C4CC;
-	}
-	
-	.form-readonly {
-		height: 88rpx;
-		background-color: #F7F9FC;
-		border-radius: 12rpx;
-		padding: 0 24rpx;
-		display: flex;
-		flex-direction: row;
-		justify-content: flex-start;
-		align-items: center;
-		border: 1rpx solid #EBEEF5;
-	}
+	@import url("../../static/styles/fontawesome.css");
 
-	.form-value {
-		font-size: 30rpx;
-		color: #606266;
-		line-height: 88rpx;
-	}
-	
-	.form-note {
-		font-size: 26rpx;
-		color: #909399;
-		margin-top: 12rpx;
-		padding-left: 4rpx;
-		line-height: 40rpx;
-	}
-	
-	/* 状态标签 */
-	.status-badge {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 12rpx 24rpx;
-		border-radius: 12rpx;
-		background-color: rgba(142, 142, 147, 0.08);
-		min-height: 60rpx;
-	}
-	
-	.status-badge.verified {
-		background-color: rgba(7, 193, 96, 0.12);
-	}
-	
-	.status-badge .status-text {
-		font-size: 28rpx;
-		color: #8E8E93;
-		font-weight: 500;
-	}
-	
-	.status-badge.verified .status-text {
-		color: #07C160;
-		font-weight: 600;
-	}
-	
-	/* 角色选择器 */
-	.role-selector {
-		display: flex;
-		flex-direction: column;
-		background-color: #F7F9FC;
-		border-radius: 12rpx;
-		padding: 16rpx 24rpx;
-	}
-	
-	.role-option {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		height: 96rpx;
-		border-bottom: 1rpx solid #EBEEF5;
-	}
-	
-	.role-option:last-child {
-		border-bottom: none;
-	}
-	
-	.radio-circle {
-		width: 44rpx;
-		height: 44rpx;
-		border-radius: 22rpx;
-		border: 2rpx solid #DCDFE6;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		margin-right: 16rpx;
-		transition: all 0.3s ease;
-	}
-	
-	.radio-circle.checked {
-		border-color: #00C28A;
-		border-width: 2rpx;
-	}
-	
-	.radio-inner {
-		width: 22rpx;
-		height: 22rpx;
-		border-radius: 11rpx;
-		background-color: #00C28A;
-	}
-	
-	.role-name {
-		font-size: 30rpx;
-		color: #303133;
-		font-weight: 500;
-	}
-	
-	/* 所有者角色 */
-	.owner-badge {
-		display: inline-flex;
-		align-items: center;
-		padding: 8rpx 16rpx;
-		border-radius: 8rpx;
-		background-color: rgba(51, 112, 255, 0.1);
-	}
-	
-	.owner-text {
-		font-size: 26rpx;
-		color: #3370FF;
-		font-weight: bold;
-	}
-	
-	/* 角色说明 */
-	.role-description {
-		margin-top: 24rpx;
-		background-color: rgba(0, 194, 138, 0.05);
-		border-radius: 12rpx;
-		padding: 24rpx;
-		border: 1rpx solid rgba(0, 194, 138, 0.1);
-	}
-	
-	.role-desc-title {
-		font-size: 28rpx;
-		color: #606266;
-		font-weight: 600;
-		margin-bottom: 16rpx;
-		display: block;
-	}
-	
-	.role-desc-item {
-		display: flex;
-		flex-direction: row;
-		margin-bottom: 12rpx;
-		line-height: 40rpx;
-	}
-	
-	.role-desc-item:last-child {
-		margin-bottom: 0;
-	}
-	
-	.role-desc-name {
-		font-size: 26rpx;
-		color: #606266;
-		font-weight: 600;
-		width: 120rpx;
-		flex-shrink: 0;
-	}
-	
-	.role-desc-text {
-		font-size: 26rpx;
-		color: #909399;
-		flex: 1;
-	}
-	
-	/* 底部按钮区域 */
-	.bottom-bar {
-		position: fixed;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		background-color: #FFFFFF;
-		box-shadow: 0 -2rpx 10rpx rgba(0, 0, 0, 0.05);
-		padding: 30rpx 20rpx;
-		/* 适配底部安全区域 */
-		padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
-		z-index: 99;
-	}
-	
-	.button-wrapper {
-		display: flex;
-		flex-direction: row;
-		gap: 24rpx;
-		width: 100%;
-	}
-	
-	.button-text {
-		font-size: 32rpx;
-		font-weight: 500;
-	}
-	
-	.cancel-button {
-		flex: 1;
-		height: 96rpx;
-		border-radius: 16rpx;
-		color: #606266;
-		background-color: #FFFFFF;
-		border: 1rpx solid #DCDFE6;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		transition: all 0.3s ease;
-		box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.05);
-	}
-	
-	.cancel-button .button-text {
-		color: #606266;
-	}
-	
-	.cancel-button:active {
-		background-color: #F5F7FA;
-		transform: scale(0.98);
-	}
-	
-	.submit-button {
-		flex: 2;
-		height: 96rpx;
-		border-radius: 16rpx;
-		background-color: #00C28A;
-		border: 1rpx solid #00C28A;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		transition: all 0.3s ease;
-		box-shadow: 0 8rpx 20rpx rgba(0, 194, 138, 0.25);
-	}
-	
-	.submit-button .button-text {
-		color: #FFFFFF;
-		font-weight: 600;
-	}
-	
-	.submit-button:active {
-		background-color: #00B07C;
-		border-color: #00B07C;
-		transform: scale(0.98);
-	}
-	
-	.submit-button.disabled {
-		background-color: #A0CFBE;
-		border-color: #A0CFBE;
-		opacity: 0.8;
-		box-shadow: none;
-	}
-	
-	/* FontAwesome 图标样式 */
 	.fa {
 		font-family: 'Font Awesome 6 Free';
-		font-size: 26rpx;
+		font-weight: 900;
 		font-style: normal;
-		-webkit-font-smoothing: antialiased;
-		-moz-osx-font-smoothing: grayscale;
 	}
-</style> 
+
+	.page-root {
+		flex: 1;
+		background-color: #F4F3EF;
+		padding: 20rpx 28rpx calc(60rpx + env(safe-area-inset-bottom));
+	}
+
+	.member-hero {
+		background-color: #141821;
+		border-radius: 28rpx;
+		padding: 30rpx 26rpx;
+		margin-bottom: 24rpx;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.hero-avatar {
+		width: 84rpx;
+		height: 84rpx;
+		border-radius: 22rpx;
+		background-color: rgba(216, 184, 120, 0.16);
+		align-items: center;
+		justify-content: center;
+		margin-right: 22rpx;
+		flex-shrink: 0;
+	}
+
+	.hero-avatar-char {
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.hero-info {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.hero-name-row {
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8rpx;
+	}
+
+	.hero-name {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #FFFFFF;
+		margin-right: 12rpx;
+	}
+
+	.hero-badge {
+		padding: 4rpx 14rpx;
+		border-radius: 999rpx;
+	}
+
+	.hero-badge--ok { background-color: rgba(216, 184, 120, 0.18); }
+	.hero-badge--muted { background-color: rgba(255, 255, 255, 0.12); }
+
+	.hero-badge-text {
+		font-size: 19rpx;
+		font-weight: 600;
+		color: #D8B878;
+	}
+
+	.hero-sub {
+		font-size: 22rpx;
+		color: rgba(255, 255, 255, 0.56);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.form-card {
+		background-color: #FFFFFF;
+		border-radius: 28rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 30rpx 26rpx;
+		margin-bottom: 28rpx;
+	}
+
+	.card-title {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #141821;
+		margin-bottom: 22rpx;
+	}
+
+	.role-card {
+		background-color: #F8F7F3;
+		border-radius: 22rpx;
+		border-width: 1rpx;
+		border-style: solid;
+		border-color: #ECEAE3;
+		padding: 24rpx 22rpx;
+		margin-bottom: 14rpx;
+	}
+
+	.role-card:last-child {
+		margin-bottom: 0;
+	}
+
+	.role-card--active {
+		background-color: #141821;
+		border-color: #141821;
+	}
+
+	.role-card-top {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 8rpx;
+	}
+
+	.role-name {
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #141821;
+	}
+
+	.role-name--active {
+		color: #FFFFFF;
+	}
+
+	.role-check {
+		width: 36rpx;
+		height: 36rpx;
+		border-radius: 18rpx;
+		background-color: #D8B878;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.role-check-ico {
+		font-size: 17rpx;
+		color: #141821;
+	}
+
+	.role-uncheck {
+		width: 34rpx;
+		height: 34rpx;
+		border-radius: 17rpx;
+		border-width: 2rpx;
+		border-style: solid;
+		border-color: #D5D2C8;
+	}
+
+	.role-desc {
+		font-size: 22rpx;
+		color: #8A8E99;
+		line-height: 32rpx;
+	}
+
+	.role-desc--active {
+		color: rgba(255, 255, 255, 0.65);
+	}
+
+	.owner-box {
+		padding: 20rpx;
+		background-color: #F8F7F3;
+		border-radius: 20rpx;
+		align-items: flex-start;
+	}
+
+	.owner-pill {
+		background-color: #141821;
+		padding: 6rpx 18rpx;
+		border-radius: 999rpx;
+		margin-bottom: 12rpx;
+	}
+
+	.owner-pill-text {
+		font-size: 22rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.owner-note {
+		font-size: 23rpx;
+		color: #8A8E99;
+	}
+
+	.btn-save {
+		width: 100%;
+		height: 92rpx;
+		border-radius: 999rpx;
+		background-color: #141821;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.btn-save--disabled {
+		background-color: #D5D2C8;
+	}
+
+	.btn-save-text {
+		font-size: 29rpx;
+		font-weight: 700;
+		color: #D8B878;
+	}
+
+	.btn-save--disabled .btn-save-text {
+		color: #FFFFFF;
+	}
+</style>

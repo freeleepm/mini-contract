@@ -1,0 +1,65 @@
+/**
+ * 跨端自定义导航栏安全区计算工具
+ * 精准适配微信小程序右上角胶囊按钮、iOS/Android 刘海屏状态栏与 H5 端，
+ * 直接返回 px 数值用于内联 style，彻底规避小程序 CSS var() + calc() 失效问题。
+ *
+ * @author 小华同学AI
+ */
+
+export interface CustomNavMetrics {
+	statusBarHeight: number;
+	navTop: number;
+	navHeight: number;
+	navRightPadding: number;
+	totalNavHeight: number;
+}
+
+export function getCustomNavMetrics(): CustomNavMetrics {
+	let statusBarHeight = 0;
+	let windowWidth = 375;
+
+	try {
+		const sys: any = uni.getSystemInfoSync();
+		if (sys) {
+			if (sys.statusBarHeight) {
+				statusBarHeight = Number(sys.statusBarHeight);
+			}
+			if (sys.windowWidth) {
+				windowWidth = Number(sys.windowWidth);
+			}
+		}
+	} catch (e) {
+		statusBarHeight = 0;
+	}
+
+	let navTop = statusBarHeight > 0 ? statusBarHeight + 6 : 12;
+	let navHeight = 40;
+	let navRightPadding = 16;
+
+	// #ifdef MP-WEIXIN
+	try {
+		const getMenuBtn: any = (uni as any).getMenuButtonBoundingClientRect;
+		if (typeof getMenuBtn === 'function') {
+			const rect: any = getMenuBtn();
+			if (rect && rect.top && rect.height && rect.left) {
+				navTop = Number(rect.top);
+				navHeight = Number(rect.height);
+				const rightGap = windowWidth - Number(rect.left) + 12;
+				if (rightGap > navRightPadding) {
+					navRightPadding = rightGap;
+				}
+			}
+		}
+	} catch (e) {
+		// 保持安全兜底值
+	}
+	// #endif
+
+	return {
+		statusBarHeight,
+		navTop,
+		navHeight,
+		navRightPadding,
+		totalNavHeight: navTop + navHeight + 10
+	};
+}

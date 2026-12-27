@@ -156,7 +156,7 @@ export default {
 	.shield-icon {
 		width: 100rpx;
 		height: 100rpx;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		background-color: #141821;
 		border-radius: 50%;
 		display: flex;
 		align-items: center;
@@ -208,7 +208,8 @@ export default {
 	
 	.link-text {
 		font-size: 26rpx;
-		color: #00C28A;
+		color: #141821;
+		font-weight: 500;
 		line-height: 1.8;
 	}
 	
@@ -216,12 +217,13 @@ export default {
 	.modal-button {
 		width: 100%;
 		height: 88rpx;
-		background: linear-gradient(135deg, #00C28A 0%, #00A876 100%);
+		background-color: #141821;
 		border-radius: 44rpx;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		margin-bottom: 24rpx;
+		box-shadow: 0 6rpx 16rpx rgba(20, 24, 33, 0.14);
 	}
 	
 	.button-text {
